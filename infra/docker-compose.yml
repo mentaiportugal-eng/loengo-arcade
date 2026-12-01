@@ -1,0 +1,61 @@
+# Dependências locais de desenvolvimento. A API corre fora do Docker (uv run …).
+#   pnpm infra:up   |   pnpm infra:down
+name: anhara
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: anhara
+      POSTGRES_PASSWORD: anhara
+      POSTGRES_DB: anhara
+    ports:
+      - "5432:5432"
+    volumes:
+      # Postgres 18+: montar em /var/lib/postgresql (não em .../data).
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U anhara -d anhara"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8.8-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Object storage S3-compatível (substitui a MinIO, que deixou de publicar imagens).
+  # S3 API: http://localhost:8333  ·  Filer UI: http://localhost:8888
+  # Os buckets são criados pelos scripts de publicação. anhara-play tem leitura anónima.
+  storage:
+    image: chrislusf/seaweedfs:4.56
+    command: >
+      server -dir=/data -ip.bind=0.0.0.0
+      -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - "8333:8333"
+      - "8888:8888"
+    volumes:
+      - storage-data:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+
+  # CDN de dev para jogos Web: http://<slug>.play.localhost:8080/<build_id>/index.html
+  play:
+    image: caddy:2.11.9-alpine
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - storage
+
+volumes:
+  postgres-data:
+  storage-data:

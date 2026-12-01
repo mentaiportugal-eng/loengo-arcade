@@ -1,0 +1,169 @@
+from collections.abc import Sequence
+from urllib.parse import urlsplit
+
+from sqlalchemy import Select, and_, exists, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.core.config import Settings
+from app.db.enums import GameStatus, Platform, ReleaseStatus, ReviewStatus
+from app.db.models import Game, GameBuild, PlatformRelease, Studio
+from app.modules.catalog.schemas import (
+    DesktopReleaseOut,
+    GameDetail,
+    GameSummary,
+    MobileReleaseOut,
+    ReleaseOut,
+    StoreKind,
+    StudioRef,
+    WebReleaseOut,
+)
+
+MAX_PAGE_SIZE = 50
+# Ordem estável de apresentação das plataformas.
+_PLATFORM_ORDER = {Platform.WEB: 0, Platform.DESKTOP: 1, Platform.MOBILE: 2}
+
+
+def _escape_like(term: str) -> str:
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _active_releases(game: Game) -> list[PlatformRelease]:
+    releases = [r for r in game.releases if r.status == ReleaseStatus.ACTIVE]
+    return sorted(releases, key=lambda r: (_PLATFORM_ORDER[r.platform], r.os.value))
+
+
+def _published_games() -> Select[Game]:
+    return select(Game).where(Game.status == GameStatus.PUBLISHED)
+
+
+async def list_games(
+    session: AsyncSession,
+    *,
+    q: str | None,
+    platform: Platform | None,
+    limit: int,
+    offset: int,
+) -> tuple[Sequence[Game], int]:
+    stmt = _published_games()
+    if q:
+        pattern = f"%{_escape_like(q.strip())}%"
+        stmt = stmt.where(
+            or_(
+                Game.title.ilike(pattern, escape="\\"),
+                Game.short_description.ilike(pattern, escape="\\"),
+            )
+        )
+    if platform is not None:
+        stmt = stmt.where(
+            exists().where(
+                and_(
+                    PlatformRelease.game_id == Game.id,
+                    PlatformRelease.platform == platform,
+                    PlatformRelease.status == ReleaseStatus.ACTIVE,
+                )
+            )
+        )
+
+    total = await session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    games = await session.scalars(
+        stmt.options(selectinload(Game.releases))
+        .order_by(Game.published_at.desc().nulls_last(), Game.title)
+        .limit(min(limit, MAX_PAGE_SIZE))
+        .offset(offset)
+    )
+    return games.all(), total
+
+
+def to_summary(game: Game) -> GameSummary:
+    platforms = sorted(
+        {r.platform for r in _active_releases(game)}, key=lambda p: _PLATFORM_ORDER[p]
+    )
+    return GameSummary(
+        id=game.id,
+        slug=game.slug,
+        title=game.title,
+        short_description=game.short_description,
+        cover_url=game.cover_url,
+        genres=game.genres,
+        platforms=platforms,
+    )
+
+
+async def get_published_game(session: AsyncSession, slug: str) -> Game | None:
+    return await session.scalar(
+        _published_games()
+        .where(Game.slug == slug)
+        .options(
+            selectinload(Game.releases).selectinload(PlatformRelease.current_build),
+        )
+    )
+
+
+def store_kind(url: str) -> StoreKind:
+    host = (urlsplit(url).hostname or "").lower()
+    if host == "play.google.com":
+        return "google_play"
+    if host == "apps.apple.com":
+        return "app_store"
+    return "external"
+
+
+def play_url(settings: Settings, game: Game, build: GameBuild) -> str:
+    base = settings.play_base_url_template.format(slug=game.slug).rstrip("/")
+    return f"{base}/{build.id}/{build.entry_path}"
+
+
+def _playable_build(release: PlatformRelease) -> GameBuild | None:
+    build = release.current_build
+    if build is None or build.review_status != ReviewStatus.APPROVED:
+        return None
+    return build
+
+
+def to_release_out(settings: Settings, game: Game, release: PlatformRelease) -> ReleaseOut:
+    build = _playable_build(release)
+    match release.platform:
+        case Platform.WEB:
+            return WebReleaseOut(
+                id=release.id,
+                version=build.version if build else None,
+                play_url=play_url(settings, game, build) if build else None,
+                requires_cross_origin_isolation=bool(
+                    build and build.requires_cross_origin_isolation
+                ),
+            )
+        case Platform.DESKTOP:
+            return DesktopReleaseOut(
+                id=release.id,
+                os=release.os,
+                version=build.version if build else None,
+                min_requirements=release.min_requirements,
+            )
+        case Platform.MOBILE:
+            assert release.store_url is not None  # garantido por CHECK na BD
+            return MobileReleaseOut(
+                id=release.id,
+                os=release.os,
+                store=store_kind(release.store_url),
+                redirect_url=f"{settings.public_api_url.rstrip('/')}/r/{release.id}",
+            )
+
+
+async def to_detail(session: AsyncSession, settings: Settings, game: Game) -> GameDetail:
+    studio = await session.get(Studio, game.studio_id)
+    assert studio is not None
+    return GameDetail(
+        id=game.id,
+        slug=game.slug,
+        title=game.title,
+        short_description=game.short_description,
+        description=game.description,
+        cover_url=game.cover_url,
+        genres=game.genres,
+        tags=game.tags,
+        age_rating=game.age_rating,
+        screenshots=game.screenshots,
+        studio=StudioRef(name=studio.name, slug=studio.slug),
+        releases=[to_release_out(settings, game, r) for r in _active_releases(game)],
+    )

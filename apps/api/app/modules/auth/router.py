@@ -1,0 +1,151 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Cookie, HTTPException, Response, status
+from fastapi.responses import JSONResponse
+
+from app.api.deps import AppSettings, CurrentUser, DbSession
+from app.core.config import Settings
+from app.modules.auth import service
+from app.modules.auth.schemas import (
+    ClientKind,
+    LoginIn,
+    RefreshIn,
+    RegisterIn,
+    TokenOut,
+    UserOut,
+)
+
+router = APIRouter(prefix="/v1", tags=["auth"])
+
+REFRESH_COOKIE = "anhara_rt"
+# O cookie só é enviado para os endpoints de auth, nunca para o resto da API.
+COOKIE_PATH = "/v1/auth"
+
+RefreshCookie = Annotated[str | None, Cookie(alias=REFRESH_COOKIE)]
+
+
+def _set_refresh_cookie(response: Response, settings: Settings, token: str) -> None:
+    response.set_cookie(
+        REFRESH_COOKIE,
+        token,
+        max_age=settings.refresh_token_ttl_days * 24 * 3600,
+        path=COOKIE_PATH,
+        httponly=True,
+        secure=settings.refresh_cookie_secure,
+        samesite="strict",
+    )
+
+
+def _clear_refresh_cookie(response: Response, settings: Settings) -> None:
+    response.delete_cookie(
+        REFRESH_COOKIE,
+        path=COOKIE_PATH,
+        httponly=True,
+        secure=settings.refresh_cookie_secure,
+        samesite="strict",
+    )
+
+
+def _token_response(
+    response: Response, settings: Settings, issued: service.IssuedTokens, client: ClientKind
+) -> TokenOut:
+    out = TokenOut(
+        access_token=issued.access_token,
+        expires_in=settings.access_token_ttl_s,
+        user=UserOut.model_validate(issued.user),
+    )
+    if client == "desktop":
+        out.refresh_token = issued.refresh_token  # guardado no keychain pelo launcher
+    else:
+        _set_refresh_cookie(response, settings, issued.refresh_token)
+    return out
+
+
+@router.post(
+    "/auth/register",
+    status_code=status.HTTP_201_CREATED,
+    operation_id="register",
+    responses={409: {"description": "email_taken"}},
+)
+async def register(
+    body: RegisterIn, response: Response, session: DbSession, settings: AppSettings
+) -> TokenOut:
+    try:
+        user = await service.register_user(
+            session, email=body.email, password=body.password, display_name=body.display_name
+        )
+    except service.EmailTakenError:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="email_taken") from None
+    issued = await service.issue_tokens(session, settings, user, device_name=body.device_name)
+    await session.commit()
+    return _token_response(response, settings, issued, body.client)
+
+
+@router.post(
+    "/auth/login", operation_id="login", responses={401: {"description": "invalid_credentials"}}
+)
+async def login(
+    body: LoginIn, response: Response, session: DbSession, settings: AppSettings
+) -> TokenOut:
+    user = await service.authenticate(session, email=body.email, password=body.password)
+    if user is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="invalid_credentials")
+    issued = await service.issue_tokens(session, settings, user, device_name=body.device_name)
+    await session.commit()
+    return _token_response(response, settings, issued, body.client)
+
+
+@router.post(
+    "/auth/refresh",
+    operation_id="refreshToken",
+    response_model=TokenOut,
+    responses={401: {"description": "invalid_refresh_token"}},
+)
+async def refresh(
+    response: Response,
+    session: DbSession,
+    settings: AppSettings,
+    cookie_token: RefreshCookie = None,
+    body: RefreshIn | None = None,
+) -> TokenOut | JSONResponse:
+    from_body = body.refresh_token if body else None
+    plain = from_body or cookie_token
+    client: ClientKind = "desktop" if from_body else "web"
+
+    issued: service.IssuedTokens | None = None
+    if plain:
+        try:
+            issued = await service.rotate_refresh_token(session, settings, plain)
+        except service.InvalidRefreshTokenError:
+            issued = None
+
+    if issued is None:
+        failure = JSONResponse(
+            {"detail": "invalid_refresh_token"}, status_code=status.HTTP_401_UNAUTHORIZED
+        )
+        if client == "web":
+            _clear_refresh_cookie(failure, settings)
+        return failure
+
+    await session.commit()
+    return _token_response(response, settings, issued, client)
+
+
+@router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT, operation_id="logout")
+async def logout(
+    response: Response,
+    session: DbSession,
+    settings: AppSettings,
+    cookie_token: RefreshCookie = None,
+    body: RefreshIn | None = None,
+) -> None:
+    plain = (body.refresh_token if body else None) or cookie_token
+    if plain:
+        await service.revoke_refresh_token(session, plain)
+        await session.commit()
+    _clear_refresh_cookie(response, settings)
+
+
+@router.get("/me", operation_id="getMe")
+async def me(user: CurrentUser) -> UserOut:
+    return UserOut.model_validate(user)

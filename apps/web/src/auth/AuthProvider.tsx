@@ -1,0 +1,74 @@
+import { createContext, use, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+
+import { apiErrorCode } from "@anhara/api-client";
+
+import { authApi } from "../api";
+import { applyTokens, clearSession, getUser, refresh, subscribe, type User } from "./session";
+
+interface AuthContextValue {
+  user: User | null;
+  /** false até se saber se existe sessão (refresh inicial via cookie). */
+  ready: boolean;
+  login(email: string, password: string): Promise<string | null>;
+  register(email: string, password: string, displayName: string): Promise<string | null>;
+  logout(): Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+const ERROR_MESSAGES: Record<string, string> = {
+  invalid_credentials: "Email ou palavra-passe incorretos.",
+  email_taken: "Já existe uma conta com este email.",
+};
+
+function describeError(error: unknown): string {
+  const code = apiErrorCode(error);
+  if (code && ERROR_MESSAGES[code]) return ERROR_MESSAGES[code];
+  if (code === null && error && typeof error === "object" && "detail" in error) {
+    return "Dados inválidos. Verifica os campos (a palavra-passe precisa de pelo menos 10 caracteres).";
+  }
+  return "Não foi possível concluir o pedido. Tenta novamente.";
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const user = useSyncExternalStore(subscribe, getUser);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    // Restaura a sessão a partir do cookie httpOnly, se existir.
+    void refresh(authApi).finally(() => setReady(true));
+  }, []);
+
+  const value: AuthContextValue = {
+    user,
+    ready,
+    async login(email, password) {
+      const { data, error } = await authApi.POST("/v1/auth/login", {
+        body: { email, password, client: "web" },
+      });
+      if (!data) return describeError(error);
+      applyTokens(data);
+      return null;
+    },
+    async register(email, password, displayName) {
+      const { data, error } = await authApi.POST("/v1/auth/register", {
+        body: { email, password, display_name: displayName, client: "web" },
+      });
+      if (!data) return describeError(error);
+      applyTokens(data);
+      return null;
+    },
+    async logout() {
+      await authApi.POST("/v1/auth/logout").catch(() => undefined);
+      clearSession();
+    },
+  };
+
+  return <AuthContext value={value}>{children}</AuthContext>;
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = use(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used inside <AuthProvider>");
+  return ctx;
+}

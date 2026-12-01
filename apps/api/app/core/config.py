@@ -1,0 +1,64 @@
+from functools import lru_cache
+from typing import Literal, Self
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_DEV_JWT_SECRET = "dev-only-insecure-jwt-secret-change-me-0123456789"  # noqa: S105
+
+
+class Settings(BaseSettings):
+    """Configuração lida de variáveis de ambiente com prefixo ANHARA_ (e de .env)."""
+
+    model_config = SettingsConfigDict(env_prefix="ANHARA_", env_file=".env", extra="ignore")
+
+    env: Literal["dev", "test", "prod"] = "dev"
+    database_url: str = "postgresql+asyncpg://anhara:anhara@localhost:5432/anhara"
+    # app://bundle é a origem do renderer do launcher Electron em produção.
+    cors_origins: list[str] = ["http://localhost:5173", "http://localhost:5174", "app://bundle"]
+    # URL público desta API (usado para construir links absolutos, ex.: /r/{release_id}).
+    public_api_url: str = "http://localhost:8000"
+
+    # --- Auth ---------------------------------------------------------------
+    jwt_secret: str = _DEV_JWT_SECRET
+    jwt_issuer: str = "anhara-arcade"
+    jwt_audience: str = "anhara-api"
+    access_token_ttl_s: int = 15 * 60
+    refresh_token_ttl_days: int = 30
+    # Cookie httpOnly do refresh token (clientes web). Os browsers aceitam cookies Secure
+    # em http://localhost; só os testes (http://testserver) precisam de o desligar.
+    refresh_cookie_secure: bool = True
+
+    # --- Jogos Web ----------------------------------------------------------
+    # Cada jogo é servido num subdomínio próprio de um domínio SEPARADO da plataforma.
+    # Em dev, *.play.localhost resolve para 127.0.0.1 (Caddy em infra/).
+    play_base_url_template: str = "http://{slug}.play.localhost:8080"
+
+    # --- Sessões de jogo ------------------------------------------------------
+    session_heartbeat_interval_s: int = 60
+    session_timeout_s: int = 180
+    session_reaper_enabled: bool = True
+
+    # --- Object storage --------------------------------------------------------
+    s3_endpoint_url: str | None = "http://localhost:8333"
+    s3_region: str = "us-east-1"
+    s3_access_key: str = "anhara"
+    s3_secret_key: str = "anhara-dev-secret"  # noqa: S105 - valor apenas de desenvolvimento
+    s3_bucket_builds: str = "anhara-builds"
+    s3_bucket_play: str = "anhara-play"
+
+    redis_url: str = "redis://localhost:6379/0"
+
+    @model_validator(mode="after")
+    def _check_production_secrets(self) -> Self:
+        if self.env == "prod":
+            if self.jwt_secret == _DEV_JWT_SECRET or len(self.jwt_secret) < 32:
+                raise ValueError("ANHARA_JWT_SECRET must be set to a strong value in prod")
+            if not self.refresh_cookie_secure:
+                raise ValueError("ANHARA_REFRESH_COOKIE_SECURE must be true in prod")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

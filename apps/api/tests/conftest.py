@@ -1,0 +1,74 @@
+"""Fixtures de teste.
+
+Testes que precisam de base de dados usam o fixture `api` (ou `db`) e só correm com
+ANHARA_TEST_DATABASE_URL definido (CI, ou localmente com `pnpm infra:up`).
+Cada teste começa com as tabelas vazias.
+"""
+
+import asyncio
+import os
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+TEST_DB_URL = os.environ.get("ANHARA_TEST_DATABASE_URL")
+
+# Tem de acontecer antes de importar a app (get_settings é cached).
+os.environ["ANHARA_ENV"] = "test"
+os.environ["ANHARA_REFRESH_COOKIE_SECURE"] = "false"  # TestClient usa http://testserver
+os.environ["ANHARA_SESSION_REAPER_ENABLED"] = "false"
+if TEST_DB_URL:
+    os.environ["ANHARA_DATABASE_URL"] = TEST_DB_URL
+
+from alembic import command  # noqa: E402
+from alembic.config import Config  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import text  # noqa: E402
+
+from app.db.base import Base  # noqa: E402
+from app.db.session import get_sessionmaker  # noqa: E402
+from app.main import create_app  # noqa: E402
+
+API_DIR = Path(__file__).resolve().parents[1]
+
+
+def alembic_config(database_url: str) -> Config:
+    cfg = Config(str(API_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(API_DIR / "alembic"))
+    cfg.attributes["database_url"] = database_url
+    cfg.attributes["configure_logger"] = False
+    return cfg
+
+
+@pytest.fixture
+def client() -> Iterator[TestClient]:
+    """Cliente sem base de dados (health, CORS)."""
+    with TestClient(create_app()) as c:
+        yield c
+
+
+@pytest.fixture(scope="session")
+def migrated_db() -> None:
+    if not TEST_DB_URL:
+        pytest.skip("ANHARA_TEST_DATABASE_URL não definido")
+    command.upgrade(alembic_config(TEST_DB_URL), "head")
+
+
+async def _truncate_all() -> None:
+    tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
+    async with get_sessionmaker()() as session:
+        await session.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+        await session.commit()
+
+
+@pytest.fixture
+def db(migrated_db: None) -> Iterator[None]:
+    asyncio.run(_truncate_all())
+    yield
+
+
+@pytest.fixture
+def api(db: None) -> Iterator[TestClient]:
+    with TestClient(create_app()) as c:
+        yield c

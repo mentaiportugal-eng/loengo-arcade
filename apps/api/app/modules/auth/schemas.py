@@ -1,0 +1,51 @@
+import uuid
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+
+from app.db.enums import UserRole
+
+ClientKind = Literal["web", "desktop"]
+Password = Annotated[str, Field(min_length=10, max_length=128)]
+DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=64)]
+DeviceName = Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)]
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    email: str
+    display_name: str
+    role: UserRole
+    country: str
+
+
+class RegisterIn(BaseModel):
+    email: EmailStr
+    password: Password
+    display_name: DisplayName
+    client: ClientKind = "web"
+    device_name: DeviceName | None = None
+
+
+class LoginIn(BaseModel):
+    email: EmailStr
+    password: Annotated[str, Field(min_length=1, max_length=128)]
+    client: ClientKind = "web"
+    device_name: DeviceName | None = None
+
+
+class RefreshIn(BaseModel):
+    """Desktop envia o refresh token no corpo; a web usa o cookie httpOnly (corpo vazio)."""
+
+    refresh_token: Annotated[str, Field(max_length=128)] | None = None
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"  # noqa: S105 - tipo OAuth2, não um segredo
+    expires_in: int
+    # Só preenchido para clientes desktop (a web recebe-o em cookie httpOnly).
+    refresh_token: str | None = None
+    user: UserOut

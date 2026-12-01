@@ -1,0 +1,35 @@
+{
+  "name": "@anhara/desktop",
+  "productName": "AnharaArcade",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AnharaArcade desktop launcher",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "package": "electron-vite build && electron-builder --config electron-builder.yml",
+    "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
+    "test": "vitest run"
+  },
+  "//": "Tudo em devDependencies de propósito: o electron-vite empacota main/preload/renderer num bundle, e o instalador não leva node_modules.",
+  "devDependencies": {
+    "@anhara/api-client": "workspace:*",
+    "@anhara/core": "workspace:*",
+    "@anhara/ui": "workspace:*",
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.0",
+    "vitest": "5.1.2",
+    "zod": "4.6.7"
+  }
+}

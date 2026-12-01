@@ -1,0 +1,41 @@
+# CDN de desenvolvimento para jogos Web.
+#
+#   http://<slug>.play.localhost:8080/<build_id>/index.html
+#     → SeaweedFS  /anhara-play/<slug>/<build_id>/index.html
+#
+# *.play.localhost resolve para 127.0.0.1 nos browsers modernos e é um SITE diferente de
+# localhost (a plataforma), e cada jogo tem a sua ORIGEM (subdomínio) → storage isolado.
+# Em produção: o mesmo esquema num domínio registável separado (ex.: <slug>.play.anhara-cdn.tld).
+{
+	auto_https off
+	admin off
+}
+
+http://*.play.localhost:8080 {
+	# {labels.2} = <slug> em <slug>.play.localhost
+	@valid_slug expression `{labels.2}.matches("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")`
+
+	handle @valid_slug {
+		# Só leitura de objetos; nada de listagens nem outros métodos.
+		@read method GET HEAD
+		handle @read {
+			rewrite * /anhara-play/{labels.2}{path}
+			reverse_proxy storage:8333 {
+				header_up Host storage:8333
+				header_down -Server
+				header_down -X-Amz-Request-Id
+				header_down -X-Amz-Id-2
+			}
+		}
+		respond 405
+	}
+	respond 404
+
+	header {
+		# Só a plataforma web (dev) e o launcher podem embeber os jogos.
+		Content-Security-Policy "frame-ancestors http://localhost:5173 app://bundle"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Cross-Origin-Resource-Policy same-site
+	}
+}

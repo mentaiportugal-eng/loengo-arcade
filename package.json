@@ -1,0 +1,33 @@
+{
+  "name": "anhara-arcade",
+  "private": true,
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev:web": "turbo run dev --filter=@anhara/web",
+    "dev:desktop": "turbo run dev --filter=@anhara/desktop",
+    "dev:api": "uv --directory apps/api run uvicorn app.main:app --reload",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "eslint .",
+    "api:lint": "uv --directory apps/api run ruff check . && uv --directory apps/api run ruff format --check . && uv --directory apps/api run mypy app scripts tests",
+    "api:test": "ANHARA_TEST_DATABASE_URL=${ANHARA_TEST_DATABASE_URL:-postgresql+asyncpg://anhara:anhara@localhost:5432/anhara_test} uv --directory apps/api run pytest",
+    "api:migrate": "uv --directory apps/api run alembic upgrade head",
+    "api:seed": "uv --directory apps/api run python -m scripts.seed_dev",
+    "gen:api": "uv --directory apps/api run python -m scripts.export_openapi ../../packages/api-client/openapi.json && pnpm --filter @anhara/api-client gen",
+    "infra:up": "docker compose -f infra/docker-compose.yml up -d",
+    "infra:down": "docker compose -f infra/docker-compose.yml down"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.14.0",
+    "turbo": "2.11.13",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

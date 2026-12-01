@@ -1,0 +1,68 @@
+import asyncio
+import contextlib
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app import __version__
+from app.api import health
+from app.core.config import get_settings
+from app.db.session import get_engine, get_sessionmaker
+from app.modules.auth.router import router as auth_router
+from app.modules.catalog.router import router as catalog_router
+from app.modules.library.router import router as library_router
+from app.modules.sessions.router import router as sessions_router
+from app.modules.sessions.service import run_reaper
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    reaper: asyncio.Task[None] | None = None
+    if settings.session_reaper_enabled:
+        reaper = asyncio.create_task(
+            run_reaper(
+                get_sessionmaker(),
+                timeout_s=settings.session_timeout_s,
+                every_s=settings.session_heartbeat_interval_s,
+            )
+        )
+    try:
+        yield
+    finally:
+        if reaper is not None:
+            reaper.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await reaper
+        await get_engine().dispose()
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title="AnharaArcade API",
+        version=__version__,
+        lifespan=lifespan,
+        # Documentação interativa só fora de produção.
+        docs_url=None if settings.env == "prod" else "/docs",
+        redoc_url=None,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+        max_age=600,
+    )
+    app.include_router(health.router)
+    app.include_router(auth_router)
+    app.include_router(catalog_router)
+    app.include_router(library_router)
+    app.include_router(sessions_router)
+    return app
+
+
+app = create_app()

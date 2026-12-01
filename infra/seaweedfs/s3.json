@@ -1,0 +1,18 @@
+{
+  "identities": [
+    {
+      "name": "anhara-dev",
+      "credentials": [
+        {
+          "accessKey": "anhara",
+          "secretKey": "anhara-dev-secret"
+        }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    },
+    {
+      "name": "anonymous",
+      "actions": ["Read:anhara-play"]
+    }
+  ]
+}
