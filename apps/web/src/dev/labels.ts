@@ -1,0 +1,47 @@
+export const STATUS_LABEL: Record<string, string> = {
+  draft: "Rascunho",
+  in_review: "Em revisão",
+  published: "Publicado",
+  unlisted: "Não listado",
+  removed: "Removido",
+  pending: "Pendente",
+  approved: "Aprovada",
+  rejected: "Rejeitada",
+  clean: "Limpo",
+  infected: "Infetado",
+  error: "Erro",
+  pending_upload: "A enviar",
+  uploaded: "Na fila",
+  processing: "A processar",
+  ready: "Pronta",
+  failed: "Falhou",
+  expired: "Expirado",
+  active: "Ativa",
+  disabled: "Desativada",
+};
+
+export const ERROR_LABEL: Record<string, string> = {
+  slug_taken: "Esse identificador já está em uso.",
+  game_not_editable: "Só é possível editar jogos em rascunho.",
+  no_releases: "Adiciona pelo menos uma plataforma antes de submeter.",
+  release_exists: "Essa plataforma/SO já existe neste jogo.",
+  version_exists: "Essa versão já existe nesta plataforma.",
+  upload_too_large: "Ficheiro demasiado grande (máx. 2 GB).",
+  executable_required: "Indica o caminho do executável dentro do zip.",
+  no_builds_for_mobile: "Jogos mobile não têm builds: usam links de loja.",
+  malware_detected: "O antivírus detetou malware. A build foi rejeitada.",
+  invalid_build: "Build inválida.",
+  size_mismatch: "O ficheiro recebido não corresponde ao declarado.",
+  internal_error: "Erro interno ao processar. Tenta novamente.",
+  build_not_approved: "A build ainda não foi aprovada.",
+};
+
+export const label = (key: string | null | undefined) => (key ? (STATUS_LABEL[key] ?? key) : "—");
+export const errorText = (code: string | null | undefined) =>
+  code ? (ERROR_LABEL[code] ?? `Erro: ${code}`) : "Erro inesperado.";
+
+export function apiDetail(error: unknown): string | null {
+  return error && typeof error === "object" && "detail" in error && typeof error.detail === "string"
+    ? error.detail
+    : null;
+}

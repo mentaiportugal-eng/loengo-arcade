@@ -157,3 +157,18 @@ def test_logout_revokes_refresh_token(api: TestClient) -> None:
 def test_me_requires_valid_bearer(api: TestClient) -> None:
     assert api.get("/v1/me").status_code == 401
     assert api.get("/v1/me", headers=auth_header("not.a.jwt")).status_code == 401
+
+
+def test_login_accepts_accounts_with_special_use_domains(api: TestClient) -> None:
+    """Contas criadas por seed/admin (ex.: dev@anhara.local) têm de conseguir entrar."""
+    from tests.factories import create_user
+
+    create_user("dev@anhara.local")
+    response = api.post("/v1/auth/login", json={"email": "Dev@Anhara.local", "password": PASSWORD})
+    assert response.status_code == 200, response.text
+    # O registo continua a validar o formato.
+    bad = api.post(
+        "/v1/auth/register",
+        json={"email": "x@anhara.local", "password": PASSWORD, "display_name": "X"},
+    )
+    assert bad.status_code == 422

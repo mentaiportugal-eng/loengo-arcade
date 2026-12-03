@@ -18,7 +18,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.paths import is_safe_relative_path
-from app.db.enums import BuildChannel, OperatingSystem, Platform, ReleaseStatus, ReviewStatus
+from app.db.enums import (
+    BuildChannel,
+    OperatingSystem,
+    Platform,
+    ReleaseStatus,
+    ReviewStatus,
+    ScanStatus,
+)
 from app.db.models import Game, GameBuild, PlatformRelease
 from app.modules.builds.sources import BuildSource, BuildValidationError
 
@@ -150,6 +157,9 @@ async def register_web_build(
     activate: bool,
     requires_cross_origin_isolation: bool = False,
     uploaded_by: uuid.UUID | None = None,
+    # CLI de admin: aprovada. Uploads de criadores: pendente de revisão.
+    review_status: ReviewStatus = ReviewStatus.APPROVED,
+    scan_status: ScanStatus = ScanStatus.PENDING,
 ) -> GameBuild:
     now = datetime.now(UTC)
     build = GameBuild(
@@ -164,9 +174,10 @@ async def register_web_build(
         # Builds web não são assinadas (correm no browser); guarda-se o inventário para auditoria.
         manifest={"files": [{"path": f.path, "size": f.size, "sha256": f.sha256} for f in files]},
         requires_cross_origin_isolation=requires_cross_origin_isolation,
-        review_status=ReviewStatus.APPROVED,  # publicado por um admin
+        review_status=review_status,
+        scan_status=scan_status,
         uploaded_by=uploaded_by,
-        published_at=now,
+        published_at=now if review_status == ReviewStatus.APPROVED else None,
     )
     session.add(build)
     await session.flush()

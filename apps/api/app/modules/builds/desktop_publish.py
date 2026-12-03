@@ -13,7 +13,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.paths import is_safe_relative_path
 from app.core.signing import ManifestSigner
-from app.db.enums import BuildChannel, CpuArch, OperatingSystem, ReleaseStatus, ReviewStatus
+from app.db.enums import (
+    BuildChannel,
+    CpuArch,
+    OperatingSystem,
+    ReleaseStatus,
+    ReviewStatus,
+    ScanStatus,
+)
 from app.db.models import Game, GameBuild, PlatformRelease
 from app.modules.builds.sources import BuildValidationError
 from app.modules.builds.web_publish import PublishedFile
@@ -81,6 +88,9 @@ async def register_desktop_build(
     manifest: dict[str, Any],
     activate: bool,
     uploaded_by: uuid.UUID | None = None,
+    # CLI de admin: aprovada. Uploads de criadores: pendente de revisão.
+    review_status: ReviewStatus = ReviewStatus.APPROVED,
+    scan_status: ScanStatus = ScanStatus.PENDING,
 ) -> GameBuild:
     signed = signer.sign(manifest)
     build = GameBuild(
@@ -96,9 +106,10 @@ async def register_desktop_build(
         manifest=manifest,
         manifest_sig=signed.sig,
         sig_key_id=signed.key_id,
-        review_status=ReviewStatus.APPROVED,  # publicado por um admin (scan: Fase 3)
+        review_status=review_status,
+        scan_status=scan_status,
         uploaded_by=uploaded_by,
-        published_at=datetime.now(UTC),
+        published_at=datetime.now(UTC) if review_status == ReviewStatus.APPROVED else None,
     )
     session.add(build)
     await session.flush()

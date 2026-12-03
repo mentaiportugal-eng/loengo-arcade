@@ -15,6 +15,7 @@ EXPECTED_TABLES = {
     "library_entries",
     "play_sessions",
     "outbound_clicks",
+    "build_uploads",
 }
 
 

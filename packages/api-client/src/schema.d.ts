@@ -64,6 +64,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/builds/{build_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Build */
+        post: operations["reviewBuild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/games/{game_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Game */
+        post: operations["reviewGame"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review Queue */
+        get: operations["getReviewQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/login": {
         parameters: {
             query?: never;
@@ -143,6 +194,196 @@ export interface paths {
         put?: never;
         /** Get Download Urls */
         post: operations["getBuildDownloadUrls"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/builds/{build_id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate Build */
+        post: operations["activateBuild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Games */
+        get: operations["listMyGames"];
+        put?: never;
+        /** Create Game */
+        post: operations["createGame"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/games/{game_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Game */
+        get: operations["getMyGame"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Game */
+        patch: operations["updateMyGame"];
+        trace?: never;
+    };
+    "/v1/dev/games/{game_id}/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Release */
+        post: operations["createRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/games/{game_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Game */
+        post: operations["submitGameForReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/releases/{release_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Release */
+        patch: operations["updateRelease"];
+        trace?: never;
+    };
+    "/v1/dev/releases/{release_id}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Upload */
+        post: operations["createUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/studios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Studios */
+        get: operations["listMyStudios"];
+        put?: never;
+        /** Create Studio */
+        post: operations["createStudio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/uploads/{upload_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Upload */
+        get: operations["getUpload"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/uploads/{upload_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete Upload */
+        post: operations["completeUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/uploads/{upload_id}/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get Part Urls */
+        post: operations["getUploadPartUrls"];
         delete?: never;
         options?: never;
         head?: never;
@@ -310,6 +551,36 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BuildOut */
+        BuildOut: {
+            arch: components["schemas"]["CpuArch"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** File Count */
+            file_count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Current */
+            is_current: boolean;
+            /** Preview Url */
+            preview_url: string | null;
+            /** Published At */
+            published_at: string | null;
+            /** Review Note */
+            review_note: string | null;
+            review_status: components["schemas"]["ReviewStatus"];
+            scan_status: components["schemas"]["ScanStatus"];
+            /** Total Size */
+            total_size: number;
+            /** Version */
+            version: string;
+        };
         /**
          * CpuArch
          * @enum {string}
@@ -338,6 +609,75 @@ export interface components {
             /** Version */
             version: string | null;
         };
+        /** DevGameOut */
+        DevGameOut: {
+            /** Description */
+            description: string;
+            /** Genres */
+            genres: string[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Published At */
+            published_at: string | null;
+            /** Releases */
+            releases: components["schemas"]["DevReleaseOut"][];
+            /** Review Note */
+            review_note: string | null;
+            /** Short Description */
+            short_description: string;
+            /** Slug */
+            slug: string;
+            status: components["schemas"]["GameStatus"];
+            studio: components["schemas"]["StudioOut"];
+            /** Tags */
+            tags: string[];
+            /** Title */
+            title: string;
+        };
+        /** DevGameSummary */
+        DevGameSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Platforms */
+            platforms: components["schemas"]["Platform"][];
+            /** Slug */
+            slug: string;
+            status: components["schemas"]["GameStatus"];
+            studio: components["schemas"]["StudioOut"];
+            /** Title */
+            title: string;
+        };
+        /** DevReleaseOut */
+        DevReleaseOut: {
+            /** App Store Id */
+            app_store_id: string | null;
+            /** Builds */
+            builds: components["schemas"]["BuildOut"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Min Requirements */
+            min_requirements: {
+                [key: string]: unknown;
+            } | null;
+            os: components["schemas"]["OperatingSystem"];
+            /** Package Id */
+            package_id: string | null;
+            platform: components["schemas"]["Platform"];
+            status: components["schemas"]["ReleaseStatus"];
+            /** Store Url */
+            store_url: string | null;
+            /** Uploads */
+            uploads: components["schemas"]["UploadOut"][];
+        };
         /** DownloadUrlsIn */
         DownloadUrlsIn: {
             /** Paths */
@@ -351,6 +691,38 @@ export interface components {
             urls: {
                 [key: string]: string;
             };
+        };
+        /** GameCreateIn */
+        GameCreateIn: {
+            /**
+             * Description
+             * @default
+             */
+            description?: string;
+            /**
+             * Genres
+             * @default []
+             */
+            genres?: string[];
+            /**
+             * Short Description
+             * @default
+             */
+            short_description?: string;
+            /** Slug */
+            slug: string;
+            /**
+             * Studio Id
+             * Format: uuid
+             */
+            studio_id: string;
+            /**
+             * Tags
+             * @default []
+             */
+            tags?: string[];
+            /** Title */
+            title: string;
         };
         /** GameDetail */
         GameDetail: {
@@ -394,6 +766,11 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * GameStatus
+         * @enum {string}
+         */
+        GameStatus: "draft" | "in_review" | "published" | "unlisted" | "removed";
         /** GameSummary */
         GameSummary: {
             /** Cover Url */
@@ -413,6 +790,19 @@ export interface components {
             slug: string;
             /** Title */
             title: string;
+        };
+        /** GameUpdateIn */
+        GameUpdateIn: {
+            /** Description */
+            description?: string | null;
+            /** Genres */
+            genres?: string[] | null;
+            /** Short Description */
+            short_description?: string | null;
+            /** Tags */
+            tags?: string[] | null;
+            /** Title */
+            title?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -455,13 +845,10 @@ export interface components {
              * @default web
              * @enum {string}
              */
-            client: "web" | "desktop";
+            client?: "web" | "desktop";
             /** Device Name */
             device_name?: string | null;
-            /**
-             * Email
-             * Format: email
-             */
+            /** Email */
             email: string;
             /** Password */
             password: string;
@@ -492,6 +879,20 @@ export interface components {
          * @enum {string}
          */
         OperatingSystem: "any" | "windows" | "linux" | "macos" | "android" | "ios";
+        /** PartsIn */
+        PartsIn: {
+            /** Part Numbers */
+            part_numbers: number[];
+        };
+        /** PartsOut */
+        PartsOut: {
+            /** Expires In */
+            expires_in: number;
+            /** Urls */
+            urls: {
+                [key: string]: string;
+            };
+        };
         /**
          * Platform
          * @enum {string}
@@ -525,7 +926,7 @@ export interface components {
              * @default web
              * @enum {string}
              */
-            client: "web" | "desktop";
+            client?: "web" | "desktop";
             /** Device Name */
             device_name?: string | null;
             /** Display Name */
@@ -538,6 +939,106 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** ReleaseIn */
+        ReleaseIn: {
+            /** App Store Id */
+            app_store_id?: string | null;
+            /** Min Requirements */
+            min_requirements?: {
+                [key: string]: string | number;
+            } | null;
+            os: components["schemas"]["OperatingSystem"];
+            /** Package Id */
+            package_id?: string | null;
+            platform: components["schemas"]["Platform"];
+            /** Store Url */
+            store_url?: string | null;
+        };
+        /**
+         * ReleaseStatus
+         * @enum {string}
+         */
+        ReleaseStatus: "draft" | "active" | "disabled";
+        /** ReleaseUpdateIn */
+        ReleaseUpdateIn: {
+            /** Min Requirements */
+            min_requirements?: {
+                [key: string]: string | number;
+            } | null;
+            /** Status */
+            status?: ("active" | "disabled") | null;
+            /** Store Url */
+            store_url?: string | null;
+        };
+        /** ReviewBuildItem */
+        ReviewBuildItem: {
+            build: components["schemas"]["BuildOut"];
+            /**
+             * Game Id
+             * Format: uuid
+             */
+            game_id: string;
+            /** Game Slug */
+            game_slug: string;
+            /** Game Title */
+            game_title: string;
+            os: components["schemas"]["OperatingSystem"];
+            platform: components["schemas"]["Platform"];
+        };
+        /** ReviewGameItem */
+        ReviewGameItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Owner Email */
+            owner_email: string;
+            /** Platforms */
+            platforms: components["schemas"]["Platform"][];
+            /** Slug */
+            slug: string;
+            studio: components["schemas"]["StudioOut"];
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ReviewIn */
+        ReviewIn: {
+            /**
+             * Activate
+             * @default true
+             */
+            activate?: boolean;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "reject";
+            /** Note */
+            note?: string | null;
+        };
+        /** ReviewQueueOut */
+        ReviewQueueOut: {
+            /** Builds */
+            builds: components["schemas"]["ReviewBuildItem"][];
+            /** Games */
+            games: components["schemas"]["ReviewGameItem"][];
+        };
+        /**
+         * ReviewStatus
+         * @enum {string}
+         */
+        ReviewStatus: "pending" | "approved" | "rejected";
+        /**
+         * ScanStatus
+         * @enum {string}
+         */
+        ScanStatus: "pending" | "clean" | "infected" | "error";
         /**
          * SessionClient
          * @enum {string}
@@ -548,7 +1049,7 @@ export interface components {
             /** Exit Code */
             exit_code?: number | null;
             /** @default quit */
-            reason: components["schemas"]["SessionEndReason"];
+            reason?: components["schemas"]["SessionEndReason"];
         };
         /**
          * SessionEndReason
@@ -589,6 +1090,27 @@ export interface components {
             /** Sig */
             sig: string;
         };
+        /** StudioIn */
+        StudioIn: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
+        /** StudioOut */
+        StudioOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Verified */
+            verified: boolean;
+        };
         /** StudioRef */
         StudioRef: {
             /** Name */
@@ -609,9 +1131,88 @@ export interface components {
              * @default bearer
              * @constant
              */
-            token_type: "bearer";
+            token_type?: "bearer";
             user: components["schemas"]["UserOut"];
         };
+        /** UploadCreateIn */
+        UploadCreateIn: {
+            /** @default x86_64 */
+            arch?: components["schemas"]["CpuArch"];
+            /**
+             * Args
+             * @default []
+             */
+            args?: string[];
+            /**
+             * Entry Path
+             * @default index.html
+             */
+            entry_path?: string;
+            /** Executable */
+            executable?: string | null;
+            /**
+             * Requires Cross Origin Isolation
+             * @default false
+             */
+            requires_cross_origin_isolation?: boolean;
+            /** Size */
+            size: number;
+            /** Version */
+            version: string;
+            /**
+             * Working Dir
+             * @default .
+             */
+            working_dir?: string;
+        };
+        /** UploadCreatedOut */
+        UploadCreatedOut: {
+            /** Part Count */
+            part_count: number;
+            /** Part Size */
+            part_size: number;
+            upload: components["schemas"]["UploadOut"];
+        };
+        /** UploadOut */
+        UploadOut: {
+            /** Build Id */
+            build_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Declared Size */
+            declared_size: number;
+            /** Detail */
+            detail: string | null;
+            /** Error */
+            error: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Release Id
+             * Format: uuid
+             */
+            release_id: string;
+            status: components["schemas"]["UploadStatus"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: string;
+        };
+        /**
+         * UploadStatus
+         * @description Ciclo de vida de um upload de build (é também o estado do job no worker).
+         * @enum {string}
+         */
+        UploadStatus: "pending_upload" | "uploaded" | "processing" | "ready" | "rejected" | "failed" | "expired";
         /** UserOut */
         UserOut: {
             /** Country */
@@ -754,6 +1355,124 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reviewBuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewBuildItem"];
+                };
+            };
+            /** @description build_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_pending_review | build_infected */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reviewGame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewGameItem"];
+                };
+            };
+            /** @description game_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_in_review */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getReviewQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewQueueOut"];
                 };
             };
         };
@@ -952,6 +1671,522 @@ export interface operations {
                 content?: never;
             };
             /** @description unknown_path | too_many_paths */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    activateBuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevGameOut"];
+                };
+            };
+            /** @description build_not_approved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listMyGames: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevGameSummary"][];
+                };
+            };
+        };
+    };
+    createGame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GameCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevGameOut"];
+                };
+            };
+            /** @description studio_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description slug_taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getMyGame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevGameOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateMyGame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GameUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevGameOut"];
+                };
+            };
+            /** @description game_not_editable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevGameOut"];
+                };
+            };
+            /** @description game_not_editable | release_exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submitGameForReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevGameOut"];
+                };
+            };
+            /** @description game_not_editable | no_releases */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                release_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevGameOut"];
+                };
+            };
+            /** @description game_not_editable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                release_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadCreatedOut"];
+                };
+            };
+            /** @description version_exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description upload_too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no_builds_for_mobile | executable_required */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listMyStudios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioOut"][];
+                };
+            };
+        };
+    };
+    createStudio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudioIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioOut"];
+                };
+            };
+            /** @description slug_taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    completeUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+            /** @description upload_not_pending */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getUploadPartUrls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsOut"];
+                };
+            };
+            /** @description upload_not_pending */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_part */
             422: {
                 headers: {
                     [name: string]: unknown;

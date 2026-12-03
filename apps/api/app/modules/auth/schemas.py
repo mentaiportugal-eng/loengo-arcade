@@ -30,7 +30,9 @@ class RegisterIn(BaseModel):
 
 
 class LoginIn(BaseModel):
-    email: EmailStr
+    # Sem validação de formato: o login só compara com contas existentes (e contas criadas
+    # por admin/seed podem usar domínios que o EmailStr rejeita, ex.: .local).
+    email: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=320)]
     password: Annotated[str, Field(min_length=1, max_length=128)]
     client: ClientKind = "web"
     device_name: DeviceName | None = None

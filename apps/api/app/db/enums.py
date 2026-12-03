@@ -79,3 +79,15 @@ class SessionEndReason(StrEnum):
     CRASH = "crash"
     KILLED = "killed"
     TIMEOUT = "timeout"
+
+
+class UploadStatus(StrEnum):
+    """Ciclo de vida de um upload de build (é também o estado do job no worker)."""
+
+    PENDING_UPLOAD = "pending_upload"  # à espera que o cliente envie as partes
+    UPLOADED = "uploaded"  # na fila do worker
+    PROCESSING = "processing"  # reclamado por um worker
+    READY = "ready"  # build criada, aguarda revisão
+    REJECTED = "rejected"  # build inválida ou com malware
+    FAILED = "failed"  # erro interno após várias tentativas
+    EXPIRED = "expired"  # upload nunca concluído

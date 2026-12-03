@@ -110,3 +110,46 @@ footer {
   border-top: 1px solid #8884;
   font-size: 12px;
 }
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+
+.stack-form {
+  display: grid;
+  gap: 8px;
+  max-width: 520px;
+}
+
+.stack-form label {
+  display: grid;
+  gap: 4px;
+}
+
+.stack-form fieldset {
+  display: grid;
+  gap: 8px;
+  border: none;
+  padding: 0;
+}
+
+.card {
+  border: 1px solid #8884;
+  padding: 8px 12px;
+  margin: 12px 0;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid #8882;
+}

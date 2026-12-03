@@ -62,6 +62,8 @@ class Game(UUIDPkMixin, TimestampMixin, Base):
         index=True,
     )
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Nota da última revisão (ex.: motivo de rejeição), visível ao criador.
+    review_note: Mapped[str | None] = mapped_column(Text)
 
     releases: Mapped[list[PlatformRelease]] = relationship(
         back_populates="game", cascade="all, delete-orphan", passive_deletes=True
@@ -160,6 +162,7 @@ class GameBuild(UUIDPkMixin, CreatedAtMixin, Base):
         ForeignKey("users.id", ondelete="SET NULL")
     )
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    review_note: Mapped[str | None] = mapped_column(Text)
 
     release: Mapped[PlatformRelease] = relationship(
         back_populates="builds", foreign_keys=[release_id]

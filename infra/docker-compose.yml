@@ -39,6 +39,7 @@ services:
     command: >
       server -dir=/data -ip.bind=0.0.0.0
       -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+      -s3.allowedOrigins=http://localhost:5173
     ports:
       - "8333:8333"
       - "8888:8888"
@@ -56,6 +57,23 @@ services:
     depends_on:
       - storage
 
+  # Antivírus para o worker de builds (clamd em TCP 3310). Usa ~1–1,5 GB de RAM; no primeiro
+  # arranque descarrega as assinaturas (alguns minutos). Atualiza-as com freshclam.
+  clamav:
+    image: clamav/clamav:1.5.5
+    ports:
+      - "3310:3310"
+    volumes:
+      - ./clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+      - clamav-db:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 300s
+
 volumes:
+  clamav-db:
   postgres-data:
   storage-data:

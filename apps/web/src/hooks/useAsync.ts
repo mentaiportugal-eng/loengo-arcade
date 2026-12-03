@@ -11,7 +11,11 @@ type Settled<T> = Exclude<AsyncState<T>, { status: "loading" }>;
  * Carregamento simples com cancelamento. Sem cache: suficiente para a Fase 1.
  * O estado "loading" é derivado: um resultado só conta se pertencer às deps atuais.
  */
-export function useAsync<T>(load: (signal: AbortSignal) => Promise<T>, deps: DependencyList): AsyncState<T> {
+export function useAsync<T>(
+  load: (signal: AbortSignal) => Promise<T>,
+  deps: DependencyList,
+  options: { keepPrevious?: boolean } = {},
+): AsyncState<T> {
   const key = JSON.stringify(deps);
   const [result, setResult] = useState<{ key: string; state: Settled<T> } | null>(null);
 
@@ -30,7 +34,11 @@ export function useAsync<T>(load: (signal: AbortSignal) => Promise<T>, deps: Dep
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  return result?.key === key ? result.state : { status: "loading" };
+  if (result?.key === key) return result.state;
+  // Recarregamentos (ex.: depois de guardar) mantêm os dados anteriores visíveis,
+  // em vez de desmontar a página e perder o estado local dos formulários.
+  if (options.keepPrevious && result?.state.status === "ok") return result.state;
+  return { status: "loading" };
 }
 
 export class NotFoundError extends Error {

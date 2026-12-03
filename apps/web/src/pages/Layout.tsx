@@ -20,6 +20,8 @@ export function Layout() {
             Catálogo
           </NavLink>
           {user && <NavLink to="/library">Biblioteca</NavLink>}
+          {user && <NavLink to="/dev">Criadores</NavLink>}
+          {user?.role === "admin" && <NavLink to="/admin/review">Revisão</NavLink>}
         </nav>
         <div className="account">
           {!ready ? null : user ? (

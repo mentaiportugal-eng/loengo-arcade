@@ -9,6 +9,7 @@
     "dev:web": "turbo run dev --filter=@anhara/web",
     "dev:desktop": "turbo run dev --filter=@anhara/desktop",
     "dev:api": "uv --directory apps/api run uvicorn app.main:app --reload",
+    "dev:worker": "uv --directory apps/api run python -m app.worker",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",

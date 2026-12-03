@@ -11,24 +11,25 @@ browser e no launcher), **Desktop** (instaláveis via launcher) e **Mobile**
 | 0 | Monorepo, infra, esqueletos, CI | ✅ |
 | 1 | Auth, catálogo, jogar Web no browser, lojas Mobile, biblioteca, sessões | ✅ |
 | 2 | Launcher Desktop: login com keychain, instalar/atualizar/verificar/lançar jogos, jogos Web em janela isolada | ✅ |
-| 3 | Portal de criadores, worker, antivírus, revisão | — |
+| 3 | Portal de criadores, uploads diretos para S3, worker com antivírus, revisão por admin | ✅ |
 
 ## Estrutura
 
 ```
 apps/
   api/        FastAPI + SQLAlchemy 2 + Alembic (Python, gerido com uv)
-    app/modules/   auth · catalog · library · sessions · builds
+    app/modules/   auth · catalog · library · sessions · builds · launcher · creator · admin
+    app/worker/    processamento de uploads (fila em Postgres, ClamAV, publicação)
     scripts/       seed_dev · publish_web_build · publish_desktop_build · gen_signing_key · export_openapi
     samples/       jogo web (Kianda Catch) e build Linux de teste (Kalunga Quest)
-  web/        React + Vite + react-router (catálogo, detalhe, jogar, biblioteca, conta)
+  web/        React + Vite + react-router (catálogo, jogar, biblioteca, conta, portal /dev, revisão /admin)
   desktop/    Launcher Electron (electron-vite + electron-builder)
 packages/
   core/       Domínio partilhado: manifesto de builds, caminhos seguros, deteção de SO, IPC
   api-client/ Cliente TS tipado, GERADO a partir do OpenAPI da API
   ui/         Componentes React partilhados entre web e desktop
 infra/
-  docker-compose.yml   Postgres 18 · Redis 8 · SeaweedFS (S3) · Caddy (CDN de jogos)
+  docker-compose.yml   Postgres 18 · Redis 8 · SeaweedFS (S3) · Caddy (CDN de jogos) · ClamAV
   caddy/Caddyfile      <slug>.play.localhost:8080 → bucket anhara-play
   keys/                Chave Ed25519 de dev que assina manifestos (gerada, nunca versionada)
 ```
@@ -51,6 +52,7 @@ pnpm api:migrate                               # alembic upgrade head
 pnpm api:seed                                  # utilizador dev, 3 jogos, build web + build Linux assinada
 
 pnpm dev:api        # http://localhost:8000  (docs em /docs)
+pnpm dev:worker     # processa uploads de criadores (antivírus + publicação)
 pnpm dev:web        # http://localhost:5173
 pnpm dev:desktop    # launcher Electron
 ```
@@ -62,7 +64,28 @@ Jogos de exemplo:
 - **Mulemba Run** (Mobile): links Google Play / App Store através de `/r/{release_id}` (são links de exemplo)
 - **Kalunga Quest** (Desktop): build Linux de teste instalável pelo launcher (Windows: só requisitos)
 
-## Publicar uma build Web
+## Portal de criadores (Fase 3)
+
+Fluxo: **estúdio → jogo (rascunho) → plataformas → builds → submeter → revisão → publicado**.
+
+| Passo | Como |
+|---|---|
+| Upload | O browser envia o `.zip` **diretamente** para o bucket privado `anhara-uploads` em partes de 16 MB (multipart S3, URLs pré-assinados pedidos por lote, nova tentativa por parte). A API nunca recebe os bytes. |
+| Conclusão | A API conclui o multipart com as partes que o storage recebeu e confirma o tamanho declarado. Se não coincidir, o upload é rejeitado e apagado. |
+| Worker | `pnpm dev:worker`. A fila é a própria tabela `build_uploads` (`FOR UPDATE SKIP LOCKED`), pelo que pode haver vários workers. Jobs de um worker que morreu são retomados após timeout; até 3 tentativas. |
+| Antivírus | O zip inteiro passa pelo ClamAV (`clamd`, protocolo INSTREAM). Com malware, o upload é rejeitado com a assinatura detetada e não se publica nada. |
+| Publicação | Usa a mesma validação que o CLI (caminhos, symlinks, zip bombs). Web → bucket público; desktop → bucket privado + manifesto assinado. A build fica **pendente de revisão** e inativa. |
+| Revisão | `/admin/review`: aprovar/rejeitar jogos e builds, com nota visível para o criador. Builds web podem ser testadas antes da aprovação. |
+
+Regras:
+- Só o dono do estúdio vê e altera os seus recursos; os outros recebem 404.
+- Metadados e plataformas só se editam em rascunho.
+- Cada versão é única por plataforma.
+- Uploads não concluídos expiram ao fim de 48 h.
+
+Com `ANHARA_SCANNER=none` (dev sem ClamAV), as builds ficam com `scan_status=pending`, marcadas como "não verificado" na revisão.
+
+## Publicar uma build Web (CLI de admin)
 
 ```bash
 uv --directory apps/api run python -m scripts.publish_web_build \
@@ -72,7 +95,7 @@ uv --directory apps/api run python -m scripts.publish_web_build \
 A build é validada (caminhos, symlinks, zip bombs, tamanhos), enviada para
 `anhara-play/<slug>/<build_id>/` e ativada. Opções: `--entry`, `--no-activate`, `--coi`.
 
-## Publicar uma build Desktop
+## Publicar uma build Desktop (CLI de admin)
 
 ```bash
 uv --directory apps/api run python -m scripts.publish_desktop_build \
@@ -119,6 +142,8 @@ bloqueiem. Nas builds empacotadas, a fuse `RunAsNode` desativa-o.
 | POST | `/v1/sessions` · `/{id}/heartbeat` · `/{id}/end` | o id da sessão é a capability; sessões sem heartbeat fecham por timeout |
 | GET | `/v1/releases/{id}/manifest` | launcher; Bearer + jogo na biblioteca; manifesto assinado |
 | POST | `/v1/builds/{id}/download-urls` | launcher; URLs pré-assinados (1 h) só para caminhos do manifesto |
+| * | `/v1/dev/…` | portal de criadores: estúdios, jogos, releases, uploads (`/uploads/{id}/parts`, `/complete`), ativar builds |
+| GET/POST | `/v1/admin/review` · `/v1/admin/{games,builds}/{id}/review` | só `role=admin` |
 
 ## Segurança (resumo)
 

@@ -48,6 +48,20 @@ class Settings(BaseSettings):
     min_launcher_version: str = "0.1.0"
     download_url_ttl_s: int = 3600
 
+    # --- Uploads de criadores e worker ----------------------------------------
+    upload_part_size: int = 16 * 1024 * 1024
+    max_upload_bytes: int = 2 * 1024 * 1024 * 1024
+    upload_url_ttl_s: int = 3600
+    upload_expiry_hours: int = 48
+    # "clamav" (clamd via TCP) ou "none" (dev sem antivírus: builds ficam scan_status=pending).
+    scanner: Literal["clamav", "none"] = "clamav"
+    clamd_host: str = "localhost"
+    clamd_port: int = 3310
+    clamd_timeout_s: int = 600
+    worker_poll_interval_s: float = 2.0
+    worker_job_timeout_s: int = 30 * 60
+    worker_max_attempts: int = 3
+
     # --- Object storage --------------------------------------------------------
     s3_endpoint_url: str | None = "http://localhost:8333"
     # Endpoint usado nos URLs pré-assinados entregues aos clientes (se diferente do interno).
@@ -57,6 +71,8 @@ class Settings(BaseSettings):
     s3_secret_key: str = "anhara-dev-secret"  # noqa: S105 - valor apenas de desenvolvimento
     s3_bucket_builds: str = "anhara-builds"
     s3_bucket_play: str = "anhara-play"
+    # Uploads brutos dos criadores (privado; apagados após processamento).
+    s3_bucket_uploads: str = "anhara-uploads"
 
     redis_url: str = "redis://localhost:6379/0"
 
