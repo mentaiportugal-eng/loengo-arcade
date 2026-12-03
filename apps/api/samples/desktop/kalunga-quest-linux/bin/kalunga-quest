@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Kalunga Quest (build de teste Linux) — exercita o launcher:
+# - escreve no stdout/stderr (capturados para o log da sessão);
+# - lê um ficheiro de dados relativo ao executável;
+# - cria um processo FILHO (o launcher tem de terminar a árvore inteira);
+# - sai com 0 ao receber SIGTERM; `--crash` sai com código 3 (simula um crash).
+set -u
+here="$(cd "$(dirname "$0")" && pwd)"
+echo "Kalunga Quest $(cat "$here/../data/version.txt") a arrancar (pid $$)"
+echo "args: $*"
+echo "cwd: $(pwd)"
+
+if [[ " $* " == *" --crash "* ]]; then
+  echo "crash simulado" >&2
+  exit 3
+fi
+
+sleep 3600 &
+echo "processo filho: $!"
+trap 'echo "SIGTERM recebido, a sair"; exit 0' TERM
+
+i=0
+while true; do
+  i=$((i + 1))
+  echo "tick $i"
+  sleep 1
+done

@@ -9,8 +9,11 @@ from typing import Any
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.security import hash_password
+from app.core.signing import get_signer
 from app.db.enums import (
+    CpuArch,
     GameStatus,
     OperatingSystem,
     Platform,
@@ -20,8 +23,14 @@ from app.db.enums import (
 )
 from app.db.models import Game, GameBuild, PlatformRelease, Studio, User
 from app.db.session import get_sessionmaker
+from app.modules.builds.desktop_publish import build_manifest, register_desktop_build
+from app.modules.builds.web_publish import PublishedFile
 
 PASSWORD = "correct-horse-battery"
+DESKTOP_FILES = [
+    PublishedFile("bin/game", 100, "a" * 64, executable=True),
+    PublishedFile("data/world.pak", 900, "b" * 64),
+]
 
 
 def run_db[T](fn: Callable[[AsyncSession], Awaitable[T]]) -> T:
@@ -58,6 +67,7 @@ def create_game(
     ios_url: str | None = None,
     desktop_os: OperatingSystem | None = None,
     min_requirements: dict[str, Any] | None = None,
+    desktop_build: bool = False,
 ) -> dict[str, uuid.UUID]:
     """Cria estúdio (se preciso), jogo e releases. Devolve ids úteis."""
 
@@ -131,6 +141,33 @@ def create_game(
             s.add(release)
             await s.flush()
             ids["desktop_release"] = release.id
+            if desktop_build:
+                build_id = uuid.uuid4()
+                manifest = build_manifest(
+                    game_id=game.id,
+                    build_id=build_id,
+                    version="1.0.0",
+                    os=desktop_os,
+                    arch=CpuArch.X86_64,
+                    executable="bin/game",
+                    args=["--launcher"],
+                    working_dir=".",
+                    files=DESKTOP_FILES,
+                    min_launcher_version="0.1.0",
+                )
+                await register_desktop_build(
+                    s,
+                    get_settings(),
+                    get_signer(),
+                    release=release,
+                    game=game,
+                    build_id=build_id,
+                    version="1.0.0",
+                    arch=CpuArch.X86_64,
+                    manifest=manifest,
+                    activate=True,
+                )
+                ids["desktop_build"] = build_id
         return ids
 
     return run_db(go)

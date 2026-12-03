@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.db.session import get_engine, get_sessionmaker
 from app.modules.auth.router import router as auth_router
 from app.modules.catalog.router import router as catalog_router
+from app.modules.launcher.router import router as launcher_router
 from app.modules.library.router import router as library_router
 from app.modules.sessions.router import router as sessions_router
 from app.modules.sessions.service import run_reaper
@@ -62,6 +63,7 @@ def create_app() -> FastAPI:
     app.include_router(catalog_router)
     app.include_router(library_router)
     app.include_router(sessions_router)
+    app.include_router(launcher_router)
     return app
 
 

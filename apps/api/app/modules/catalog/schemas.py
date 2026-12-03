@@ -3,7 +3,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
-from app.db.enums import OperatingSystem, Platform
+from app.db.enums import CpuArch, OperatingSystem, Platform
 
 # Slugs são usados como subdomínio dos jogos web: têm de ser labels DNS válidos.
 SLUG_PATTERN = r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
@@ -48,6 +48,9 @@ class DesktopReleaseOut(BaseModel):
     id: uuid.UUID
     os: OperatingSystem
     version: str | None
+    arch: CpuArch | None
+    # Bytes a descarregar na instalação completa (null sem build instalável).
+    download_size: int | None
     min_requirements: dict[str, Any] | None
 
 

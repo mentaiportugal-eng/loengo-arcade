@@ -2,7 +2,8 @@
 
 - kianda-catch   → Web (build real publicada a partir de samples/web/kianda-catch)
 - mulemba-run    → Mobile (links de exemplo para Play Store / App Store)
-- kalunga-quest  → Desktop Windows (só requisitos; builds desktop chegam na Fase 2)
+- kalunga-quest  → Desktop: build Linux real (manifesto assinado) + release Windows
+                   só com requisitos
 
 Uso: uv run python -m scripts.seed_dev
 """
@@ -15,14 +16,18 @@ from typing import Any, NotRequired, TypedDict
 from sqlalchemy import select
 
 from app.core.security import hash_password
-from app.db.enums import GameStatus, OperatingSystem, Platform, ReleaseStatus, UserRole
+from app.db.enums import CpuArch, GameStatus, OperatingSystem, Platform, ReleaseStatus, UserRole
 from app.db.models import Game, PlatformRelease, Studio, User
 from app.db.session import get_engine, get_sessionmaker
+from scripts.gen_signing_key import ensure_dev_signing_key
+from scripts.publish_desktop_build import publish_desktop_build
 from scripts.publish_web_build import publish_web_build
 
 DEV_EMAIL = "dev@anhara.local"
 DEV_PASSWORD = "anhara-dev-password"  # noqa: S105 - apenas desenvolvimento local
-SAMPLE_WEB_GAME = Path(__file__).resolve().parents[1] / "samples" / "web" / "kianda-catch"
+SAMPLES = Path(__file__).resolve().parents[1] / "samples"
+SAMPLE_WEB_GAME = SAMPLES / "web" / "kianda-catch"
+SAMPLE_LINUX_GAME = SAMPLES / "desktop" / "kalunga-quest-linux"
 
 
 class ReleaseSpec(TypedDict):
@@ -147,12 +152,35 @@ async def seed() -> None:
             .where(Game.slug == "kianda-catch", PlatformRelease.platform == Platform.WEB)
         )
         needs_build = web_release is None or web_release.current_build_id is None
+        linux_release = await session.scalar(
+            select(PlatformRelease)
+            .join(Game)
+            .where(
+                Game.slug == "kalunga-quest",
+                PlatformRelease.platform == Platform.DESKTOP,
+                PlatformRelease.os == OperatingSystem.LINUX,
+            )
+        )
+        needs_linux_build = linux_release is None or linux_release.current_build_id is None
 
     if needs_build:
         build = await publish_web_build(
             slug="kianda-catch", version="1.0.0", source_path=SAMPLE_WEB_GAME
         )
         print(f"published kianda-catch 1.0.0 ({build.file_count} files)")
+
+    if needs_linux_build:
+        ensure_dev_signing_key()  # chave de dev + chave pública no apps/desktop/.env.local
+        desktop = await publish_desktop_build(
+            slug="kalunga-quest",
+            version="1.0.0",
+            os=OperatingSystem.LINUX,
+            arch=CpuArch.X86_64,
+            executable="bin/kalunga-quest",
+            args=["--launcher"],
+            source_path=SAMPLE_LINUX_GAME,
+        )
+        print(f"published kalunga-quest 1.0.0 linux ({desktop.file_count} files, signed)")
 
     print(f"seed ok — login: {DEV_EMAIL} / {DEV_PASSWORD}")
 

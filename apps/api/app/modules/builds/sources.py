@@ -36,6 +36,7 @@ class SourceEntry:
     path: str  # caminho final relativo à raiz da build ("/" como separador), já validado
     size: int  # tamanho declarado
     original: str  # nome dentro do zip / caminho relativo no diretório
+    executable: bool = False  # bit de execução Unix (relevante para builds Desktop)
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,11 +44,12 @@ class MaterializedFile:
     path: str
     size: int
     sha256: str
+    executable: bool
     fileobj: IO[bytes]
 
 
-def validate_entries(raw: list[tuple[str, int]]) -> list[SourceEntry]:
-    """Valida a lista (nome original, tamanho) e calcula os caminhos finais."""
+def validate_entries(raw: list[tuple[str, int, bool]]) -> list[SourceEntry]:
+    """Valida a lista (nome original, tamanho, executável) e calcula os caminhos finais."""
     if not raw:
         raise BuildValidationError("build is empty")
     if len(raw) > MAX_FILES:
@@ -55,14 +57,14 @@ def validate_entries(raw: list[tuple[str, int]]) -> list[SourceEntry]:
 
     # Muitos zips têm uma única pasta de topo ("MeuJogo/index.html"): remove-se.
     prefix = ""
-    tops = {name.split("/", 1)[0] for name, _ in raw}
-    if len(tops) == 1 and all("/" in name for name, _ in raw):
+    tops = {name.split("/", 1)[0] for name, _, _ in raw}
+    if len(tops) == 1 and all("/" in name for name, _, _ in raw):
         prefix = next(iter(tops)) + "/"
 
     seen: set[str] = set()
     total = 0
     entries: list[SourceEntry] = []
-    for original, size in raw:
+    for original, size, executable in raw:
         path = original.removeprefix(prefix)
         if not is_safe_relative_path(path):
             raise BuildValidationError(f"unsafe path: {original!r}")
@@ -75,7 +77,7 @@ def validate_entries(raw: list[tuple[str, int]]) -> list[SourceEntry]:
         total += size
         if total > MAX_TOTAL_BYTES:
             raise BuildValidationError("build too large")
-        entries.append(SourceEntry(path=path, size=size, original=original))
+        entries.append(SourceEntry(path=path, size=size, original=original, executable=executable))
     return sorted(entries, key=lambda e: e.path)
 
 
@@ -101,13 +103,13 @@ class BuildSource(ABC):
             if written != entry.size:
                 raise BuildValidationError(f"{entry.path}: size mismatch")
             tmp.seek(0)
-            yield MaterializedFile(entry.path, written, digest.hexdigest(), tmp)
+            yield MaterializedFile(entry.path, written, digest.hexdigest(), entry.executable, tmp)
 
 
 class ZipBuildSource(BuildSource):
     def __init__(self, zf: zipfile.ZipFile) -> None:
         self._zf = zf
-        raw: list[tuple[str, int]] = []
+        raw: list[tuple[str, int, bool]] = []
         for info in zf.infolist():
             if info.is_dir():
                 continue
@@ -118,7 +120,8 @@ class ZipBuildSource(BuildSource):
             ratio = info.file_size / max(info.compress_size, 1)
             if info.file_size > _CHUNK and ratio > MAX_COMPRESSION_RATIO:
                 raise BuildValidationError(f"suspicious compression ratio: {info.filename!r}")
-            raw.append((info.filename, info.file_size))
+            mode = info.external_attr >> 16
+            raw.append((info.filename, info.file_size, bool(mode & 0o111)))
         self.entries = validate_entries(raw)
 
     def _open(self, entry: SourceEntry) -> IO[bytes]:
@@ -128,12 +131,14 @@ class ZipBuildSource(BuildSource):
 class DirectoryBuildSource(BuildSource):
     def __init__(self, root: Path) -> None:
         self._root = root.resolve()
-        raw: list[tuple[str, int]] = []
+        raw: list[tuple[str, int, bool]] = []
         for path in sorted(self._root.rglob("*")):
             if path.is_symlink():
                 raise BuildValidationError(f"symlinks not allowed: {path}")
             if path.is_file():
-                raw.append((path.relative_to(self._root).as_posix(), path.stat().st_size))
+                st = path.stat()
+                rel = path.relative_to(self._root).as_posix()
+                raw.append((rel, st.st_size, bool(st.st_mode & 0o111)))
         self.entries = validate_entries(raw)
 
     def _open(self, entry: SourceEntry) -> IO[bytes]:

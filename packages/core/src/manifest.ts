@@ -23,6 +23,8 @@ export const ManifestFileSchema = z
     path: SafeRelativePathSchema,
     size: z.number().int().nonnegative(),
     sha256: Sha256HexSchema,
+    // Bit de execução (Linux/macOS). O entry.executable é sempre tornado executável.
+    executable: z.boolean().optional(),
   })
   .strict();
 

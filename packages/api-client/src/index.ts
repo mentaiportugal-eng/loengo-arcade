@@ -9,7 +9,7 @@ import type { components, paths } from "./schema";
  * `credentials: "include"` é necessário para o cookie httpOnly do refresh token (web).
  * O cookie tem Path=/v1/auth, por isso só viaja nos pedidos de autenticação.
  */
-export function createApiClient(baseUrl: string, options: { credentials?: RequestCredentials } = {}) {
+export function createApiClient(baseUrl: string, options: { credentials?: "include" | "omit" | "same-origin" } = {}) {
   return createClient<paths>({ baseUrl, credentials: options.credentials ?? "include" });
 }
 

@@ -1,8 +1,37 @@
 {
   "components": {
     "schemas": {
+      "CpuArch": {
+        "enum": [
+          "x86_64",
+          "aarch64"
+        ],
+        "title": "CpuArch",
+        "type": "string"
+      },
       "DesktopReleaseOut": {
         "properties": {
+          "arch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CpuArch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "download_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Download Size"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -45,9 +74,50 @@
           "id",
           "os",
           "version",
+          "arch",
+          "download_size",
           "min_requirements"
         ],
         "title": "DesktopReleaseOut",
+        "type": "object"
+      },
+      "DownloadUrlsIn": {
+        "properties": {
+          "paths": {
+            "items": {
+              "maxLength": 512,
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Paths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "paths"
+        ],
+        "title": "DownloadUrlsIn",
+        "type": "object"
+      },
+      "DownloadUrlsOut": {
+        "properties": {
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "urls": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Urls",
+            "type": "object"
+          }
+        },
+        "required": [
+          "urls",
+          "expires_in"
+        ],
+        "title": "DownloadUrlsOut",
         "type": "object"
       },
       "GameDetail": {
@@ -628,6 +698,30 @@
         "title": "SessionStartOut",
         "type": "object"
       },
+      "SignedManifestOut": {
+        "description": "Ver packages/core/src/manifest.ts (SignedManifestSchema).",
+        "properties": {
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          },
+          "manifest": {
+            "title": "Manifest",
+            "type": "string"
+          },
+          "sig": {
+            "title": "Sig",
+            "type": "string"
+          }
+        },
+        "required": [
+          "manifest",
+          "sig",
+          "key_id"
+        ],
+        "title": "SignedManifestOut",
+        "type": "object"
+      },
       "StudioRef": {
         "properties": {
           "name": {
@@ -1146,6 +1240,63 @@
         ]
       }
     },
+    "/v1/builds/{build_id}/download-urls": {
+      "post": {
+        "operationId": "getBuildDownloadUrls",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Build Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloadUrlsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadUrlsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "not_in_library"
+          },
+          "404": {
+            "description": "build_not_found"
+          },
+          "422": {
+            "description": "unknown_path | too_many_paths"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Download Urls",
+        "tags": [
+          "launcher"
+        ]
+      }
+    },
     "/v1/games": {
       "get": {
         "operationId": "listGames",
@@ -1419,6 +1570,60 @@
         "summary": "Me",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/v1/releases/{release_id}/manifest": {
+      "get": {
+        "operationId": "getReleaseManifest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Release Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedManifestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "not_in_library"
+          },
+          "404": {
+            "description": "release_not_found | no_installable_build"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Release Manifest",
+        "tags": [
+          "launcher"
         ]
       }
     },

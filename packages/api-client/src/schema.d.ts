@@ -132,6 +132,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/builds/{build_id}/download-urls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get Download Urls */
+        post: operations["getBuildDownloadUrls"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/games": {
         parameters: {
             query?: never;
@@ -221,6 +238,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/releases/{release_id}/manifest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Release Manifest */
+        get: operations["getReleaseManifest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions": {
         parameters: {
             query?: never;
@@ -276,8 +310,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * CpuArch
+         * @enum {string}
+         */
+        CpuArch: "x86_64" | "aarch64";
         /** DesktopReleaseOut */
         DesktopReleaseOut: {
+            arch: components["schemas"]["CpuArch"] | null;
+            /** Download Size */
+            download_size: number | null;
             /**
              * Id
              * Format: uuid
@@ -295,6 +337,20 @@ export interface components {
             platform: "desktop";
             /** Version */
             version: string | null;
+        };
+        /** DownloadUrlsIn */
+        DownloadUrlsIn: {
+            /** Paths */
+            paths: string[];
+        };
+        /** DownloadUrlsOut */
+        DownloadUrlsOut: {
+            /** Expires In */
+            expires_in: number;
+            /** Urls */
+            urls: {
+                [key: string]: string;
+            };
         };
         /** GameDetail */
         GameDetail: {
@@ -520,6 +576,18 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /**
+         * SignedManifestOut
+         * @description Ver packages/core/src/manifest.ts (SignedManifestSchema).
+         */
+        SignedManifestOut: {
+            /** Key Id */
+            key_id: string;
+            /** Manifest */
+            manifest: string;
+            /** Sig */
+            sig: string;
         };
         /** StudioRef */
         StudioRef: {
@@ -845,6 +913,53 @@ export interface operations {
             };
         };
     };
+    getBuildDownloadUrls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadUrlsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadUrlsOut"];
+                };
+            };
+            /** @description not_in_library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description build_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unknown_path | too_many_paths */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listGames: {
         parameters: {
             query?: {
@@ -1018,6 +1133,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+        };
+    };
+    getReleaseManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                release_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedManifestOut"];
+                };
+            };
+            /** @description not_in_library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description release_not_found | no_installable_build */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

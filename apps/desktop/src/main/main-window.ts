@@ -2,8 +2,9 @@ import path from "node:path";
 
 import { BrowserWindow } from "electron";
 
-import { devServerUrl } from "./env";
-import { APP_ORIGIN, assertSecureWebPreferences, secureWebPreferences } from "./security";
+import { devServerUrl, isE2E } from "./env";
+import { setNavigationPolicy } from "./hardening";
+import { APP_ORIGIN, assertSecureWebPreferences, isTrustedRendererUrl, secureWebPreferences } from "./security";
 
 export function createMainWindow(): BrowserWindow {
   const webPreferences = secureWebPreferences(path.join(__dirname, "../preload/index.js"));
@@ -18,8 +19,9 @@ export function createMainWindow(): BrowserWindow {
     title: "AnharaArcade",
     webPreferences,
   });
+  setNavigationPolicy(win.webContents, (url) => isTrustedRendererUrl(url, devServerUrl()));
 
-  win.once("ready-to-show", () => win.show());
+  if (!isE2E()) win.once("ready-to-show", () => win.show());
 
   const devUrl = devServerUrl();
   void win.loadURL(devUrl ?? `${APP_ORIGIN}/index.html`);

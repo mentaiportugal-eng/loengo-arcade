@@ -10,7 +10,7 @@ browser e no launcher), **Desktop** (instaláveis via launcher) e **Mobile**
 |---|---|---|
 | 0 | Monorepo, infra, esqueletos, CI | ✅ |
 | 1 | Auth, catálogo, jogar Web no browser, lojas Mobile, biblioteca, sessões | ✅ |
-| 2 | Launcher Desktop (instalar/lançar jogos, jogos Web em janela isolada) | — |
+| 2 | Launcher Desktop: login com keychain, instalar/atualizar/verificar/lançar jogos, jogos Web em janela isolada | ✅ |
 | 3 | Portal de criadores, worker, antivírus, revisão | — |
 
 ## Estrutura
@@ -19,8 +19,8 @@ browser e no launcher), **Desktop** (instaláveis via launcher) e **Mobile**
 apps/
   api/        FastAPI + SQLAlchemy 2 + Alembic (Python, gerido com uv)
     app/modules/   auth · catalog · library · sessions · builds
-    scripts/       seed_dev · publish_web_build · export_openapi
-    samples/web/   jogo de exemplo (Kianda Catch)
+    scripts/       seed_dev · publish_web_build · publish_desktop_build · gen_signing_key · export_openapi
+    samples/       jogo web (Kianda Catch) e build Linux de teste (Kalunga Quest)
   web/        React + Vite + react-router (catálogo, detalhe, jogar, biblioteca, conta)
   desktop/    Launcher Electron (electron-vite + electron-builder)
 packages/
@@ -30,7 +30,7 @@ packages/
 infra/
   docker-compose.yml   Postgres 18 · Redis 8 · SeaweedFS (S3) · Caddy (CDN de jogos)
   caddy/Caddyfile      <slug>.play.localhost:8080 → bucket anhara-play
-  keys/                Chaves Ed25519 de assinatura de manifestos (Fase 2)
+  keys/                Chave Ed25519 de dev que assina manifestos (gerada, nunca versionada)
 ```
 
 ## Requisitos
@@ -48,7 +48,7 @@ uv --directory apps/api sync
 pnpm infra:up                                  # Postgres, Redis, SeaweedFS, Caddy
 cp apps/api/.env.example apps/api/.env
 pnpm api:migrate                               # alembic upgrade head
-pnpm api:seed                                  # utilizador dev + 3 jogos + build web publicada
+pnpm api:seed                                  # utilizador dev, 3 jogos, build web + build Linux assinada
 
 pnpm dev:api        # http://localhost:8000  (docs em /docs)
 pnpm dev:web        # http://localhost:5173
@@ -60,7 +60,7 @@ Login de desenvolvimento: `dev@anhara.local` / `anhara-dev-password`.
 Jogos de exemplo:
 - **Kianda Catch** (Web): jogável em `/play/kianda-catch`, servido em `http://kianda-catch.play.localhost:8080/<build_id>/`
 - **Mulemba Run** (Mobile): links Google Play / App Store através de `/r/{release_id}` (são links de exemplo)
-- **Kalunga Quest** (Desktop): requisitos mínimos; instalação chega na Fase 2
+- **Kalunga Quest** (Desktop): build Linux de teste instalável pelo launcher (Windows: só requisitos)
 
 ## Publicar uma build Web
 
@@ -72,7 +72,41 @@ uv --directory apps/api run python -m scripts.publish_web_build \
 A build é validada (caminhos, symlinks, zip bombs, tamanhos), enviada para
 `anhara-play/<slug>/<build_id>/` e ativada. Opções: `--entry`, `--no-activate`, `--coi`.
 
-## API (Fase 1)
+## Publicar uma build Desktop
+
+```bash
+uv --directory apps/api run python -m scripts.publish_desktop_build \
+  --game kalunga-quest --version 1.1.0 --os linux --arch x86_64 \
+  --exe bin/kalunga-quest --arg=--launcher path/para/build      # zip ou diretório
+```
+
+Os ficheiros vão para o bucket privado `anhara-builds`. O manifesto (ficheiros, tamanhos,
+SHA-256, executável, argumentos) é assinado com Ed25519 e o launcher só instala manifestos
+assinados por uma chave embutida no seu build.
+
+A chave de dev é criada por `pnpm api:seed` (ou `uv run python -m scripts.gen_signing_key`).
+A chave privada fica em `infra/keys/` e a pública em `apps/desktop/.env.local`; os dois
+ficheiros são ignorados pelo git. Depois de gerar a chave, volta a fazer o build do launcher.
+
+## Launcher Desktop (Fase 2)
+
+| Função | Como |
+|---|---|
+| Sessão | Refresh token só no main process, cifrado pelo SO (`safeStorage`: DPAPI/Keychain/libsecret); a UI recebe só access tokens |
+| Instalar | manifesto assinado → verificação (chave, jogo, SO, arquitetura, versão mínima do launcher) → downloads com retoma e SHA-256 num `utilityProcess` → `staging/` → rename atómico para `builds/<build_id>` |
+| Atualizar | Ficheiros com o mesmo hash são reutilizados (hardlink, reverificados); só o resto é descarregado |
+| Verificar | Hash de todos os ficheiros; repara apenas os corrompidos/em falta |
+| Lançar | Executável e argumentos vêm do manifesto assinado; `realpath` dentro da build; ambiente sem `ELECTRON_*`/`NODE_OPTIONS`; stdout/stderr em `logs/<game_id>/` |
+| Fechar | `SIGTERM` ao process group (Windows: `taskkill /T`), `SIGKILL` após 5 s |
+| Jogos Web | Janela própria, sem preload, partição por jogo, só fullscreen/pointer lock, navegação limitada à origem do jogo |
+
+Dados por utilizador (sem admin): `<userData>/installs.json`, `games/<game_id>/{staging,builds}/`, `logs/`.
+
+Para correr o launcher fora do terminal integrado (por exemplo, a partir de ferramentas baseadas
+em Electron), garantir que `ELECTRON_RUN_AS_NODE` não está definido: em dev não há fuses que o
+bloqueiem. Nas builds empacotadas, a fuse `RunAsNode` desativa-o.
+
+## API
 
 | Método | Caminho | Notas |
 |---|---|---|
@@ -83,6 +117,8 @@ A build é validada (caminhos, symlinks, zip bombs, tamanhos), enviada para
 | GET | `/r/{release_id}` | regista o clique e redireciona (302) para a loja |
 | GET/PUT/DELETE | `/v1/library[/{game_id}]` | Bearer |
 | POST | `/v1/sessions` · `/{id}/heartbeat` · `/{id}/end` | o id da sessão é a capability; sessões sem heartbeat fecham por timeout |
+| GET | `/v1/releases/{id}/manifest` | launcher; Bearer + jogo na biblioteca; manifesto assinado |
+| POST | `/v1/builds/{id}/download-urls` | launcher; URLs pré-assinados (1 h) só para caminhos do manifesto |
 
 ## Segurança (resumo)
 

@@ -1,10 +1,12 @@
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _DEV_JWT_SECRET = "dev-only-insecure-jwt-secret-change-me-0123456789"  # noqa: S105
+REPO_ROOT = Path(__file__).resolve().parents[4]
 
 
 class Settings(BaseSettings):
@@ -39,8 +41,17 @@ class Settings(BaseSettings):
     session_timeout_s: int = 180
     session_reaper_enabled: bool = True
 
+    # --- Builds Desktop ----------------------------------------------------------
+    # Chave privada Ed25519 (PEM) que assina os manifestos. Em produção: segredo/KMS.
+    manifest_signing_key_path: Path = REPO_ROOT / "infra" / "keys" / "manifest-signing-dev.pem"
+    manifest_signing_key_id: str = "dev-1"
+    min_launcher_version: str = "0.1.0"
+    download_url_ttl_s: int = 3600
+
     # --- Object storage --------------------------------------------------------
     s3_endpoint_url: str | None = "http://localhost:8333"
+    # Endpoint usado nos URLs pré-assinados entregues aos clientes (se diferente do interno).
+    s3_public_endpoint_url: str | None = None
     s3_region: str = "us-east-1"
     s3_access_key: str = "anhara"
     s3_secret_key: str = "anhara-dev-secret"  # noqa: S105 - valor apenas de desenvolvimento

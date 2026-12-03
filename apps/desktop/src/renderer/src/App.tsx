@@ -1,30 +1,76 @@
 import { useEffect, useState } from "react";
 
-import { createApiClient } from "@anhara/api-client";
-import type { AppInfo } from "@anhara/core";
+import type { AppInfo, AuthUser } from "@anhara/core";
 import { ApiStatus } from "@anhara/ui";
 
-import { desktopPlatform } from "./platform";
+import { api } from "./api";
+import { GameView } from "./GameView";
+import { LibraryView } from "./LibraryView";
+import { LoginView } from "./LoginView";
+import { StoreView } from "./StoreView";
+import { useLauncher } from "./useLauncher";
 
-const api = createApiClient(import.meta.env.VITE_API_URL ?? "http://localhost:8000");
+type View = { name: "store" } | { name: "library" } | { name: "game"; slug: string; from: "store" | "library" };
 
 export function App() {
-  const [info, setInfo] = useState<AppInfo | null>(null);
+  const [ready, setReady] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
 
   useEffect(() => {
-    void desktopPlatform.desktop?.getAppInfo().then(setInfo);
+    void Promise.all([window.anhara.auth.restore(), window.anhara.getAppInfo()]).then(([restored, info]) => {
+      setUser(restored);
+      setAppInfo(info);
+      setReady(true);
+    });
   }, []);
 
+  if (!ready || !appInfo) return <p>A iniciar…</p>;
+  if (!user) return <LoginView onAuthenticated={setUser} />;
+  return <Shell user={user} appInfo={appInfo} onLogout={() => setUser(null)} />;
+}
+
+function Shell({ user, appInfo, onLogout }: { user: AuthUser; appInfo: AppInfo; onLogout: () => void }) {
+  const [view, setView] = useState<View>({ name: "store" });
+  const launcher = useLauncher();
+
   return (
-    <main>
-      <h1>AnharaArcade Launcher</h1>
-      <p>Cliente: {desktopPlatform.kind}</p>
-      {info && (
-        <p>
-          v{info.appVersion} · Electron {info.electronVersion} · {info.platform}/{info.arch}
-        </p>
-      )}
-      <ApiStatus client={api} />
-    </main>
+    <div className="app">
+      <header className="topbar">
+        <strong>AnharaArcade</strong>
+        <nav>
+          <button type="button" aria-pressed={view.name === "store"} onClick={() => setView({ name: "store" })}>
+            Loja
+          </button>
+          <button type="button" aria-pressed={view.name === "library"} onClick={() => setView({ name: "library" })}>
+            Biblioteca
+          </button>
+        </nav>
+        <span className="account">
+          {user.display_name}{" "}
+          <button
+            type="button"
+            onClick={async () => {
+              await window.anhara.auth.logout();
+              onLogout();
+            }}
+          >
+            Sair
+          </button>
+        </span>
+      </header>
+      <main>
+        {view.name === "store" && <StoreView onOpen={(slug) => setView({ name: "game", slug, from: "store" })} />}
+        {view.name === "library" && (
+          <LibraryView launcher={launcher} onOpen={(slug) => setView({ name: "game", slug, from: "library" })} />
+        )}
+        {view.name === "game" && (
+          <GameView slug={view.slug} appInfo={appInfo} launcher={launcher} onBack={() => setView(view.from === "store" ? { name: "store" } : { name: "library" })} />
+        )}
+      </main>
+      <footer>
+        <ApiStatus client={api} /> · v{appInfo.appVersion} · {appInfo.platform}/{appInfo.arch}
+      </footer>
+    </div>
   );
 }

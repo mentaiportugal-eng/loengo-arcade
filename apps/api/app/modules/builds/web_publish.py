@@ -49,6 +49,7 @@ class PublishedFile:
     path: str
     size: int
     sha256: str
+    executable: bool = False
 
 
 class Uploader(Protocol):
@@ -69,42 +70,57 @@ class S3Uploader:
         )
 
 
-def upload_web_build(
-    source: BuildSource, *, uploader: Uploader, slug: str, build_id: uuid.UUID, entry_path: str
-) -> list[PublishedFile]:
+def require_entry(source: BuildSource, entry_path: str) -> None:
     if not is_safe_relative_path(entry_path):
         raise BuildValidationError(f"unsafe entry path: {entry_path!r}")
     if entry_path not in {e.path for e in source.entries}:
         raise BuildValidationError(f"entry {entry_path!r} not found in build")
 
+
+def upload_files(
+    source: BuildSource, *, uploader: Uploader, slug: str, build_id: uuid.UUID
+) -> list[PublishedFile]:
+    """Envia todos os ficheiros para <slug>/<build_id>/<path>, calculando SHA-256."""
     published: list[PublishedFile] = []
     for entry in source.entries:
         with source.materialize(entry) as f:
             uploader.upload(f"{slug}/{build_id}/{f.path}", f.fileobj, content_type_for(f.path))
-            published.append(PublishedFile(f.path, f.size, f.sha256))
+            published.append(PublishedFile(f.path, f.size, f.sha256, f.executable))
     return published
+
+
+def upload_web_build(
+    source: BuildSource, *, uploader: Uploader, slug: str, build_id: uuid.UUID, entry_path: str
+) -> list[PublishedFile]:
+    require_entry(source, entry_path)
+    return upload_files(source, uploader=uploader, slug=slug, build_id=build_id)
 
 
 class BuildExistsError(Exception):
     pass
 
 
-async def get_or_create_web_release(session: AsyncSession, game: Game) -> PlatformRelease:
+async def get_or_create_release(
+    session: AsyncSession, game: Game, platform: Platform, os: OperatingSystem
+) -> PlatformRelease:
     release = await session.scalar(
         select(PlatformRelease).where(
-            PlatformRelease.game_id == game.id, PlatformRelease.platform == Platform.WEB
+            PlatformRelease.game_id == game.id,
+            PlatformRelease.platform == platform,
+            PlatformRelease.os == os,
         )
     )
     if release is None:
         release = PlatformRelease(
-            game_id=game.id,
-            platform=Platform.WEB,
-            os=OperatingSystem.ANY,
-            status=ReleaseStatus.ACTIVE,
+            game_id=game.id, platform=platform, os=os, status=ReleaseStatus.ACTIVE
         )
         session.add(release)
         await session.flush()
     return release
+
+
+async def get_or_create_web_release(session: AsyncSession, game: Game) -> PlatformRelease:
+    return await get_or_create_release(session, game, Platform.WEB, OperatingSystem.ANY)
 
 
 async def ensure_version_available(

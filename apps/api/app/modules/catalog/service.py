@@ -138,6 +138,8 @@ def to_release_out(settings: Settings, game: Game, release: PlatformRelease) -> 
                 id=release.id,
                 os=release.os,
                 version=build.version if build else None,
+                arch=build.arch if build else None,
+                download_size=build.total_size if build else None,
                 min_requirements=release.min_requirements,
             )
         case Platform.MOBILE:

@@ -7,15 +7,20 @@ Cada teste começa com as tabelas vazias.
 
 import asyncio
 import os
+import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
 TEST_DB_URL = os.environ.get("ANHARA_TEST_DATABASE_URL")
+# Chave de assinatura descartável, por execução de testes.
+TEST_SIGNING_KEY = Path(tempfile.mkdtemp(prefix="anhara-test-keys-")) / "signing.pem"
 
 # Tem de acontecer antes de importar a app (get_settings é cached).
 os.environ["ANHARA_ENV"] = "test"
+os.environ["ANHARA_MANIFEST_SIGNING_KEY_PATH"] = str(TEST_SIGNING_KEY)
+os.environ["ANHARA_MANIFEST_SIGNING_KEY_ID"] = "test-1"
 os.environ["ANHARA_REFRESH_COOKIE_SECURE"] = "false"  # TestClient usa http://testserver
 os.environ["ANHARA_SESSION_REAPER_ENABLED"] = "false"
 if TEST_DB_URL:
@@ -26,11 +31,13 @@ from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
+from app.core.signing import generate_private_key_pem  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_sessionmaker  # noqa: E402
 from app.main import create_app  # noqa: E402
 
 API_DIR = Path(__file__).resolve().parents[1]
+generate_private_key_pem(TEST_SIGNING_KEY)
 
 
 def alembic_config(database_url: str) -> Config:

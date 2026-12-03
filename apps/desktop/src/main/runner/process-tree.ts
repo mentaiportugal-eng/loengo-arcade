@@ -1,0 +1,39 @@
+import { spawn } from "node:child_process";
+
+/**
+ * Termina a árvore de processos de um jogo.
+ * - Linux/macOS: o jogo é lançado com `detached: true` (novo process group, pgid = pid),
+ *   por isso um sinal para `-pid` chega também aos filhos.
+ * - Windows: `taskkill /T` termina a árvore. (V1: Job Object com KILL_ON_JOB_CLOSE, que
+ *   também cobre o caso de o launcher crashar.)
+ */
+export function signalProcessTree(pid: number, signal: "SIGTERM" | "SIGKILL", platform = process.platform): void {
+  if (platform === "win32") {
+    spawn("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" }).on("error", () => {});
+    return;
+  }
+  try {
+    process.kill(-pid, signal);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ESRCH") throw err;
+  }
+}
+
+/** Algum processo do grupo ainda vivo? (Unix) */
+export function isProcessGroupAlive(pid: number): boolean {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Ambiente do jogo: herda o do utilizador, sem variáveis que alterem o runtime do
+ * launcher ou do Node (um jogo nunca deve correr com ELECTRON_RUN_AS_NODE, NODE_OPTIONS…).
+ */
+export function gameEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const blocked = /^(ELECTRON_|NODE_OPTIONS$|NODE_PATH$|VITE_|MAIN_VITE_|PRELOAD_VITE_|RENDERER_VITE_|ANHARA_)/;
+  return Object.fromEntries(Object.entries(env).filter(([key]) => !blocked.test(key)));
+}

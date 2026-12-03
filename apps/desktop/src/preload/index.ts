@@ -2,13 +2,40 @@
  * Preload sandboxed: a ÚNICA ponte entre a UI e o main process.
  * Expõe funções específicas — nunca ipcRenderer, nunca canais arbitrários.
  */
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 
-import { IPC_CHANNELS, type AnharaDesktopApi } from "@anhara/core/ipc";
+import { IPC_CHANNELS as C, type AnharaDesktopApi, type LauncherEvent } from "@anhara/core/ipc";
+
+const invoke = (channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args);
 
 const api: AnharaDesktopApi = {
-  getAppInfo: () => ipcRenderer.invoke(IPC_CHANNELS.getAppInfo),
-  openExternal: (url) => ipcRenderer.invoke(IPC_CHANNELS.openExternal, url),
+  getAppInfo: () => invoke(C.getAppInfo),
+  openExternal: (url) => invoke(C.openExternal, url),
+
+  auth: {
+    restore: () => invoke(C.authRestore),
+    login: (email, password) => invoke(C.authLogin, email, password),
+    register: (email, password, displayName) => invoke(C.authRegister, email, password, displayName),
+    logout: () => invoke(C.authLogout),
+    getAccessToken: () => invoke(C.authAccessToken),
+  },
+
+  games: {
+    installed: () => invoke(C.gamesInstalled),
+    install: (slug) => invoke(C.gamesInstall, slug),
+    uninstall: (gameId) => invoke(C.gamesUninstall, gameId),
+    verify: (gameId) => invoke(C.gamesVerify, gameId),
+    launch: (gameId) => invoke(C.gamesLaunch, gameId),
+    stop: (gameId) => invoke(C.gamesStop, gameId),
+    playWeb: (slug) => invoke(C.gamesPlayWeb, slug),
+  },
+
+  onEvent(listener) {
+    // O evento IPC em bruto (com `sender`) nunca chega à UI; só o payload.
+    const wrapped = (_event: IpcRendererEvent, payload: LauncherEvent) => listener(payload);
+    ipcRenderer.on(C.event, wrapped);
+    return () => ipcRenderer.removeListener(C.event, wrapped);
+  },
 };
 
 contextBridge.exposeInMainWorld("anhara", api);
