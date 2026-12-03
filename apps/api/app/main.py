@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import __version__
 from app.api import health
 from app.core.config import get_settings
+from app.core.logging import RequestIdMiddleware, configure_logging
 from app.db.session import get_engine, get_sessionmaker
 from app.modules.admin.router import router as admin_router
 from app.modules.auth.router import router as auth_router
@@ -44,6 +45,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    configure_logging(settings.log_format, settings.log_level)
     app = FastAPI(
         title="AnharaArcade API",
         version=__version__,
@@ -57,9 +59,12 @@ def create_app() -> FastAPI:
         allow_origins=settings.cors_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        expose_headers=["X-Request-ID", "Retry-After"],
         max_age=600,
     )
+    # Mais exterior: o request id existe para todo o pedido (incluindo CORS e erros).
+    app.add_middleware(RequestIdMiddleware)
     app.include_router(health.router)
     app.include_router(auth_router)
     app.include_router(catalog_router)

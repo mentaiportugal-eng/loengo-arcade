@@ -12,6 +12,8 @@ browser e no launcher), **Desktop** (instaláveis via launcher) e **Mobile**
 | 1 | Auth, catálogo, jogar Web no browser, lojas Mobile, biblioteca, sessões | ✅ |
 | 2 | Launcher Desktop: login com keychain, instalar/atualizar/verificar/lançar jogos, jogos Web em janela isolada | ✅ |
 | 3 | Portal de criadores, uploads diretos para S3, worker com antivírus, revisão por admin | ✅ |
+| 4a | Rate limiting, auditoria, builds web públicas só após aprovação (+ preview assinado), uploads retomáveis, métricas para criadores, logs com request id | ✅ |
+| 4b | Auto-update e assinatura do launcher, canais beta, Job Objects (Windows), Sentry/OpenTelemetry | — |
 
 ## Estrutura
 
@@ -53,6 +55,7 @@ pnpm api:seed                                  # utilizador dev, 3 jogos, build 
 
 pnpm dev:api        # http://localhost:8000  (docs em /docs)
 pnpm dev:worker     # processa uploads de criadores (antivírus + publicação)
+pnpm dev:preview    # http://preview.play.localhost:8081 — pré-visualização de builds web por aprovar
 pnpm dev:web        # http://localhost:5173
 pnpm dev:desktop    # launcher Electron
 ```
@@ -84,6 +87,17 @@ Regras:
 - Uploads não concluídos expiram ao fim de 48 h.
 
 Com `ANHARA_SCANNER=none` (dev sem ClamAV), as builds ficam com `scan_status=pending`, marcadas como "não verificado" na revisão.
+
+## Produção: proteções da Fase 4a
+
+| Tema | Como |
+|---|---|
+| Rate limiting | Janela fixa em Redis, partilhada entre instâncias. Login: 20/min por IP **e** 10/15 min por conta (contra password spraying com muitos IPs). Registo: 10/h por IP. Refresh: 60/min. Sessões e uploads também têm limite. Responde 429 com `Retry-After`. Se o Redis falhar, os pedidos passam (fail-open, com aviso no log). |
+| Auditoria | Tabela `audit_events`, gravada na mesma transação da ação: registos, estúdios, jogos (criar, submeter, aprovar, rejeitar), uploads (concluir, cancelar, pronto, rejeitado pelo worker) e builds (aprovar, rejeitar, ativar). Inclui quem, quando, IP e contexto. Consulta em `GET /v1/admin/audit`. |
+| Builds web por aprovar | Ficam no bucket **privado**; só a aprovação as copia para o CDN público. Criador e admin testam-nas no serviço `app.preview`: outra origem, sem rotas da API, com token HMAC de 1 h e acesso apenas aos ficheiros do inventário da build. |
+| Uploads retomáveis | O browser guarda o upload em curso por ficheiro. Ao reenviar o mesmo ficheiro (mesmo depois de recarregar a página), pergunta à API que partes o storage já tem e envia só as que faltam. Uploads abandonados podem ser cancelados, o que liberta a versão. |
+| Métricas | `GET /v1/dev/games/{id}/stats?days=30`: sessões, jogadores, tempo, clientes, bibliotecas, cliques para lojas e evolução diária. Só agregados, nunca dados pessoais dos jogadores. |
+| Logs | `X-Request-ID` em todas as respostas (aceita o do proxy, se válido), log de acesso com duração e `ANHARA_LOG_FORMAT=json` para agregadores. |
 
 ## Publicar uma build Web (CLI de admin)
 

@@ -48,6 +48,10 @@ class StudioOut(BaseModel):
     verified: bool
 
 
+# Subdomínios do domínio de jogos usados pela própria plataforma.
+RESERVED_SLUGS = frozenset({"preview", "www", "api", "admin", "cdn", "static", "assets", "play"})
+
+
 class GameCreateIn(BaseModel):
     studio_id: uuid.UUID
     slug: Slug
@@ -56,6 +60,12 @@ class GameCreateIn(BaseModel):
     description: Annotated[Text, Field(max_length=10_000)] = ""
     genres: Annotated[list[ShortTag], Field(max_length=10)] = []
     tags: Annotated[list[ShortTag], Field(max_length=20)] = []
+
+    @model_validator(mode="after")
+    def _not_reserved(self) -> Self:
+        if self.slug in RESERVED_SLUGS:
+            raise ValueError(f"slug '{self.slug}' is reserved")
+        return self
 
 
 class GameUpdateIn(BaseModel):
@@ -202,6 +212,20 @@ class PartsIn(BaseModel):
     part_numbers: Annotated[
         list[Annotated[int, Field(ge=1, le=10_000)]], Field(min_length=1, max_length=100)
     ]
+
+
+class UploadedPart(BaseModel):
+    part_number: int
+    size: int
+
+
+class UploadProgressOut(BaseModel):
+    """Estado para retomar um upload: que partes o storage já tem."""
+
+    upload: UploadOut
+    part_size: int
+    part_count: int
+    uploaded_parts: list[UploadedPart]
 
 
 class PartsOut(BaseModel):

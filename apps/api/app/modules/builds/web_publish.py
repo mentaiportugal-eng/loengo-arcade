@@ -160,6 +160,8 @@ async def register_web_build(
     # CLI de admin: aprovada. Uploads de criadores: pendente de revisão.
     review_status: ReviewStatus = ReviewStatus.APPROVED,
     scan_status: ScanStatus = ScanStatus.PENDING,
+    # Onde os ficheiros estão: bucket público (aprovada) ou privado (aguarda revisão).
+    bucket: str | None = None,
 ) -> GameBuild:
     now = datetime.now(UTC)
     build = GameBuild(
@@ -167,7 +169,7 @@ async def register_web_build(
         release_id=release.id,
         version=version,
         channel=BuildChannel.STABLE,
-        storage_prefix=f"s3://{settings.s3_bucket_play}/{game.slug}/{build_id}/",
+        storage_prefix=f"s3://{bucket or settings.s3_bucket_play}/{game.slug}/{build_id}/",
         entry_path=entry_path,
         total_size=sum(f.size for f in files),
         file_count=len(files),

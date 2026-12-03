@@ -153,3 +153,20 @@ td {
   padding: 4px 8px;
   border-bottom: 1px solid #8882;
 }
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 8px;
+}
+
+.stats div {
+  border: 1px solid #8884;
+  padding: 8px;
+}
+
+.stats dd {
+  margin: 0;
+  font-size: 1.4em;
+  font-weight: 600;
+}

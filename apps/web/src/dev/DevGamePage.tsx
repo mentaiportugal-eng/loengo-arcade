@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router";
+import { Link, Navigate, useLocation, useParams } from "react-router";
 
 import type { Schemas } from "@anhara/api-client";
 
 import { api } from "../api";
+import { useAuth } from "../auth/AuthProvider";
 import { useAsync } from "../hooks/useAsync";
+import { GameStats } from "./GameStats";
 import { apiDetail, errorText, label } from "./labels";
 import { uploadBuild, waitForProcessing } from "./uploadBuild";
 
@@ -12,6 +14,14 @@ type Game = Schemas["DevGameOut"];
 type Release = Game["releases"][number];
 
 export function DevGamePage() {
+  const { user, ready } = useAuth();
+  const location = useLocation();
+  if (!ready) return <p>A carregar…</p>;
+  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
+  return <DevGame />;
+}
+
+function DevGame() {
   const { id = "" } = useParams();
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
@@ -119,6 +129,8 @@ function GameEditor({ game, reload }: { game: Game; reload: () => void }) {
           </button>
         </p>
       )}
+
+      {game.status === "published" && <GameStats gameId={game.id} />}
     </article>
   );
 }
@@ -256,6 +268,20 @@ function BuildsTable({ release, onChange }: { release: Release; onChange: () => 
               Upload {u.version}: {label(u.status)}
               {u.error && <> — {errorText(u.error)}</>}
               {u.detail && <> ({u.detail})</>}
+              {u.status === "pending_upload" && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await api.DELETE("/v1/dev/uploads/{upload_id}", { params: { path: { upload_id: u.id } } });
+                      onChange();
+                    }}
+                  >
+                    Cancelar envio
+                  </button>
+                </>
+              )}
             </li>
           ))}
         </ul>
@@ -288,8 +314,8 @@ function UploadForm({ release, onDone }: { release: Release; onDone: () => void 
             arch: String(form.get("arch")) as "x86_64" | "aarch64",
           }
         : { entry_path: String(form.get("entry_path") || "index.html") };
-      const upload = await uploadBuild(release.id, file, String(form.get("version")), params, (sent, total) =>
-        setProgress(`A enviar… ${Math.floor((sent / total) * 100)}%`),
+      const upload = await uploadBuild(release.id, file, String(form.get("version")), params, (sent, total, resumed) =>
+        setProgress(`${resumed ? "A retomar envio" : "A enviar"}… ${Math.floor((sent / total) * 100)}%`),
       );
       setProgress("Enviado. A verificar (antivírus e validação)…");
       const result = await waitForProcessing(upload.id);
@@ -299,7 +325,8 @@ function UploadForm({ release, onDone }: { release: Release; onDone: () => void 
       onDone();
     } catch (err) {
       setProgress(null);
-      setError(errorText(err instanceof Error ? err.message : String(err)));
+      // fetch lança TypeError em falhas de rede; o envio pode ser retomado.
+      setError(errorText(err instanceof TypeError ? "network_error" : err instanceof Error ? err.message : String(err)));
     }
   }
 

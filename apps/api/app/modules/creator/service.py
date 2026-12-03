@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import Settings
-from app.db.enums import GameStatus, Platform, ReleaseStatus
+from app.core.preview import preview_url, split_storage_prefix
+from app.db.enums import GameStatus, Platform, ReleaseStatus, ReviewStatus
 from app.db.models import BuildUpload, Game, GameBuild, PlatformRelease, Studio, User
 from app.modules.catalog.service import play_url
 from app.modules.creator.schemas import (
@@ -80,7 +81,14 @@ def require_draft(game: Game) -> None:
 def build_out(
     settings: Settings, game: Game, release: PlatformRelease, build: GameBuild
 ) -> BuildOut:
-    preview = play_url(settings, game, build) if release.platform == Platform.WEB else None
+    preview: str | None = None
+    if release.platform == Platform.WEB and build.review_status != ReviewStatus.REJECTED:
+        public = split_storage_prefix(build.storage_prefix)[0] == settings.s3_bucket_play
+        if build.review_status == ReviewStatus.APPROVED and public:
+            preview = play_url(settings, game, build)
+        else:
+            # Ainda privada: link assinado e temporário no serviço de pré-visualização.
+            preview = preview_url(settings, build.id, build.entry_path)
     return BuildOut(
         id=build.id,
         version=build.version,

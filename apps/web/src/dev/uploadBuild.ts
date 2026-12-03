@@ -32,25 +32,91 @@ async function putPart(url: string, body: Blob, signal?: AbortSignal): Promise<v
   }
 }
 
-export async function uploadBuild(
-  releaseId: string,
-  file: File,
-  version: string,
-  params: UploadCreateIn,
-  onProgress: (sent: number, total: number) => void,
-  signal?: AbortSignal,
-): Promise<UploadOut> {
+// --- Retoma de uploads ----------------------------------------------------------------
+// Guarda-se, por ficheiro, o id do upload em curso. Se a página recarregar ou a rede cair,
+// um novo envio do MESMO ficheiro (mesma release, versão, nome, tamanho e data) continua
+// a partir das partes que o storage já recebeu.
+
+const RESUME_KEY = "anhara.pending-uploads.v1";
+
+function fingerprint(releaseId: string, version: string, file: File): string {
+  return [releaseId, version, file.name, file.size, file.lastModified].join("|");
+}
+
+function readResume(): Record<string, string> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(RESUME_KEY) ?? "{}");
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeResume(fp: string, uploadId: string | null) {
+  try {
+    const map = readResume();
+    if (uploadId) map[fp] = uploadId;
+    else delete map[fp];
+    localStorage.setItem(RESUME_KEY, JSON.stringify(map));
+  } catch {
+    /* sem storage: só não há retoma */
+  }
+}
+
+interface Plan {
+  uploadId: string;
+  partSize: number;
+  partCount: number;
+  done: Set<number>;
+  resumed: boolean;
+}
+
+async function resumeOrCreate(releaseId: string, file: File, version: string, params: UploadCreateIn): Promise<Plan> {
+  const fp = fingerprint(releaseId, version, file);
+  const previous = readResume()[fp];
+  if (previous) {
+    const { data } = await api.GET("/v1/dev/uploads/{upload_id}/parts", { params: { path: { upload_id: previous } } });
+    if (data) {
+      // Só conta partes com o tamanho esperado (a última pode ser mais pequena).
+      const expected = (n: number) => Math.min(data.part_size, file.size - (n - 1) * data.part_size);
+      const done = new Set(data.uploaded_parts.filter((p) => p.size === expected(p.part_number)).map((p) => p.part_number));
+      return { uploadId: previous, partSize: data.part_size, partCount: data.part_count, done, resumed: true };
+    }
+    writeResume(fp, null); // já concluído, expirado ou inexistente
+  }
   const created = await api.POST("/v1/dev/releases/{release_id}/uploads", {
     params: { path: { release_id: releaseId } },
     body: { ...params, version, size: file.size },
   });
   if (!created.data) throw new UploadError(detail(created.error) ?? "upload_create_failed");
-  const { upload, part_size: partSize, part_count: partCount } = created.data;
+  writeResume(fp, created.data.upload.id);
+  return {
+    uploadId: created.data.upload.id,
+    partSize: created.data.part_size,
+    partCount: created.data.part_count,
+    done: new Set(),
+    resumed: false,
+  };
+}
+
+export async function uploadBuild(
+  releaseId: string,
+  file: File,
+  version: string,
+  params: UploadCreateIn,
+  onProgress: (sent: number, total: number, resumed: boolean) => void,
+  signal?: AbortSignal,
+): Promise<UploadOut> {
+  const plan = await resumeOrCreate(releaseId, file, version, params);
+  const { uploadId, partSize, partCount, done: alreadyDone } = plan;
+  const upload = { id: uploadId };
 
   let sent = 0;
-  onProgress(0, file.size);
-  for (let first = 1; first <= partCount; first += URL_BATCH) {
-    const numbers = Array.from({ length: Math.min(URL_BATCH, partCount - first + 1) }, (_, i) => first + i);
+  for (const n of alreadyDone) sent += Math.min(partSize, file.size - (n - 1) * partSize);
+  onProgress(sent, file.size, plan.resumed);
+  const missing = Array.from({ length: partCount }, (_, i) => i + 1).filter((n) => !alreadyDone.has(n));
+  for (let i = 0; i < missing.length; i += URL_BATCH) {
+    const numbers = missing.slice(i, i + URL_BATCH);
     // URLs pedidos por lote, mesmo antes de usar: expiram (ligações lentas → uploads longos).
     const { data } = await api.POST("/v1/dev/uploads/{upload_id}/parts", {
       params: { path: { upload_id: upload.id } },
@@ -67,7 +133,7 @@ export async function uploadBuild(
           const blob = file.slice(start, Math.min(start + partSize, file.size));
           await putPart(data.urls[String(n)]!, blob, signal);
           sent += blob.size;
-          onProgress(sent, file.size);
+          onProgress(sent, file.size, plan.resumed);
         }
       }),
     );
@@ -75,6 +141,7 @@ export async function uploadBuild(
 
   const done = await api.POST("/v1/dev/uploads/{upload_id}/complete", { params: { path: { upload_id: upload.id } } });
   if (!done.data) throw new UploadError(detail(done.error) ?? "upload_complete_failed");
+  writeResume(fingerprint(releaseId, version, file), null);
   return done.data;
 }
 

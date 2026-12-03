@@ -37,11 +37,21 @@ class FakeObjectStore:
         self.objects[(bucket, key)] = data
         return len(parts), len(data)
 
+    def list_parts(self, bucket: str, key: str, upload_id: str) -> list[tuple[int, int]]:
+        return sorted((n, len(d)) for n, d in self.multipart[upload_id].items())
+
     def abort_multipart(self, bucket: str, key: str, upload_id: str) -> None:
         self.multipart.pop(upload_id, None)
 
     def download(self, bucket: str, key: str, fileobj: IO[bytes]) -> None:
-        fileobj.write(self.objects[(bucket, key)])
+        # Como o boto3 em ficheiros grandes: escreve partes fora de ordem com seek, pelo que
+        # a posição final NÃO é o fim do ficheiro.
+        data = self.objects[(bucket, key)]
+        half = len(data) // 2
+        fileobj.seek(half)
+        fileobj.write(data[half:])
+        fileobj.seek(0)
+        fileobj.write(data[:half])
 
     def delete(self, bucket: str, key: str) -> None:
         self.objects.pop((bucket, key), None)
@@ -49,6 +59,10 @@ class FakeObjectStore:
     def put(self, bucket: str, key: str, fileobj: IO[bytes], content_type: str) -> None:
         self.objects[(bucket, key)] = fileobj.read()
         self.content_types[(bucket, key)] = content_type
+
+    def copy(self, src_bucket: str, key: str, dst_bucket: str) -> None:
+        self.objects[(dst_bucket, key)] = self.objects[(src_bucket, key)]
+        self.content_types[(dst_bucket, key)] = self.content_types.get((src_bucket, key), "")
 
     def keys(self, bucket: str) -> list[str]:
         return sorted(k for b, k in self.objects if b == bucket)

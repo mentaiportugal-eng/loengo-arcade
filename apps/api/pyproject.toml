@@ -13,6 +13,7 @@ dependencies = [
     "fastapi>=0.165.0",
     "pydantic-settings>=2.16.3",
     "pyjwt>=2.15.1",
+    "redis>=8.2.0",
     "sqlalchemy[asyncio]>=2.1.9",
     "uvicorn[standard]>=0.55.0",
 ]
@@ -56,3 +57,5 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+# Deprecações do SQLAlchemy falham os testes (mantém o código pronto para a próxima versão).
+filterwarnings = ["error::sqlalchemy.exc.SADeprecationWarning"]

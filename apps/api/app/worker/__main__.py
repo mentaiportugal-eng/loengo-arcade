@@ -10,6 +10,7 @@ import logging
 import signal
 
 from app.core.config import get_settings
+from app.core.logging import configure_logging
 from app.core.object_store import get_object_store
 from app.core.scanner import ClamdScanner, scanner_from_settings
 from app.core.signing import SigningKeyMissingError, get_signer
@@ -58,9 +59,8 @@ async def run(stop: asyncio.Event) -> None:
 
 
 def main() -> None:
-    logging.basicConfig(
-        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
-    )
+    settings = get_settings()
+    configure_logging(settings.log_format, settings.log_level)
 
     async def entry() -> None:
         stop = asyncio.Event()

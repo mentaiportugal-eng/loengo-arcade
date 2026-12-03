@@ -29,9 +29,16 @@ class ObjectStore(Protocol):
         ...
 
     def abort_multipart(self, bucket: str, key: str, upload_id: str) -> None: ...
+    def list_parts(self, bucket: str, key: str, upload_id: str) -> list[tuple[int, int]]:
+        """Partes já recebidas: [(número, tamanho)]."""
+        ...
+
     def download(self, bucket: str, key: str, fileobj: IO[bytes]) -> None: ...
     def delete(self, bucket: str, key: str) -> None: ...
     def put(self, bucket: str, key: str, fileobj: IO[bytes], content_type: str) -> None: ...
+    def copy(self, src_bucket: str, key: str, dst_bucket: str) -> None:
+        """Cópia server-side (mantém Content-Type e Cache-Control)."""
+        ...
 
 
 class S3ObjectStore:
@@ -80,6 +87,13 @@ class S3ObjectStore:
         size = self._client.head_object(Bucket=bucket, Key=key)["ContentLength"]
         return len(parts), size
 
+    def list_parts(self, bucket: str, key: str, upload_id: str) -> list[tuple[int, int]]:
+        parts: list[tuple[int, int]] = []
+        paginator = self._client.get_paginator("list_parts")
+        for page in paginator.paginate(Bucket=bucket, Key=key, UploadId=upload_id):
+            parts.extend((p["PartNumber"], p["Size"]) for p in page.get("Parts", []))
+        return sorted(parts)
+
     def abort_multipart(self, bucket: str, key: str, upload_id: str) -> None:
         with contextlib.suppress(ClientError):  # já concluído/abortado
             self._client.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=upload_id)
@@ -89,6 +103,14 @@ class S3ObjectStore:
 
     def delete(self, bucket: str, key: str) -> None:
         self._client.delete_object(Bucket=bucket, Key=key)
+
+    def copy(self, src_bucket: str, key: str, dst_bucket: str) -> None:
+        self._client.copy_object(
+            Bucket=self._bucket(dst_bucket),
+            Key=key,
+            CopySource={"Bucket": src_bucket, "Key": key},
+            MetadataDirective="COPY",
+        )
 
     def put(self, bucket: str, key: str, fileobj: IO[bytes], content_type: str) -> None:
         self._client.upload_fileobj(

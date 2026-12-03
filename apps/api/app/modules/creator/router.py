@@ -14,13 +14,15 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import AppSettings, CurrentUser, DbSession
+from app.core.audit import record
 from app.core.object_store import ObjectStore, get_object_store
+from app.core.ratelimit import limit
 from app.db.enums import (
     GameStatus,
     Platform,
@@ -44,8 +46,11 @@ from app.modules.creator.schemas import (
     StudioOut,
     UploadCreatedOut,
     UploadCreateIn,
+    UploadedPart,
     UploadOut,
+    UploadProgressOut,
 )
+from app.modules.creator.stats import GameStatsOut, game_stats
 
 router = APIRouter(prefix="/v1/dev", tags=["creator"])
 Store = Annotated[ObjectStore, Depends(get_object_store)]
@@ -71,11 +76,24 @@ async def list_studios(user: CurrentUser, session: DbSession) -> list[StudioOut]
     operation_id="createStudio",
     responses={409: {"description": "slug_taken"}},
 )
-async def create_studio(body: StudioIn, user: CurrentUser, session: DbSession) -> StudioOut:
-    studio = Studio(name=body.name, slug=body.slug, owner_id=user.id)
+async def create_studio(
+    body: StudioIn, user: CurrentUser, session: DbSession, request: Request
+) -> StudioOut:
+    studio = Studio(id=uuid.uuid4(), name=body.name, slug=body.slug, owner_id=user.id)
     session.add(studio)
-    if user.role == UserRole.PLAYER:
+    upgraded = user.role == UserRole.PLAYER
+    if upgraded:
         user.role = UserRole.DEVELOPER
+    record(
+        session,
+        "studio.create",
+        target_type="studio",
+        target_id=studio.id,
+        actor_id=user.id,
+        request=request,
+        slug=body.slug,
+        role_upgraded=upgraded or None,
+    )
     try:
         await session.commit()
     except IntegrityError:
@@ -105,12 +123,17 @@ async def list_games(user: CurrentUser, session: DbSession) -> list[DevGameSumma
     responses={404: {"description": "studio_not_found"}, 409: {"description": "slug_taken"}},
 )
 async def create_game(
-    body: GameCreateIn, user: CurrentUser, session: DbSession, settings: AppSettings
+    body: GameCreateIn,
+    user: CurrentUser,
+    session: DbSession,
+    settings: AppSettings,
+    request: Request,
 ) -> DevGameOut:
     studio = await session.get(Studio, body.studio_id)
     if studio is None or studio.owner_id != user.id:
         raise service.not_found("studio")
     game = Game(
+        id=uuid.uuid4(),
         studio_id=studio.id,
         slug=body.slug,
         title=body.title,
@@ -121,6 +144,15 @@ async def create_game(
         status=GameStatus.DRAFT,
     )
     session.add(game)
+    record(
+        session,
+        "game.create",
+        target_type="game",
+        target_id=game.id,
+        actor_id=user.id,
+        request=request,
+        slug=body.slug,
+    )
     try:
         await session.commit()
     except IntegrityError:
@@ -167,7 +199,11 @@ async def update_game(
     responses={409: {"description": "game_not_editable | no_releases"}},
 )
 async def submit_game(
-    game_id: uuid.UUID, user: CurrentUser, session: DbSession, settings: AppSettings
+    game_id: uuid.UUID,
+    user: CurrentUser,
+    session: DbSession,
+    settings: AppSettings,
+    request: Request,
 ) -> DevGameOut:
     game = await service.owned_game(session, user, game_id)
     service.require_draft(game)
@@ -175,10 +211,29 @@ async def submit_game(
         raise HTTPException(status.HTTP_409_CONFLICT, detail="no_releases")
     game.status = GameStatus.IN_REVIEW
     game.review_note = None
+    record(
+        session,
+        "game.submit",
+        target_type="game",
+        target_id=game.id,
+        actor_id=user.id,
+        request=request,
+    )
     await session.commit()
     return await service.game_detail(
         session, settings, await service.owned_game(session, user, game_id)
     )
+
+
+@router.get("/games/{game_id}/stats", operation_id="getMyGameStats")
+async def get_game_stats(
+    game_id: uuid.UUID,
+    user: CurrentUser,
+    session: DbSession,
+    days: Annotated[int, Query(ge=1, le=365)] = 30,
+) -> GameStatsOut:
+    game = await service.owned_game(session, user, game_id)
+    return await game_stats(session, game.id, days)
 
 
 # --- Releases -----------------------------------------------------------------------
@@ -261,7 +316,9 @@ async def update_release(
         409: {"description": "version_exists"},
         413: {"description": "upload_too_large"},
         422: {"description": "no_builds_for_mobile | executable_required"},
+        429: {"description": "rate_limited"},
     },
+    dependencies=[Depends(limit("upload_create_ip", 60, 3600))],
 )
 async def create_upload(
     release_id: uuid.UUID,
@@ -366,6 +423,33 @@ async def get_part_urls(
     return PartsOut(urls=urls, expires_in=settings.upload_url_ttl_s)
 
 
+@router.get(
+    "/uploads/{upload_id}/parts",
+    operation_id="getUploadProgress",
+    responses={409: {"description": "upload_not_pending"}},
+)
+async def get_upload_progress(
+    upload_id: uuid.UUID,
+    user: CurrentUser,
+    session: DbSession,
+    settings: AppSettings,
+    store: Store,
+) -> UploadProgressOut:
+    """Permite retomar um upload interrompido (página recarregada, rede em baixo)."""
+    upload = await service.owned_upload(session, user, upload_id, lock=False)
+    if upload.status != UploadStatus.PENDING_UPLOAD or not upload.multipart_upload_id:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="upload_not_pending")
+    parts = await asyncio.to_thread(
+        store.list_parts, settings.s3_bucket_uploads, upload.object_key, upload.multipart_upload_id
+    )
+    return UploadProgressOut(
+        upload=UploadOut.model_validate(upload),
+        part_size=upload.part_size,
+        part_count=math.ceil(upload.declared_size / upload.part_size),
+        uploaded_parts=[UploadedPart(part_number=n, size=size) for n, size in parts],
+    )
+
+
 @router.post(
     "/uploads/{upload_id}/complete",
     operation_id="completeUpload",
@@ -377,6 +461,7 @@ async def complete_upload(
     session: DbSession,
     settings: AppSettings,
     store: Store,
+    request: Request,
 ) -> UploadOut:
     upload = await service.owned_upload(session, user, upload_id)
     if upload.status != UploadStatus.PENDING_UPLOAD or not upload.multipart_upload_id:
@@ -410,6 +495,58 @@ async def complete_upload(
         upload.status = UploadStatus.UPLOADED  # entra na fila do worker
     upload.multipart_upload_id = None
     upload.updated_at = datetime.now(UTC)
+    record(
+        session,
+        "upload.complete",
+        target_type="upload",
+        target_id=upload.id,
+        actor_id=user.id,
+        request=request,
+        status=upload.status.value,
+        version=upload.version,
+        size=upload.declared_size,
+        error=upload.error,
+    )
+    await session.commit()
+    return UploadOut.model_validate(upload)
+
+
+@router.delete(
+    "/uploads/{upload_id}",
+    operation_id="cancelUpload",
+    responses={409: {"description": "upload_not_pending"}},
+)
+async def cancel_upload(
+    upload_id: uuid.UUID,
+    user: CurrentUser,
+    session: DbSession,
+    settings: AppSettings,
+    store: Store,
+    request: Request,
+) -> UploadOut:
+    """Desiste de um upload não concluído (liberta a versão e o espaço no storage)."""
+    upload = await service.owned_upload(session, user, upload_id)
+    if upload.status != UploadStatus.PENDING_UPLOAD:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="upload_not_pending")
+    if upload.multipart_upload_id:
+        await asyncio.to_thread(
+            store.abort_multipart,
+            settings.s3_bucket_uploads,
+            upload.object_key,
+            upload.multipart_upload_id,
+        )
+    upload.status = UploadStatus.EXPIRED
+    upload.error = "cancelled"
+    upload.multipart_upload_id = None
+    upload.updated_at = datetime.now(UTC)
+    record(
+        session,
+        "upload.cancel",
+        target_type="upload",
+        target_id=upload.id,
+        actor_id=user.id,
+        request=request,
+    )
     await session.commit()
     return UploadOut.model_validate(upload)
 
@@ -427,7 +564,11 @@ async def get_upload(upload_id: uuid.UUID, user: CurrentUser, session: DbSession
     responses={409: {"description": "build_not_approved"}},
 )
 async def activate_build(
-    build_id: uuid.UUID, user: CurrentUser, session: DbSession, settings: AppSettings
+    build_id: uuid.UUID,
+    user: CurrentUser,
+    session: DbSession,
+    settings: AppSettings,
+    request: Request,
 ) -> DevGameOut:
     build = await session.get(GameBuild, build_id)
     if build is None:
@@ -435,7 +576,17 @@ async def activate_build(
     release, game = await service.owned_release(session, user, build.release_id)
     if build.review_status != ReviewStatus.APPROVED:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="build_not_approved")
+    previous = release.current_build_id
     release.current_build_id = build.id
+    record(
+        session,
+        "build.activate",
+        target_type="build",
+        target_id=build.id,
+        actor_id=user.id,
+        request=request,
+        previous_build_id=str(previous) if previous else None,
+    )
     await session.commit()
     return await service.game_detail(
         session, settings, await service.owned_game(session, user, game.id)

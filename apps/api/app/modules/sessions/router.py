@@ -9,11 +9,12 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Body, HTTPException, Response, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.api.deps import AppSettings, DbSession, OptionalUser
+from app.core.ratelimit import limit
 from app.db.enums import (
     GameStatus,
     OperatingSystem,
@@ -57,6 +58,7 @@ class SessionEndIn(BaseModel):
     status_code=status.HTTP_201_CREATED,
     operation_id="startSession",
     responses={404: {"description": "release_not_found"}, 422: {"description": "client_mismatch"}},
+    dependencies=[Depends(limit("session_start_ip", 120, 60))],
 )
 async def start_session(
     body: SessionStartIn, session: DbSession, settings: AppSettings, user: OptionalUser

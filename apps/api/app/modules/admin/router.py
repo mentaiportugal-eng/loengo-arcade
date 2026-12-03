@@ -1,16 +1,21 @@
 """Revisão de conteúdo (/v1/admin): jogos submetidos e builds analisadas pelo worker."""
 
+import asyncio
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import AppSettings, CurrentUser, DbSession
-from app.db.enums import GameStatus, ReviewStatus, ScanStatus, UserRole
-from app.db.models import Game, GameBuild, PlatformRelease, Studio, User
+from app.core.audit import record
+from app.core.object_store import ObjectStore, get_object_store
+from app.core.preview import split_storage_prefix
+from app.db.enums import GameStatus, Platform, ReviewStatus, ScanStatus, UserRole
+from app.db.models import AuditEvent, Game, GameBuild, PlatformRelease, Studio, User
 from app.modules.creator.schemas import (
     ReviewBuildItem,
     ReviewGameItem,
@@ -88,7 +93,7 @@ async def review_queue(_admin: Admin, session: DbSession, settings: AppSettings)
     responses={404: {"description": "game_not_found"}, 409: {"description": "not_in_review"}},
 )
 async def review_game(
-    game_id: uuid.UUID, body: ReviewIn, _admin: Admin, session: DbSession
+    game_id: uuid.UUID, body: ReviewIn, admin: Admin, session: DbSession, request: Request
 ) -> ReviewGameItem:
     row = (
         await session.execute(
@@ -111,6 +116,15 @@ async def review_game(
     else:
         game.status = GameStatus.DRAFT
     game.review_note = body.note
+    record(
+        session,
+        f"game.{body.decision}",
+        target_type="game",
+        target_id=game.id,
+        actor_id=admin.id,
+        request=request,
+        note=body.note,
+    )
     await session.commit()
     await session.refresh(game)  # updated_at é gerado pela BD
     return ReviewGameItem(
@@ -133,7 +147,13 @@ async def review_game(
     },
 )
 async def review_build(
-    build_id: uuid.UUID, body: ReviewIn, _admin: Admin, session: DbSession, settings: AppSettings
+    build_id: uuid.UUID,
+    body: ReviewIn,
+    admin: Admin,
+    session: DbSession,
+    settings: AppSettings,
+    request: Request,
+    store: Annotated[ObjectStore, Depends(get_object_store)],
 ) -> ReviewBuildItem:
     row = (
         await session.execute(
@@ -152,6 +172,15 @@ async def review_build(
     if body.decision == "approve":
         if build.scan_status == ScanStatus.INFECTED:
             raise HTTPException(status.HTTP_409_CONFLICT, detail="build_infected")
+        bucket, key_prefix = split_storage_prefix(build.storage_prefix)
+        if release.platform == Platform.WEB and bucket != settings.s3_bucket_play:
+            # Só agora a build web fica pública: cópia server-side para o bucket de jogos.
+            files = [f["path"] for f in (build.manifest or {}).get("files", [])]
+            for path in files:
+                await asyncio.to_thread(
+                    store.copy, bucket, f"{key_prefix}{path}", settings.s3_bucket_play
+                )
+            build.storage_prefix = f"s3://{settings.s3_bucket_play}/{key_prefix}"
         build.review_status = ReviewStatus.APPROVED
         build.published_at = datetime.now(UTC)
         if body.activate:
@@ -159,6 +188,16 @@ async def review_build(
     else:
         build.review_status = ReviewStatus.REJECTED
     build.review_note = body.note
+    record(
+        session,
+        f"build.{body.decision}",
+        target_type="build",
+        target_id=build.id,
+        actor_id=admin.id,
+        request=request,
+        note=body.note,
+        activated=(body.decision == "approve" and body.activate) or None,
+    )
     await session.commit()
     return ReviewBuildItem(
         game_id=game.id,
@@ -168,3 +207,47 @@ async def review_build(
         os=release.os,
         build=build_out(settings, game, release, build),
     )
+
+
+class AuditEventOut(BaseModel):
+    id: uuid.UUID
+    created_at: datetime
+    actor_id: uuid.UUID | None
+    actor_email: str | None
+    action: str
+    target_type: str
+    target_id: uuid.UUID | None
+    ip: str | None
+    data: dict[str, object]
+
+
+@router.get("/audit", operation_id="listAuditEvents")
+async def list_audit(
+    _admin: Admin,
+    session: DbSession,
+    target_id: uuid.UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+) -> list[AuditEventOut]:
+    stmt = (
+        select(AuditEvent, User.email)
+        .outerjoin(User, User.id == AuditEvent.actor_id)
+        .order_by(AuditEvent.created_at.desc())
+        .limit(limit)
+    )
+    if target_id is not None:
+        stmt = stmt.where(AuditEvent.target_id == target_id)
+    rows = (await session.execute(stmt)).all()
+    return [
+        AuditEventOut(
+            id=e.id,
+            created_at=e.created_at,
+            actor_id=e.actor_id,
+            actor_email=email,
+            action=e.action,
+            target_type=e.target_type,
+            target_id=e.target_id,
+            ip=e.ip,
+            data=e.data,
+        )
+        for e, email in rows
+    ]

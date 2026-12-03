@@ -11,6 +11,7 @@ build (web: bucket público; desktop: bucket privado + manifesto assinado) como
 
 import asyncio
 import logging
+import os
 import tempfile
 import uuid
 import zipfile
@@ -20,6 +21,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.audit import record
 from app.core.config import Settings
 from app.core.object_store import ObjectStore, StoreUploader
 from app.core.scanner import Scanner
@@ -102,6 +104,14 @@ async def process_upload(deps: WorkerDeps, upload_id: uuid.UUID) -> UploadStatus
             log.info("upload %s rejected: %s", upload.id, rejected)
             upload.status = UploadStatus.REJECTED
             upload.error, upload.detail = rejected.code, rejected.detail[:2000]
+            record(
+                session,
+                "upload.rejected",
+                target_type="upload",
+                target_id=upload.id,
+                code=rejected.code,
+                detail=rejected.detail[:500],
+            )
             await session.commit()
             await _delete_raw(deps, upload)
             return upload.status
@@ -121,6 +131,13 @@ async def process_upload(deps: WorkerDeps, upload_id: uuid.UUID) -> UploadStatus
         upload.build_id = build_id
         upload.error = upload.detail = None
         upload.locked_at = None
+        record(
+            session,
+            "upload.ready",
+            target_type="upload",
+            target_id=upload.id,
+            build_id=str(build_id),
+        )
         await session.commit()
         log.info("upload %s ready as build %s", upload.id, build_id)
     await _delete_raw(deps, upload)
@@ -137,7 +154,9 @@ async def _publish(
     settings, store = deps.settings, deps.store
     with tempfile.TemporaryFile() as raw:
         await asyncio.to_thread(store.download, settings.s3_bucket_uploads, upload.object_key, raw)
-        size = raw.tell()
+        # Não usar tell() logo após o download: o boto3 escreve ficheiros grandes em partes
+        # paralelas (seek + write), e a posição final é a da última parte escrita.
+        size = raw.seek(0, os.SEEK_END)
         if size != upload.declared_size:
             raise RejectUpload("size_mismatch", f"expected {upload.declared_size}, got {size}")
 
@@ -169,7 +188,8 @@ async def _publish(
                     files = await asyncio.to_thread(
                         upload_files,
                         source,
-                        uploader=StoreUploader(store, settings.s3_bucket_play),
+                        # Privado até à aprovação: só a revisão torna a build pública.
+                        uploader=StoreUploader(store, settings.s3_bucket_builds),
                         slug=game.slug,
                         build_id=build_id,
                     )
@@ -189,6 +209,7 @@ async def _publish(
                         uploaded_by=upload.uploaded_by,
                         review_status=ReviewStatus.PENDING,
                         scan_status=scan_status,
+                        bucket=settings.s3_bucket_builds,
                     )
                 elif release.platform == Platform.DESKTOP:
                     if deps.signer is None:

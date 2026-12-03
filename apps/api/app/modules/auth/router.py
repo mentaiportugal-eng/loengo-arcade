@@ -1,10 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, HTTPException, Response, status
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 
 from app.api.deps import AppSettings, CurrentUser, DbSession
+from app.core.audit import record
 from app.core.config import Settings
+from app.core.ratelimit import by_login_email, limit
 from app.modules.auth import service
 from app.modules.auth.schemas import (
     ClientKind,
@@ -65,10 +67,15 @@ def _token_response(
     "/auth/register",
     status_code=status.HTTP_201_CREATED,
     operation_id="register",
-    responses={409: {"description": "email_taken"}},
+    responses={409: {"description": "email_taken"}, 429: {"description": "rate_limited"}},
+    dependencies=[Depends(limit("register_ip", 10, 3600))],
 )
 async def register(
-    body: RegisterIn, response: Response, session: DbSession, settings: AppSettings
+    body: RegisterIn,
+    response: Response,
+    session: DbSession,
+    settings: AppSettings,
+    request: Request,
 ) -> TokenOut:
     try:
         user = await service.register_user(
@@ -77,12 +84,27 @@ async def register(
     except service.EmailTakenError:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="email_taken") from None
     issued = await service.issue_tokens(session, settings, user, device_name=body.device_name)
+    record(
+        session,
+        "user.register",
+        target_type="user",
+        target_id=user.id,
+        actor_id=user.id,
+        request=request,
+    )
     await session.commit()
     return _token_response(response, settings, issued, body.client)
 
 
 @router.post(
-    "/auth/login", operation_id="login", responses={401: {"description": "invalid_credentials"}}
+    "/auth/login",
+    operation_id="login",
+    responses={401: {"description": "invalid_credentials"}, 429: {"description": "rate_limited"}},
+    dependencies=[
+        Depends(limit("login_ip", 20, 60)),
+        # Por conta: trava tentativas distribuídas por muitos IPs.
+        Depends(limit("login_email", 10, 900, by_login_email)),
+    ],
 )
 async def login(
     body: LoginIn, response: Response, session: DbSession, settings: AppSettings
@@ -99,7 +121,8 @@ async def login(
     "/auth/refresh",
     operation_id="refreshToken",
     response_model=TokenOut,
-    responses={401: {"description": "invalid_refresh_token"}},
+    responses={401: {"description": "invalid_refresh_token"}, 429: {"description": "rate_limited"}},
+    dependencies=[Depends(limit("refresh_ip", 60, 60))],
 )
 async def refresh(
     response: Response,

@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     # Cada jogo é servido num subdomínio próprio de um domínio SEPARADO da plataforma.
     # Em dev, *.play.localhost resolve para 127.0.0.1 (Caddy em infra/).
     play_base_url_template: str = "http://{slug}.play.localhost:8080"
+    # Pré-visualização de builds web ainda não aprovadas (app.preview, outro site/origem).
+    preview_base_url: str = "http://preview.play.localhost:8081"
+    preview_token_ttl_s: int = 3600
 
     # --- Sessões de jogo ------------------------------------------------------
     session_heartbeat_interval_s: int = 60
@@ -75,6 +78,11 @@ class Settings(BaseSettings):
     s3_bucket_uploads: str = "anhara-uploads"
 
     redis_url: str = "redis://localhost:6379/0"
+    log_format: Literal["text", "json"] = "text"
+    log_level: str = "INFO"
+    rate_limit_enabled: bool = True
+    # "redis" (partilhado entre instâncias) ou "memory" (testes / instância única).
+    rate_limit_backend: Literal["redis", "memory"] = "redis"
 
     @model_validator(mode="after")
     def _check_production_secrets(self) -> Self:

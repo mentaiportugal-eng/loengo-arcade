@@ -6,7 +6,6 @@ import base64
 import json
 import math
 import uuid
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -15,12 +14,10 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.object_store import get_object_store
 from app.core.signing import get_signer
 from app.db.enums import UploadStatus, UserRole
 from app.db.models import BuildUpload, User
 from app.db.session import get_sessionmaker
-from app.main import create_app
 from app.worker.jobs import WorkerDeps, claim_next, expire_stale_uploads, process_upload
 from tests.factories import auth_header, register, run_db
 from tests.fakes import EICAR, FakeObjectStore, FakeScanner, make_zip
@@ -29,24 +26,6 @@ WEB_ZIP = make_zip({"Jogo/index.html": b"<html>ola</html>", "Jogo/game.js": b"co
 DESKTOP_ZIP = make_zip(
     {"bin/game": b"#!/bin/sh\necho hi\n", "data/a.pak": b"x" * 100}, executable={"bin/game"}
 )
-
-
-@pytest.fixture
-def store() -> FakeObjectStore:
-    return FakeObjectStore()
-
-
-@pytest.fixture
-def scanner() -> FakeScanner:
-    return FakeScanner()
-
-
-@pytest.fixture
-def portal(db: None, store: FakeObjectStore) -> Iterator[TestClient]:
-    app = create_app()
-    app.dependency_overrides[get_object_store] = lambda: store
-    with TestClient(app) as client:
-        yield client
 
 
 def worker_deps(store: FakeObjectStore, scanner: FakeScanner | None) -> WorkerDeps:
@@ -150,8 +129,9 @@ def test_web_game_from_upload_to_public_catalog(
     upload = portal.get(f"/v1/dev/uploads/{upload['id']}", headers=dev).json()
     assert upload["status"] == "ready"
     assert upload["build_id"]
-    # A pasta de topo do zip ("Jogo/") foi removida.
-    assert store.keys("anhara-play") == [
+    # Privada até à aprovação; a pasta de topo do zip ("Jogo/") foi removida.
+    assert store.keys("anhara-play") == []
+    assert store.keys("anhara-builds") == [
         f"jogo-novo/{upload['build_id']}/game.js",
         f"jogo-novo/{upload['build_id']}/index.html",
     ]
@@ -162,7 +142,9 @@ def test_web_game_from_upload_to_public_catalog(
     assert build["review_status"] == "pending"
     assert build["scan_status"] == "clean"
     assert build["is_current"] is False
-    assert build["preview_url"].endswith(f"/{build['id']}/index.html")
+    # Pré-visualização assinada, no serviço de preview (não no domínio público de jogos).
+    assert build["preview_url"].startswith(f"http://preview.play.localhost:8081/{build['id']}.")
+    assert build["preview_url"].endswith("/index.html")
 
     # Submeter → ainda não é público.
     assert (
@@ -198,6 +180,11 @@ def test_web_game_from_upload_to_public_catalog(
     )
     assert reviewed.json()["build"]["is_current"] is True
 
+    # Aprovada → copiada para o bucket público.
+    assert store.keys("anhara-play") == [
+        f"jogo-novo/{build['id']}/game.js",
+        f"jogo-novo/{build['id']}/index.html",
+    ]
     public = portal.get("/v1/games/jogo-novo").json()
     (web,) = public["releases"]
     assert web["play_url"].endswith(f"/{build['id']}/index.html")
@@ -489,3 +476,105 @@ def test_manifest_of_creator_desktop_build_is_signed(
     assert "executable" not in files["data/a.pak"]
     assert json.loads(json.dumps(data))["os"] == "linux"
     assert math.isclose(data["total_size"], len(b"#!/bin/sh\necho hi\n") + 100)
+
+
+def test_audit_trail_records_the_publication_flow(
+    portal: TestClient, store: FakeObjectStore, scanner: FakeScanner
+) -> None:
+    dev_tokens = register(portal, "dev@example.ao")
+    dev = auth_header(dev_tokens["access_token"])
+    game = add_release(portal, dev, setup_game(portal, dev)["id"], platform="web", os="any")
+    upload_build(portal, dev, store, game["releases"][0]["id"], WEB_ZIP)
+    run_worker_once(store, scanner)
+    portal.post(f"/v1/dev/games/{game['id']}/submit", headers=dev)
+    admin_tokens = register(portal, "admin@example.ao")
+    make_admin("admin@example.ao")
+    admin = auth_header(admin_tokens["access_token"])
+    (build,) = portal.get(f"/v1/dev/games/{game['id']}", headers=dev).json()["releases"][0][
+        "builds"
+    ]
+    portal.post(
+        f"/v1/admin/games/{game['id']}/review",
+        json={"decision": "reject", "note": "Capa em falta"},
+        headers=admin,
+    )
+    portal.post(
+        f"/v1/admin/builds/{build['id']}/review", json={"decision": "approve"}, headers=admin
+    )
+
+    events = portal.get("/v1/admin/audit", headers=admin).json()
+    actions = [e["action"] for e in reversed(events)]
+    assert actions == [
+        "user.register",
+        "studio.create",
+        "game.create",
+        "upload.complete",
+        "upload.ready",
+        "game.submit",
+        "user.register",
+        "game.reject",
+        "build.approve",
+    ]
+    reject = next(e for e in events if e["action"] == "game.reject")
+    assert reject["actor_email"] == "admin@example.ao"
+    assert reject["data"] == {"note": "Capa em falta"}
+    assert reject["ip"] == "testclient"
+    worker_event = next(e for e in events if e["action"] == "upload.ready")
+    assert worker_event["actor_id"] is None  # sistema
+    studio_event = next(e for e in events if e["action"] == "studio.create")
+    assert studio_event["data"]["role_upgraded"] is True
+
+    by_target = portal.get(
+        "/v1/admin/audit", params={"target_id": game["id"]}, headers=admin
+    ).json()
+    assert [e["action"] for e in reversed(by_target)] == [
+        "game.create",
+        "game.submit",
+        "game.reject",
+    ]
+    assert portal.get("/v1/admin/audit", headers=dev).status_code == 403
+
+
+def test_upload_can_be_resumed_from_the_parts_already_received(
+    portal: TestClient, store: FakeObjectStore, scanner: FakeScanner
+) -> None:
+    dev = auth_header(register(portal, "dev@example.ao")["access_token"])
+    game = add_release(portal, dev, setup_game(portal, dev)["id"], platform="web", os="any")
+    data = make_zip({"index.html": b"<html>" + b"x" * 40_000})
+    created = portal.post(
+        f"/v1/dev/releases/{game['releases'][0]['id']}/uploads",
+        json={"version": "1.0.0", "size": len(data)},
+        headers=dev,
+    ).json()
+    upload_id = created["upload"]["id"]
+    url = portal.post(
+        f"/v1/dev/uploads/{upload_id}/parts", json={"part_numbers": [1]}, headers=dev
+    ).json()["urls"]["1"]
+    mp_id = url.split("uploadId=")[1].split("&")[0]
+
+    progress = portal.get(f"/v1/dev/uploads/{upload_id}/parts", headers=dev).json()
+    assert progress["uploaded_parts"] == []
+    store.receive_part(mp_id, 1, data)  # o browser enviou e depois a página recarregou
+    progress = portal.get(f"/v1/dev/uploads/{upload_id}/parts", headers=dev).json()
+    assert progress["uploaded_parts"] == [{"part_number": 1, "size": len(data)}]
+    assert progress["part_count"] == 1
+
+    done = portal.post(f"/v1/dev/uploads/{upload_id}/complete", headers=dev).json()
+    assert done["status"] == "uploaded"
+    assert portal.get(f"/v1/dev/uploads/{upload_id}/parts", headers=dev).status_code == 409
+
+
+def test_cancelled_upload_frees_the_version(portal: TestClient, store: FakeObjectStore) -> None:
+    dev = auth_header(register(portal, "dev@example.ao")["access_token"])
+    game = add_release(portal, dev, setup_game(portal, dev)["id"], platform="web", os="any")
+    url = f"/v1/dev/releases/{game['releases'][0]['id']}/uploads"
+    first = portal.post(url, json={"version": "1.0.0", "size": 10}, headers=dev).json()
+    assert portal.post(url, json={"version": "1.0.0", "size": 10}, headers=dev).status_code == 409
+
+    cancelled = portal.delete(f"/v1/dev/uploads/{first['upload']['id']}", headers=dev).json()
+    assert cancelled["status"] == "expired"
+    assert cancelled["error"] == "cancelled"
+    assert store.multipart == {}
+    assert portal.post(url, json={"version": "1.0.0", "size": 10}, headers=dev).status_code == 201
+    again = portal.delete(f"/v1/dev/uploads/{first['upload']['id']}", headers=dev)
+    assert again.status_code == 409

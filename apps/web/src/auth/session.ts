@@ -66,6 +66,10 @@ export function refresh(api: ApiClient): Promise<boolean> {
 /** Access token válido (renova se estiver a expirar). null se não houver sessão. */
 export async function getValidAccessToken(api: ApiClient): Promise<string | null> {
   if (accessToken && expiresAt - Date.now() > REFRESH_MARGIN_MS) return accessToken;
+  // Ao abrir/recarregar a página, a sessão ainda pode estar a ser restaurada (cookie):
+  // espera por esse refresh em vez de enviar o pedido sem token.
+  if (!user && inflightRefresh) await inflightRefresh;
+  if (accessToken && expiresAt - Date.now() > REFRESH_MARGIN_MS) return accessToken;
   if (!user) return null;
   return (await refresh(api)) ? accessToken : null;
 }

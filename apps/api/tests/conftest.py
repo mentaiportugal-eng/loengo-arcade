@@ -23,6 +23,7 @@ os.environ["ANHARA_MANIFEST_SIGNING_KEY_PATH"] = str(TEST_SIGNING_KEY)
 os.environ["ANHARA_MANIFEST_SIGNING_KEY_ID"] = "test-1"
 os.environ["ANHARA_REFRESH_COOKIE_SECURE"] = "false"  # TestClient usa http://testserver
 os.environ["ANHARA_SESSION_REAPER_ENABLED"] = "false"
+os.environ["ANHARA_RATE_LIMIT_BACKEND"] = "memory"
 if TEST_DB_URL:
     os.environ["ANHARA_DATABASE_URL"] = TEST_DB_URL
 
@@ -31,10 +32,13 @@ from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
+from app.core.object_store import get_object_store  # noqa: E402
+from app.core.ratelimit import MemoryLimiter, get_limiter  # noqa: E402
 from app.core.signing import generate_private_key_pem  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_sessionmaker  # noqa: E402
 from app.main import create_app  # noqa: E402
+from tests.fakes import FakeObjectStore, FakeScanner  # noqa: E402
 
 API_DIR = Path(__file__).resolve().parents[1]
 generate_private_key_pem(TEST_SIGNING_KEY)
@@ -69,6 +73,13 @@ async def _truncate_all() -> None:
         await session.commit()
 
 
+@pytest.fixture(autouse=True)
+def _reset_rate_limits() -> None:
+    limiter = get_limiter()
+    if isinstance(limiter, MemoryLimiter):
+        limiter.reset()
+
+
 @pytest.fixture
 def db(migrated_db: None) -> Iterator[None]:
     asyncio.run(_truncate_all())
@@ -79,3 +90,24 @@ def db(migrated_db: None) -> Iterator[None]:
 def api(db: None) -> Iterator[TestClient]:
     with TestClient(create_app()) as c:
         yield c
+
+
+# --- Portal de criadores: storage e antivírus em memória ------------------------------
+
+
+@pytest.fixture
+def store() -> FakeObjectStore:
+    return FakeObjectStore()
+
+
+@pytest.fixture
+def scanner() -> FakeScanner:
+    return FakeScanner()
+
+
+@pytest.fixture
+def portal(db: None, store: FakeObjectStore) -> Iterator[TestClient]:
+    app = create_app()
+    app.dependency_overrides[get_object_store] = lambda: store
+    with TestClient(app) as client:
+        yield client

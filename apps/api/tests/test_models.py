@@ -16,6 +16,7 @@ EXPECTED_TABLES = {
     "play_sessions",
     "outbound_clicks",
     "build_uploads",
+    "audit_events",
 }
 
 

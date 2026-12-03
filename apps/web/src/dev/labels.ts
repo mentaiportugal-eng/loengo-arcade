@@ -34,6 +34,9 @@ export const ERROR_LABEL: Record<string, string> = {
   size_mismatch: "O ficheiro recebido não corresponde ao declarado.",
   internal_error: "Erro interno ao processar. Tenta novamente.",
   build_not_approved: "A build ainda não foi aprovada.",
+  cancelled: "Envio cancelado.",
+  network_error: "A ligação falhou. Envia o mesmo ficheiro outra vez: o envio continua de onde parou.",
+  rate_limited: "Demasiados pedidos. Aguarda um pouco e tenta novamente.",
 };
 
 export const label = (key: string | null | undefined) => (key ? (STATUS_LABEL[key] ?? key) : "—");

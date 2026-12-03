@@ -64,6 +64,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Audit */
+        get: operations["listAuditEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/builds/{build_id}/review": {
         parameters: {
             query?: never;
@@ -270,6 +287,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dev/games/{game_id}/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Game Stats */
+        get: operations["getMyGameStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dev/games/{game_id}/submit": {
         parameters: {
             query?: never;
@@ -350,7 +384,11 @@ export interface paths {
         get: operations["getUpload"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Cancel Upload
+         * @description Desiste de um upload não concluído (liberta a versão e o espaço no storage).
+         */
+        delete: operations["cancelUpload"];
         options?: never;
         head?: never;
         patch?: never;
@@ -380,7 +418,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get Upload Progress
+         * @description Permite retomar um upload interrompido (página recarregada, rede em baixo).
+         */
+        get: operations["getUploadProgress"];
         put?: never;
         /** Get Part Urls */
         post: operations["getUploadPartUrls"];
@@ -551,6 +593,35 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AuditEventOut */
+        AuditEventOut: {
+            /** Action */
+            action: string;
+            /** Actor Email */
+            actor_email: string | null;
+            /** Actor Id */
+            actor_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ip */
+            ip: string | null;
+            /** Target Id */
+            target_id: string | null;
+            /** Target Type */
+            target_type: string;
+        };
         /** BuildOut */
         BuildOut: {
             arch: components["schemas"]["CpuArch"] | null;
@@ -586,6 +657,18 @@ export interface components {
          * @enum {string}
          */
         CpuArch: "x86_64" | "aarch64";
+        /** DailyStats */
+        DailyStats: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Playtime S */
+            playtime_s: number;
+            /** Sessions */
+            sessions: number;
+        };
         /** DesktopReleaseOut */
         DesktopReleaseOut: {
             arch: components["schemas"]["CpuArch"] | null;
@@ -765,6 +848,37 @@ export interface components {
             offset: number;
             /** Total */
             total: number;
+        };
+        /** GameStatsOut */
+        GameStatsOut: {
+            /** Anonymous Sessions */
+            anonymous_sessions: number;
+            /** Avg Session S */
+            avg_session_s: number;
+            /** By Client */
+            by_client: {
+                [key: string]: number;
+            };
+            /** Daily */
+            daily: components["schemas"]["DailyStats"][];
+            /** Days */
+            days: number;
+            /** Library Adds */
+            library_adds: number;
+            /** Library Total */
+            library_total: number;
+            /** Players */
+            players: number;
+            /** Playtime S */
+            playtime_s: number;
+            /** Sessions */
+            sessions: number;
+            /** Store Clicks */
+            store_clicks: number;
+            /** Store Clicks By Os */
+            store_clicks_by_os: {
+                [key: string]: number;
+            };
         };
         /**
          * GameStatus
@@ -1208,11 +1322,31 @@ export interface components {
             version: string;
         };
         /**
+         * UploadProgressOut
+         * @description Estado para retomar um upload: que partes o storage já tem.
+         */
+        UploadProgressOut: {
+            /** Part Count */
+            part_count: number;
+            /** Part Size */
+            part_size: number;
+            upload: components["schemas"]["UploadOut"];
+            /** Uploaded Parts */
+            uploaded_parts: components["schemas"]["UploadedPart"][];
+        };
+        /**
          * UploadStatus
          * @description Ciclo de vida de um upload de build (é também o estado do job no worker).
          * @enum {string}
          */
         UploadStatus: "pending_upload" | "uploaded" | "processing" | "ready" | "rejected" | "failed" | "expired";
+        /** UploadedPart */
+        UploadedPart: {
+            /** Part Number */
+            part_number: number;
+            /** Size */
+            size: number;
+        };
         /** UserOut */
         UserOut: {
             /** Country */
@@ -1347,6 +1481,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listAuditEvents: {
+        parameters: {
+            query?: {
+                target_id?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventOut"][];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1515,6 +1681,13 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     logout: {
@@ -1590,6 +1763,13 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     register: {
@@ -1629,6 +1809,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1899,6 +2086,39 @@ export interface operations {
             };
         };
     };
+    getMyGameStats: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameStatsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     submitGameForReview: {
         parameters: {
             query?: never;
@@ -2024,6 +2244,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     listMyStudios: {
@@ -2117,6 +2344,44 @@ export interface operations {
             };
         };
     };
+    cancelUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+            /** @description upload_not_pending */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     completeUpload: {
         parameters: {
             query?: never;
@@ -2135,6 +2400,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+            /** @description upload_not_pending */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getUploadProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadProgressOut"];
                 };
             };
             /** @description upload_not_pending */
