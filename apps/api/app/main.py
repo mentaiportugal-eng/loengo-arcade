@@ -10,6 +10,7 @@ from app import __version__
 from app.api import health, internal
 from app.core.config import get_settings
 from app.core.logging import RequestIdMiddleware, configure_logging
+from app.core.observability import init_observability
 from app.db.session import get_engine, get_sessionmaker
 from app.modules.admin.router import router as admin_router
 from app.modules.auth.router import router as auth_router
@@ -74,6 +75,7 @@ def create_app() -> FastAPI:
     app.include_router(launcher_router)
     app.include_router(creator_router)
     app.include_router(admin_router)
+    init_observability(settings, "api", app=app)
     return app
 
 

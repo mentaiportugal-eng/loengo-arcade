@@ -96,6 +96,7 @@ async def get_published_game(session: AsyncSession, slug: str) -> Game | None:
         .where(Game.slug == slug)
         .options(
             selectinload(Game.releases).selectinload(PlatformRelease.current_build),
+            selectinload(Game.releases).selectinload(PlatformRelease.beta_build),
         )
     )
 
@@ -140,6 +141,12 @@ def to_release_out(settings: Settings, game: Game, release: PlatformRelease) -> 
                 version=build.version if build else None,
                 arch=build.arch if build else None,
                 download_size=build.total_size if build else None,
+                beta_version=(
+                    release.beta_build.version
+                    if release.beta_build is not None
+                    and release.beta_build.review_status == ReviewStatus.APPROVED
+                    else None
+                ),
                 min_requirements=release.min_requirements,
             )
         case Platform.MOBILE:

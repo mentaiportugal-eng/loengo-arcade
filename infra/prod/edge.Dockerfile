@@ -17,6 +17,9 @@ RUN pnpm install --frozen-lockfile --filter "@anhara/web..."
 COPY packages ./packages
 COPY apps/web ./apps/web
 ARG VITE_API_URL
+# Opcionais: erros do browser para o Sentry.
+ARG VITE_SENTRY_DSN=
+ARG VITE_APP_VERSION=
 RUN test -n "$VITE_API_URL" || (echo "VITE_API_URL build arg is required" && exit 1)
 RUN pnpm --filter @anhara/web build
 

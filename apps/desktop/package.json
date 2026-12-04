@@ -13,17 +13,22 @@
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
     "test": "vitest run"
   },
-  "//": "Tudo em devDependencies de propósito: o electron-vite empacota main/preload/renderer num bundle, e o instalador não leva node_modules.",
+  "//": "Quase tudo em devDependencies: o electron-vite empacota main/preload/renderer num bundle. Exceção: koffi (FFI com binários nativos, só usado no Windows para Job Objects) fica em dependencies e entra no instalador.",
+  "dependencies": {
+    "koffi": "3.3.8"
+  },
   "devDependencies": {
     "@anhara/api-client": "workspace:*",
     "@anhara/core": "workspace:*",
     "@anhara/ui": "workspace:*",
+    "@sentry/electron": "8.4.0",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "electron": "45.5.0",
     "electron-builder": "26.18.0",
+    "electron-updater": "6.8.12",
     "electron-vite": "6.0.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

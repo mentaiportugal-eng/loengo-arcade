@@ -33,6 +33,12 @@ x-app: &app
     ANHARA_MANIFEST_SIGNING_KEY_ID: ${MANIFEST_KEY_ID:-prod-1}
     ANHARA_CLAMD_HOST: clamav
     ANHARA_SESSION_REAPER_ENABLED: "true"
+    # Observabilidade (opcional; vazio = desligado).
+    ANHARA_APP_VERSION: ${APP_VERSION:-latest}
+    ANHARA_SENTRY_DSN: ${SENTRY_DSN:-}
+    ANHARA_SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0}
+    ANHARA_OTEL_ENDPOINT: ${OTEL_ENDPOINT:-}
+    ANHARA_OTEL_SAMPLE_RATIO: ${OTEL_SAMPLE_RATIO:-1.0}
   volumes:
     - ./secrets/manifest-signing.pem:/run/secrets/manifest-signing.pem:ro
   networks: [internal]
@@ -45,6 +51,8 @@ services:
       dockerfile: infra/prod/edge.Dockerfile
       args:
         VITE_API_URL: https://${API_DOMAIN}
+        VITE_SENTRY_DSN: ${WEB_SENTRY_DSN:-}
+        VITE_APP_VERSION: ${APP_VERSION:-latest}
     restart: unless-stopped
     ports:
       - "80:80"
@@ -59,6 +67,8 @@ services:
       ACME_EMAIL: ${ACME_EMAIL}
       CADDY_EXTRA_GLOBAL: ${CADDY_EXTRA_GLOBAL:-}
       CADDY_PLAY_TLS_ISSUER: ${CADDY_PLAY_TLS_ISSUER:-}
+      # Origem de ingestão do Sentry na CSP da app web (ex.: https://o123.ingest.de.sentry.io).
+      SENTRY_CONNECT_SRC: ${WEB_SENTRY_CONNECT_SRC:-}
     volumes:
       - caddy-data:/data # certificados: NÃO apagar (limites do Let's Encrypt)
       - caddy-config:/config

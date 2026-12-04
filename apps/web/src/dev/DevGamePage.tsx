@@ -213,8 +213,12 @@ function BuildsTable({ release, onChange }: { release: Release; onChange: () => 
   const [error, setError] = useState<string | null>(null);
   if (release.builds.length === 0 && release.uploads.length === 0) return <p>Ainda sem builds.</p>;
 
-  async function activate(buildId: string) {
-    const { error: err } = await api.POST("/v1/dev/builds/{build_id}/activate", { params: { path: { build_id: buildId } } });
+  async function act(action: "activate" | "promote", buildId: string) {
+    const params = { params: { path: { build_id: buildId } } };
+    const { error: err } =
+      action === "activate"
+        ? await api.POST("/v1/dev/builds/{build_id}/activate", params)
+        : await api.POST("/v1/dev/builds/{build_id}/promote", params);
     if (err) setError(errorText(apiDetail(err)));
     else onChange();
   }
@@ -228,6 +232,7 @@ function BuildsTable({ release, onChange }: { release: Release; onChange: () => 
           <thead>
             <tr>
               <th>Versão</th>
+              <th>Canal</th>
               <th>Antivírus</th>
               <th>Revisão</th>
               <th>Ativa</th>
@@ -238,6 +243,7 @@ function BuildsTable({ release, onChange }: { release: Release; onChange: () => 
             {release.builds.map((b) => (
               <tr key={b.id} data-testid={`build-${b.version}`}>
                 <td>{b.version}</td>
+                <td>{label(b.channel)}</td>
                 <td>{label(b.scan_status)}</td>
                 <td>
                   {label(b.review_status)}
@@ -251,8 +257,13 @@ function BuildsTable({ release, onChange }: { release: Release; onChange: () => 
                     </a>
                   )}{" "}
                   {b.review_status === "approved" && !b.is_current && (
-                    <button type="button" onClick={() => void activate(b.id)}>
+                    <button type="button" onClick={() => void act("activate", b.id)}>
                       Ativar
+                    </button>
+                  )}{" "}
+                  {b.review_status === "approved" && b.channel === "beta" && (
+                    <button type="button" onClick={() => void act("promote", b.id)}>
+                      Promover a estável
                     </button>
                   )}
                 </td>
@@ -312,6 +323,7 @@ function UploadForm({ release, onDone }: { release: Release; onDone: () => void 
               .map((a) => a.trim())
               .filter(Boolean),
             arch: String(form.get("arch")) as "x86_64" | "aarch64",
+            channel: String(form.get("channel")) as "stable" | "beta",
           }
         : { entry_path: String(form.get("entry_path") || "index.html") };
       const upload = await uploadBuild(release.id, file, String(form.get("version")), params, (sent, total, resumed) =>
@@ -339,6 +351,10 @@ function UploadForm({ release, onDone }: { release: Release; onDone: () => void 
           <select name="arch" aria-label="Arquitetura">
             <option value="x86_64">x86_64</option>
             <option value="aarch64">aarch64</option>
+          </select>
+          <select name="channel" aria-label="Canal">
+            <option value="stable">estável</option>
+            <option value="beta">beta (só para quem ativar)</option>
           </select>
           <textarea name="args" placeholder="argumentos (um por linha)" rows={1} />
         </>

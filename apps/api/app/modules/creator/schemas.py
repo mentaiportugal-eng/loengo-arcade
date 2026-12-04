@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 from app.core.paths import is_safe_relative_path
 from app.db.enums import (
+    BuildChannel,
     CpuArch,
     GameStatus,
     OperatingSystem,
@@ -120,6 +121,8 @@ class BuildOut(BaseModel):
     file_count: int
     created_at: datetime
     published_at: datetime | None
+    channel: BuildChannel
+    # Build ativa do seu canal (estável: current_build_id; beta: beta_build_id).
     is_current: bool
     # Jogos web: URL para testar a build antes/depois da aprovação.
     preview_url: str | None
@@ -191,6 +194,8 @@ class UploadCreateIn(BaseModel):
     args: Annotated[list[Annotated[str, Field(max_length=1024)]], Field(max_length=64)] = []
     working_dir: RelPath = "."
     arch: CpuArch = CpuArch.X86_64
+    # Só Desktop: "beta" publica para quem ativou as betas do jogo.
+    channel: BuildChannel = BuildChannel.STABLE
 
     @model_validator(mode="after")
     def _paths(self) -> Self:

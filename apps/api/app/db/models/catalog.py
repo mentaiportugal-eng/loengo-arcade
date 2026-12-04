@@ -87,6 +87,10 @@ class PlatformRelease(UUIDPkMixin, TimestampMixin, Base):
     current_build_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("game_builds.id", ondelete="SET NULL", use_alter=True)
     )
+    # Desktop: build do canal beta (opt-in por jogador). NULL = sem beta em curso.
+    beta_build_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("game_builds.id", ondelete="SET NULL", use_alter=True)
+    )
     store_url: Mapped[str | None] = mapped_column(String(2048))
     package_id: Mapped[str | None] = mapped_column(String(255))  # Android applicationId
     app_store_id: Mapped[str | None] = mapped_column(String(32))  # iOS numeric id
@@ -107,6 +111,9 @@ class PlatformRelease(UUIDPkMixin, TimestampMixin, Base):
     current_build: Mapped[GameBuild | None] = relationship(
         foreign_keys=[current_build_id], post_update=True
     )
+    beta_build: Mapped[GameBuild | None] = relationship(
+        foreign_keys=[beta_build_id], post_update=True
+    )
 
     __table_args__ = (
         UniqueConstraint("game_id", "platform", "os"),
@@ -118,6 +125,7 @@ class PlatformRelease(UUIDPkMixin, TimestampMixin, Base):
         ),
         CheckConstraint("platform <> 'mobile' OR store_url IS NOT NULL", name="mobile_store_url"),
         CheckConstraint("platform <> 'mobile' OR current_build_id IS NULL", name="mobile_no_build"),
+        CheckConstraint("platform = 'desktop' OR beta_build_id IS NULL", name="beta_desktop_only"),
         CheckConstraint("store_url IS NULL OR store_url LIKE 'https://%'", name="store_url_https"),
     )
 

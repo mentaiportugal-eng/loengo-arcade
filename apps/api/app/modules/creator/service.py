@@ -100,7 +100,8 @@ def build_out(
         file_count=build.file_count,
         created_at=build.created_at,
         published_at=build.published_at,
-        is_current=release.current_build_id == build.id,
+        channel=build.channel,
+        is_current=build.id in (release.current_build_id, release.beta_build_id),
         preview_url=preview,
     )
 

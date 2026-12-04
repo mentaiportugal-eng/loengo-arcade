@@ -22,6 +22,8 @@ export interface InstallRecord {
   dir: string;
   sizeBytes: number;
   installedAt: string;
+  /** Canal de onde veio a build (informativo; registos antigos não o têm). */
+  channel?: "stable" | "beta";
   signed: SignedManifest;
 }
 

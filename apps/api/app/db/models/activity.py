@@ -36,6 +36,8 @@ class LibraryEntry(UUIDPkMixin, Base):
     last_played_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     total_playtime_s: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    # Recebe builds do canal beta (quando mais recentes do que a estável).
+    beta_opt_in: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
     __table_args__ = (UniqueConstraint("user_id", "game_id"),)
 

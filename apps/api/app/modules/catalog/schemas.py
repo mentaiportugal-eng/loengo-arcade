@@ -51,6 +51,8 @@ class DesktopReleaseOut(BaseModel):
     arch: CpuArch | None
     # Bytes a descarregar na instalação completa (null sem build instalável).
     download_size: int | None
+    # Versão do canal beta (para jogadores que a ativem na biblioteca), se houver.
+    beta_version: str | None = None
     min_requirements: dict[str, Any] | None
 
 

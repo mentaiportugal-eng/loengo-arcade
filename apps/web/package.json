@@ -13,6 +13,7 @@
     "@anhara/api-client": "workspace:*",
     "@anhara/core": "workspace:*",
     "@anhara/ui": "workspace:*",
+    "@sentry/react": "11.15.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-router": "8.5.3"

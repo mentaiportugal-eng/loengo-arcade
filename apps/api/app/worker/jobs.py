@@ -26,7 +26,7 @@ from app.core.config import Settings
 from app.core.object_store import ObjectStore, StoreUploader
 from app.core.scanner import Scanner
 from app.core.signing import ManifestSigner
-from app.db.enums import CpuArch, Platform, ReviewStatus, ScanStatus, UploadStatus
+from app.db.enums import BuildChannel, CpuArch, Platform, ReviewStatus, ScanStatus, UploadStatus
 from app.db.models import BuildUpload, Game, PlatformRelease
 from app.modules.builds.desktop_publish import build_manifest, register_desktop_build
 from app.modules.builds.sources import BuildValidationError, ZipBuildSource
@@ -250,6 +250,7 @@ async def _publish(
                         uploaded_by=upload.uploaded_by,
                         review_status=ReviewStatus.PENDING,
                         scan_status=scan_status,
+                        channel=BuildChannel(params.get("channel", BuildChannel.STABLE)),
                     )
                 else:
                     raise RejectUpload("invalid_release", "mobile releases have no builds")

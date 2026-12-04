@@ -91,13 +91,14 @@ async def register_desktop_build(
     # CLI de admin: aprovada. Uploads de criadores: pendente de revisão.
     review_status: ReviewStatus = ReviewStatus.APPROVED,
     scan_status: ScanStatus = ScanStatus.PENDING,
+    channel: BuildChannel = BuildChannel.STABLE,
 ) -> GameBuild:
     signed = signer.sign(manifest)
     build = GameBuild(
         id=build_id,
         release_id=release.id,
         version=version,
-        channel=BuildChannel.STABLE,
+        channel=channel,
         arch=arch,
         storage_prefix=f"s3://{settings.s3_bucket_builds}/{game.slug}/{build_id}/",
         entry_path=manifest["entry"]["executable"],
@@ -114,6 +115,9 @@ async def register_desktop_build(
     session.add(build)
     await session.flush()
     if activate:
-        release.current_build_id = build.id
+        if channel == BuildChannel.BETA:
+            release.beta_build_id = build.id
+        else:
+            release.current_build_id = build.id
         release.status = ReleaseStatus.ACTIVE
     return build

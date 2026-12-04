@@ -24,6 +24,7 @@ from app.core.audit import record
 from app.core.object_store import ObjectStore, get_object_store
 from app.core.ratelimit import limit
 from app.db.enums import (
+    BuildChannel,
     GameStatus,
     Platform,
     ReleaseStatus,
@@ -32,6 +33,7 @@ from app.db.enums import (
     UserRole,
 )
 from app.db.models import BuildUpload, Game, GameBuild, PlatformRelease, Studio
+from app.modules.builds.channels import activate
 from app.modules.creator import service
 from app.modules.creator.schemas import (
     DevGameOut,
@@ -315,7 +317,7 @@ async def update_release(
     responses={
         409: {"description": "version_exists"},
         413: {"description": "upload_too_large"},
-        422: {"description": "no_builds_for_mobile | executable_required"},
+        422: {"description": "no_builds_for_mobile | executable_required | beta_desktop_only"},
         429: {"description": "rate_limited"},
     },
     dependencies=[Depends(limit("upload_create_ip", 60, 3600))],
@@ -343,8 +345,12 @@ async def create_upload(
             "args": body.args,
             "working_dir": body.working_dir,
             "arch": body.arch.value,
+            "channel": body.channel.value,
         }
     else:
+        if body.channel != BuildChannel.STABLE:
+            # Os jogos web têm uma única versão pública (o subdomínio do jogo).
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="beta_desktop_only")
         params = {
             "entry_path": body.entry_path,
             "requires_cross_origin_isolation": body.requires_cross_origin_isolation,
@@ -576,11 +582,53 @@ async def activate_build(
     release, game = await service.owned_release(session, user, build.release_id)
     if build.review_status != ReviewStatus.APPROVED:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="build_not_approved")
-    previous = release.current_build_id
-    release.current_build_id = build.id
+    previous = (
+        release.beta_build_id if build.channel == BuildChannel.BETA else release.current_build_id
+    )
+    activate(release, build)
     record(
         session,
         "build.activate",
+        target_type="build",
+        target_id=build.id,
+        actor_id=user.id,
+        request=request,
+        channel=build.channel.value,
+        previous_build_id=str(previous) if previous else None,
+    )
+    await session.commit()
+    return await service.game_detail(
+        session, settings, await service.owned_game(session, user, game.id)
+    )
+
+
+@router.post(
+    "/builds/{build_id}/promote",
+    operation_id="promoteBuild",
+    responses={409: {"description": "build_not_approved | not_beta"}},
+)
+async def promote_build(
+    build_id: uuid.UUID,
+    user: CurrentUser,
+    session: DbSession,
+    settings: AppSettings,
+    request: Request,
+) -> DevGameOut:
+    """Promove uma beta aprovada a estável. Sem nova revisão: os ficheiros já foram revistos."""
+    build = await session.get(GameBuild, build_id)
+    if build is None:
+        raise service.not_found("build")
+    release, game = await service.owned_release(session, user, build.release_id)
+    if build.review_status != ReviewStatus.APPROVED:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="build_not_approved")
+    if build.channel != BuildChannel.BETA:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="not_beta")
+    previous = release.current_build_id
+    build.channel = BuildChannel.STABLE
+    activate(release, build)
+    record(
+        session,
+        "build.promote",
         target_type="build",
         target_id=build.id,
         actor_id=user.id,

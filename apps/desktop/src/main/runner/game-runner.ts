@@ -10,6 +10,7 @@ import path from "node:path";
 import type { GameRunState } from "@anhara/core";
 
 import { gameEnvironment, signalProcessTree } from "./process-tree";
+import { ProcessJob } from "./win-job";
 
 export interface LaunchSpec {
   gameId: string;
@@ -33,6 +34,8 @@ interface Running {
   startedAt: number;
   stopRequested: boolean;
   killTimer?: NodeJS.Timeout;
+  /** Windows: Job Object com a árvore do jogo (null = fallback taskkill). */
+  job?: ProcessJob | null;
 }
 
 const STOP_GRACE_MS = 5_000;
@@ -65,8 +68,10 @@ export class GameRunner extends EventEmitter<{
       cwd: spec.cwd,
       env: gameEnvironment(process.env),
       stdio: ["ignore", fd, fd],
-      // Unix: novo process group para poder terminar a árvore inteira.
-      detached: process.platform !== "win32",
+      // Unix: novo process group (pgid = pid) para terminar a árvore inteira.
+      // Windows: fora do Job global do libuv (que mata os filhos quando o launcher sai);
+      // a árvore fica num Job Object próprio (win-job.ts).
+      detached: true,
       windowsHide: false,
       shell: false,
     });
@@ -77,6 +82,7 @@ export class GameRunner extends EventEmitter<{
 
     return new Promise((resolve, reject) => {
       child.once("spawn", () => {
+        if (process.platform === "win32" && child.pid) entry.job = ProcessJob.attach(child.pid);
         this.emit("state", spec.gameId, "running");
         resolve();
       });
@@ -89,7 +95,12 @@ export class GameRunner extends EventEmitter<{
         clearTimeout(entry.killTimer);
         this.running.delete(spec.gameId);
         // Garante que filhos órfãos do jogo não ficam vivos.
-        if (child.pid && process.platform !== "win32") signalProcessTree(child.pid, "SIGKILL");
+        if (entry.job) {
+          entry.job.terminate();
+          entry.job.close();
+        } else if (child.pid && process.platform !== "win32") {
+          signalProcessTree(child.pid, "SIGKILL");
+        }
         const state: ExitInfo["state"] = entry.stopRequested ? "stopped" : code === 0 ? "exited" : "crashed";
         this.emit("state", spec.gameId, state, code);
         this.emit("exit", {
@@ -104,13 +115,17 @@ export class GameRunner extends EventEmitter<{
     });
   }
 
-  /** SIGTERM à árvore; SIGKILL se não terminar em 5 s. */
+  /** Pedido para fechar (SIGTERM / WM_CLOSE) à árvore; à força se não terminar em 5 s. */
   stop(gameId: string): boolean {
     const entry = this.running.get(gameId);
     if (!entry?.child.pid) return false;
+    const pid = entry.child.pid;
     entry.stopRequested = true;
-    signalProcessTree(entry.child.pid, "SIGTERM");
-    entry.killTimer = setTimeout(() => signalProcessTree(entry.child.pid!, "SIGKILL"), STOP_GRACE_MS);
+    signalProcessTree(pid, "SIGTERM");
+    entry.killTimer = setTimeout(() => {
+      if (entry.job) entry.job.terminate();
+      else signalProcessTree(pid, "SIGKILL");
+    }, STOP_GRACE_MS);
     return true;
   }
 

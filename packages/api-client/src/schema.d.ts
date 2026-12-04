@@ -234,6 +234,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dev/builds/{build_id}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Promote Build
+         * @description Promove uma beta aprovada a estável. Sem nova revisão: os ficheiros já foram revistos.
+         */
+        post: operations["promoteBuild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dev/games": {
         parameters: {
             query?: never;
@@ -504,6 +524,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/{game_id}/beta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Beta Opt In
+         * @description Ativa/desativa as builds beta deste jogo (Desktop). Aplica-se na próxima atualização.
+         */
+        put: operations["setBetaOptIn"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -530,6 +570,23 @@ export interface paths {
         };
         /** Get Release Manifest */
         get: operations["getReleaseManifest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/releases/{release_id}/target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Release Target */
+        get: operations["getReleaseTarget"];
         put?: never;
         post?: never;
         delete?: never;
@@ -622,9 +679,20 @@ export interface components {
             /** Target Type */
             target_type: string;
         };
+        /** BetaOptInIn */
+        BetaOptInIn: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /**
+         * BuildChannel
+         * @enum {string}
+         */
+        BuildChannel: "stable" | "beta";
         /** BuildOut */
         BuildOut: {
             arch: components["schemas"]["CpuArch"] | null;
+            channel: components["schemas"]["BuildChannel"];
             /**
              * Created At
              * Format: date-time
@@ -672,6 +740,8 @@ export interface components {
         /** DesktopReleaseOut */
         DesktopReleaseOut: {
             arch: components["schemas"]["CpuArch"] | null;
+            /** Beta Version */
+            beta_version?: string | null;
             /** Download Size */
             download_size: number | null;
             /**
@@ -940,6 +1010,8 @@ export interface components {
              * Format: date-time
              */
             added_at: string;
+            /** Beta Opt In */
+            beta_opt_in: boolean;
             game: components["schemas"]["GameSummary"];
             /** Last Played At */
             last_played_at: string | null;
@@ -1073,6 +1145,22 @@ export interface components {
          * @enum {string}
          */
         ReleaseStatus: "draft" | "active" | "disabled";
+        /**
+         * ReleaseTargetOut
+         * @description Build que ESTE jogador deve ter instalada (considera o opt-in beta).
+         */
+        ReleaseTargetOut: {
+            /**
+             * Build Id
+             * Format: uuid
+             */
+            build_id: string;
+            channel: components["schemas"]["BuildChannel"];
+            /** Download Size */
+            download_size: number;
+            /** Version */
+            version: string;
+        };
         /** ReleaseUpdateIn */
         ReleaseUpdateIn: {
             /** Min Requirements */
@@ -1257,6 +1345,8 @@ export interface components {
              * @default []
              */
             args?: string[];
+            /** @default stable */
+            channel?: components["schemas"]["BuildChannel"];
             /**
              * Entry Path
              * @default index.html
@@ -1904,6 +1994,44 @@ export interface operations {
             };
         };
     };
+    promoteBuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevGameOut"];
+                };
+            };
+            /** @description build_not_approved | not_beta */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listMyGames: {
         parameters: {
             query?: never;
@@ -2237,7 +2365,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description no_builds_for_mobile | executable_required */
+            /** @description no_builds_for_mobile | executable_required | beta_desktop_only */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2655,6 +2783,46 @@ export interface operations {
             };
         };
     };
+    setBetaOptIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BetaOptInIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_in_library */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getMe: {
         parameters: {
             query?: never;
@@ -2693,6 +2861,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignedManifestOut"];
+                };
+            };
+            /** @description not_in_library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description release_not_found | no_installable_build */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getReleaseTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                release_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseTargetOut"];
                 };
             };
             /** @description not_in_library */

@@ -11,8 +11,11 @@ import { LoginPage, RegisterPage } from "./pages/AuthPages";
 import { CatalogPage } from "./pages/CatalogPage";
 import { GamePage } from "./pages/GamePage";
 import { Layout } from "./pages/Layout";
+import { initObservability } from "./observability";
 import { LibraryPage } from "./pages/LibraryPage";
 import { PlayPage } from "./pages/PlayPage";
+
+initObservability();
 
 const router = createBrowserRouter([
   {

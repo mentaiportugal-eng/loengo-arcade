@@ -115,7 +115,36 @@ function DesktopActions({
   const state = launcher.runState[game.id];
   const running = state === "starting" || state === "running";
   const error = launcher.lastError[game.slug];
-  const updateAvailable = installed && release.version && installed.version !== release.version;
+  const [target, setTarget] = useState<Schemas["ReleaseTargetOut"] | null>(null);
+  const [betaOptIn, setBetaOptIn] = useState<boolean | null>(null);
+  const [checkKey, setCheckKey] = useState(0);
+  const installedBuild = installed?.buildId;
+
+  // A versão a instalar depende do jogador (opt-in beta): pergunta-se à API.
+  useEffect(() => {
+    if (!installedBuild) return;
+    void api
+      .GET("/v1/releases/{release_id}/target", { params: { path: { release_id: release.id } } })
+      .then(({ data }) => setTarget(data ?? null));
+    void api.GET("/v1/library").then(({ data }) => {
+      setBetaOptIn(data?.find((e) => e.game.id === game.id)?.beta_opt_in ?? false);
+    });
+  }, [release.id, game.id, installedBuild, checkKey]);
+
+  async function toggleBeta(enabled: boolean) {
+    setBetaOptIn(enabled); // otimista; reverte se a API falhar
+    const { error: err } = await api.PUT("/v1/library/{game_id}/beta", {
+      params: { path: { game_id: game.id } },
+      body: { enabled },
+    });
+    if (err) {
+      setBetaOptIn(!enabled);
+      return setMessage(describeError("network_error"));
+    }
+    setCheckKey((k) => k + 1);
+  }
+
+  const updateAvailable = installed && target && target.build_id !== installed.buildId;
 
   async function verify() {
     setMessage("A verificar ficheiros…");
@@ -162,7 +191,8 @@ function DesktopActions({
   return (
     <>
       <p data-testid="install-status">
-        Instalado: v{installed.version} · {formatBytes(installed.sizeBytes)}
+        Instalado: v{installed.version}
+        {installed.channel === "beta" && " (beta)"} · {formatBytes(installed.sizeBytes)}
         {state && <> · estado: {state}</>}
       </p>
       {error && <p role="alert">{describeError(error)}</p>}
@@ -178,7 +208,11 @@ function DesktopActions({
         )}
         {updateAvailable && (
           <button type="button" disabled={running} onClick={() => void window.anhara.games.install(game.slug)}>
-            Atualizar para v{release.version}
+            {target.channel === "beta"
+              ? `Atualizar para a beta v${target.version}`
+              : installed.channel === "beta"
+                ? `Voltar à versão estável v${target.version}`
+                : `Atualizar para v${target.version}`}
           </button>
         )}
         <button type="button" disabled={running} onClick={() => void verify()}>
@@ -188,6 +222,17 @@ function DesktopActions({
           Desinstalar
         </button>
       </div>
+      {betaOptIn !== null && (release.beta_version || betaOptIn) && (
+        <label>
+          <input
+            type="checkbox"
+            checked={betaOptIn}
+            onChange={(e) => void toggleBeta(e.currentTarget.checked)}
+            data-testid="beta-opt-in"
+          />{" "}
+          Receber versões beta{release.beta_version && ` (atual: v${release.beta_version})`}
+        </label>
+      )}
     </>
   );
 }

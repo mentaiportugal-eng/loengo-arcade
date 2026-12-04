@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
+from app.core.observability import instrument_engine
 
 
 @lru_cache
@@ -17,8 +18,11 @@ def get_engine() -> AsyncEngine:
     settings = get_settings()
     if settings.env == "test":
         # Os testes abrem vários event loops; ligações em pool ficariam presas ao loop antigo.
-        return create_async_engine(settings.database_url, poolclass=NullPool)
-    return create_async_engine(settings.database_url, pool_pre_ping=True)
+        engine = create_async_engine(settings.database_url, poolclass=NullPool)
+    else:
+        engine = create_async_engine(settings.database_url, pool_pre_ping=True)
+    instrument_engine(engine)
+    return engine
 
 
 @lru_cache

@@ -6,11 +6,20 @@ directories:
   output: release
   buildResources: build
 
-# Tudo é empacotado pelo electron-vite em out/; nenhum node_modules no instalador.
+# Tudo é empacotado pelo electron-vite em out/ (exceto o koffi, abaixo).
 files:
   - out/**/*
   - package.json
 asar: true
+# koffi (FFI para Job Objects no Windows) é a única dependência de runtime: binário nativo
+# fora do asar. Nos outros SO não é usado e não entra no instalador.
+asarUnpack:
+  - node_modules/koffi/**
+  - node_modules/@koromix/**
+
+# Auto-update: o feed é definido no workflow de release (-c.publish.*). Gera latest.yml e
+# beta.yml (versões x.y.z-beta.n) para o electron-updater. Ver docs/deployment.md.
+generateUpdatesFilesForAllChannels: true
 
 # Electron Fuses: desligam vetores de abuso do binário Electron (aplicadas no build).
 electronFuses:
@@ -27,8 +36,10 @@ win:
   target:
     - target: nsis
       arch: [x64]
-  # Assinatura Authenticode: configurar signtoolOptions/azureSignOptions na Fase 4.
+  # Assinatura Authenticode: CSC_LINK/CSC_KEY_PASSWORD no workflow de release.
 nsis:
+  # Sem espaços: o GitHub troca espaços por pontos nos assets e o latest.yml deixaria de bater.
+  artifactName: ${productName}-Setup-${version}.${ext}
   oneClick: false
   perMachine: false        # instalação por utilizador, sem pedir admin
   allowElevation: false
@@ -37,8 +48,15 @@ nsis:
 linux:
   target: [AppImage, deb]
   category: Game
+  files:
+    - "!node_modules/koffi/**"
+    - "!node_modules/@koromix/**"
 
 mac:
-  target: [dmg]
+  # zip: o auto-update no macOS (Squirrel.Mac) usa o zip, não o dmg.
+  target: [dmg, zip]
+  files:
+    - "!node_modules/koffi/**"
+    - "!node_modules/@koromix/**"
   category: public.app-category.games
   hardenedRuntime: true

@@ -15,8 +15,9 @@ from sqlalchemy import select
 from app.api.deps import AppSettings, CurrentUser, DbSession
 from app.core.signing import envelope
 from app.core.storage import get_presign_client
-from app.db.enums import GameStatus, Platform, ReleaseStatus, ReviewStatus
+from app.db.enums import BuildChannel, GameStatus, Platform, ReleaseStatus
 from app.db.models import Game, GameBuild, LibraryEntry, PlatformRelease, User
+from app.modules.builds.channels import ChannelPick, installable, pick_build
 
 router = APIRouter(prefix="/v1", tags=["launcher"])
 
@@ -29,6 +30,17 @@ class SignedManifestOut(BaseModel):
     manifest: str
     sig: str
     key_id: str
+    # Sem campos extra: launchers já instalados validam este envelope em modo estrito.
+    # O canal da build obtém-se em GET /releases/{id}/target.
+
+
+class ReleaseTargetOut(BaseModel):
+    """Build que ESTE jogador deve ter instalada (considera o opt-in beta)."""
+
+    build_id: uuid.UUID
+    version: str
+    channel: BuildChannel
+    download_size: int
 
 
 class DownloadUrlsIn(BaseModel):
@@ -40,37 +52,16 @@ class DownloadUrlsOut(BaseModel):
     expires_in: int
 
 
-async def _require_library(session: DbSession, user: User, game_id: uuid.UUID) -> None:
-    owned = await session.scalar(
-        select(LibraryEntry.id).where(
-            LibraryEntry.user_id == user.id, LibraryEntry.game_id == game_id
-        )
+async def _require_library(session: DbSession, user: User, game_id: uuid.UUID) -> LibraryEntry:
+    entry = await session.scalar(
+        select(LibraryEntry).where(LibraryEntry.user_id == user.id, LibraryEntry.game_id == game_id)
     )
-    if owned is None:
+    if entry is None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="not_in_library")
+    return entry
 
 
-def _installable(build: GameBuild | None) -> bool:
-    return (
-        build is not None
-        and build.review_status == ReviewStatus.APPROVED
-        and build.manifest is not None
-        and build.manifest_sig is not None
-        and build.sig_key_id is not None
-    )
-
-
-@router.get(
-    "/releases/{release_id}/manifest",
-    operation_id="getReleaseManifest",
-    responses={
-        403: {"description": "not_in_library"},
-        404: {"description": "release_not_found | no_installable_build"},
-    },
-)
-async def get_release_manifest(
-    release_id: uuid.UUID, user: CurrentUser, session: DbSession
-) -> SignedManifestOut:
+async def _target(session: DbSession, user: User, release_id: uuid.UUID) -> ChannelPick:
     row = (
         await session.execute(
             select(PlatformRelease, Game)
@@ -86,13 +77,54 @@ async def get_release_manifest(
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="release_not_found")
     release, game = row
-    await _require_library(session, user, game.id)
+    entry = await _require_library(session, user, game.id)
 
-    build = (
-        await session.get(GameBuild, release.current_build_id) if release.current_build_id else None
+    async def load(build_id: uuid.UUID | None) -> GameBuild | None:
+        return await session.get(GameBuild, build_id) if build_id else None
+
+    pick = pick_build(
+        await load(release.current_build_id),
+        await load(release.beta_build_id),
+        beta_opt_in=entry.beta_opt_in,
     )
-    if build is None or not _installable(build):
+    if pick is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="no_installable_build")
+    return pick
+
+
+@router.get(
+    "/releases/{release_id}/target",
+    operation_id="getReleaseTarget",
+    responses={
+        403: {"description": "not_in_library"},
+        404: {"description": "release_not_found | no_installable_build"},
+    },
+)
+async def get_release_target(
+    release_id: uuid.UUID, user: CurrentUser, session: DbSession
+) -> ReleaseTargetOut:
+    pick = await _target(session, user, release_id)
+    return ReleaseTargetOut(
+        build_id=pick.build.id,
+        version=pick.build.version,
+        channel=pick.channel,
+        download_size=pick.build.total_size,
+    )
+
+
+@router.get(
+    "/releases/{release_id}/manifest",
+    operation_id="getReleaseManifest",
+    responses={
+        403: {"description": "not_in_library"},
+        404: {"description": "release_not_found | no_installable_build"},
+    },
+)
+async def get_release_manifest(
+    release_id: uuid.UUID, user: CurrentUser, session: DbSession
+) -> SignedManifestOut:
+    pick = await _target(session, user, release_id)
+    build = pick.build
     assert build.manifest is not None and build.manifest_sig and build.sig_key_id
     signed = envelope(build.manifest, build.manifest_sig, build.sig_key_id)
     return SignedManifestOut(manifest=signed.manifest, sig=signed.sig, key_id=signed.key_id)
@@ -129,7 +161,7 @@ async def get_download_urls(
             )
         )
     ).first()
-    if row is None or not _installable(row[0]):
+    if row is None or not installable(row[0]):
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="build_not_found")
     build, game = row
     await _require_library(session, user, game.id)

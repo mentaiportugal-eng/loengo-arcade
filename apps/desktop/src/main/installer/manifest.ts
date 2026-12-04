@@ -43,6 +43,19 @@ export function parseTrustedKeys(json: string | undefined): TrustedKeys {
 }
 
 /**
+ * Verifica uma assinatura Ed25519 sobre bytes (base64) e devolve-os. Usado pelos manifestos
+ * de jogos e pelas declarações de atualização do launcher.
+ */
+export function verifySignedBytes(payloadB64: string, sigB64: string, keyId: string, keys: TrustedKeys): Buffer {
+  const rawKey = Object.hasOwn(keys, keyId) ? keys[keyId] : undefined;
+  if (!rawKey) throw new ManifestError("unknown_key");
+  const payload = Buffer.from(payloadB64, "base64");
+  const signature = Buffer.from(sigB64, "base64");
+  if (!verify(null, payload, toPublicKey(rawKey), signature)) throw new ManifestError("signature_invalid");
+  return payload;
+}
+
+/**
  * Verifica a assinatura Ed25519 sobre os bytes EXATOS do manifesto e só depois faz parse.
  * Nunca devolve dados de um manifesto não verificado.
  */
@@ -51,12 +64,7 @@ export function verifySignedManifest(envelope: unknown, keys: TrustedKeys): { ma
   if (!parsed.success) throw new ManifestError("manifest_malformed");
   const signed = parsed.data;
 
-  const rawKey = Object.hasOwn(keys, signed.key_id) ? keys[signed.key_id] : undefined;
-  if (!rawKey) throw new ManifestError("unknown_key");
-
-  const payload = Buffer.from(signed.manifest, "base64");
-  const signature = Buffer.from(signed.sig, "base64");
-  if (!verify(null, payload, toPublicKey(rawKey), signature)) throw new ManifestError("signature_invalid");
+  const payload = verifySignedBytes(signed.manifest, signed.sig, signed.key_id, keys);
 
   let json: unknown;
   try {

@@ -16,6 +16,7 @@ from app.core.object_store import ObjectStore, get_object_store
 from app.core.preview import split_storage_prefix
 from app.db.enums import GameStatus, Platform, ReviewStatus, ScanStatus, UserRole
 from app.db.models import AuditEvent, Game, GameBuild, PlatformRelease, Studio, User
+from app.modules.builds.channels import activate
 from app.modules.creator.schemas import (
     ReviewBuildItem,
     ReviewGameItem,
@@ -184,7 +185,7 @@ async def review_build(
         build.review_status = ReviewStatus.APPROVED
         build.published_at = datetime.now(UTC)
         if body.activate:
-            release.current_build_id = build.id
+            activate(release, build)
     else:
         build.review_status = ReviewStatus.REJECTED
     build.review_note = body.note

@@ -17,7 +17,7 @@ import path from "node:path";
 import type { GameManifest, LauncherEvent, Outcome, Result, VerifyReport } from "@anhara/core";
 import { utilityProcess, type UtilityProcess } from "electron";
 
-import { apiRequest, errorCode, getGame, type DownloadUrlsOut, type SignedManifestOut } from "../api";
+import { apiRequest, errorCode, getGame, type DownloadUrlsOut, type ReleaseTargetOut, type SignedManifestOut } from "../api";
 import type { AuthService } from "../auth/auth-service";
 import { currentArch, currentOs } from "../env";
 import type { InstallRecord, InstallsStore } from "../library/installs-store";
@@ -90,6 +90,8 @@ export class InstallManager extends EventEmitter<{ event: [LauncherEvent] }> {
       // A biblioteca é a "posse" do jogo (gratuito por agora).
       await apiRequest(`/v1/library/${game.id}`, { method: "PUT", token });
       const envelope = await apiRequest<SignedManifestOut>(`/v1/releases/${release.id}/manifest`, { token });
+      // Canal (estável/beta) só para mostrar; o que se instala vem do manifesto assinado.
+      const target = await apiRequest<ReleaseTargetOut>(`/v1/releases/${release.id}/target`, { token }).catch(() => null);
       const { manifest, signed } = verifySignedManifest(envelope, this.deps.trustedKeys);
 
       // O manifesto tem de ser para ESTE jogo, SO e arquitetura.
@@ -133,6 +135,7 @@ export class InstallManager extends EventEmitter<{ event: [LauncherEvent] }> {
         dir: finalDir,
         sizeBytes: manifest.total_size,
         installedAt: new Date().toISOString(),
+        channel: target?.build_id === manifest.build_id ? target.channel : "stable",
         signed,
       });
       if (existing && existing.dir !== finalDir) await rm(existing.dir, { recursive: true, force: true });

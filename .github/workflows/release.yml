@@ -1,12 +1,19 @@
 name: Release
 
-# Publica numa tag vX.Y.Z:
+# Publica numa tag vX.Y.Z (estável) ou vX.Y.Z-beta.N (canal beta do launcher):
 #  - imagem da API (API, worker e preview) no GHCR;
-#  - instaladores do launcher (Windows, macOS, Linux) num Release em rascunho.
+#  - instaladores do launcher (Windows, macOS, Linux) num Release em rascunho, com os
+#    ficheiros de auto-update (latest*.yml / beta*.yml) e a declaração assinada
+#    update-signature.json. Os launchers só veem o release depois de publicado.
 #
 # Variáveis do repositório (Settings → Variables), obrigatórias para o launcher:
 #   ANHARA_API_URL          ex.: https://api.anhara.ao
 #   TRUSTED_MANIFEST_KEYS   JSON impresso por infra/prod/scripts/init.sh, ex.: {"prod-1":"…"}
+# Auto-update (sem estes dois, o launcher sai com as atualizações automáticas desligadas):
+#   UPDATE_KEYS             variável: JSON {"rel-1":"<chave pública>"} (ver docs/deployment.md)
+#   UPDATE_SIGNING_KEY      segredo: chave privada Ed25519 (PEM) que assina update-signature.json
+#   UPDATE_KEY_ID           variável: id da chave em uso (ex.: rel-1)
+# Opcional: LAUNCHER_SENTRY_DSN (variável) para erros e crashes do launcher.
 # Segredos opcionais (sem eles, os instaladores saem sem assinatura):
 #   CSC_LINK, CSC_KEY_PASSWORD                              certificado (Windows / macOS)
 #   APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID    notarização macOS
@@ -53,6 +60,10 @@ jobs:
     env:
       VITE_API_URL: ${{ vars.ANHARA_API_URL }}
       MAIN_VITE_TRUSTED_MANIFEST_KEYS: ${{ vars.TRUSTED_MANIFEST_KEYS }}
+      MAIN_VITE_UPDATE_FEED: github:${{ github.repository }}
+      MAIN_VITE_UPDATE_KEYS: ${{ vars.UPDATE_KEYS }}
+      # Opcional: erros e crashes do launcher para o Sentry.
+      MAIN_VITE_SENTRY_DSN: ${{ vars.LAUNCHER_SENTRY_DSN }}
       CSC_LINK: ${{ secrets.CSC_LINK }}
       CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
       APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -67,6 +78,7 @@ jobs:
         run: |
           [[ "$VITE_API_URL" == https://* ]] || { echo "::error::defina a variável ANHARA_API_URL (https://…)"; exit 1; }
           [[ "$MAIN_VITE_TRUSTED_MANIFEST_KEYS" == "{"* ]] || { echo "::error::defina a variável TRUSTED_MANIFEST_KEYS"; exit 1; }
+          [[ "$MAIN_VITE_UPDATE_KEYS" == "{"* ]] || echo "::warning::UPDATE_KEYS não definida: launcher sem auto-update"
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
@@ -79,28 +91,51 @@ jobs:
           cd apps/desktop
           node -e "const f='package.json',p=require('./'+f);p.version=process.argv[1];require('fs').writeFileSync(f,JSON.stringify(p,null,2)+'\n')" "${GITHUB_REF_NAME#v}"
       - run: pnpm --filter @anhara/desktop build
-      - run: pnpm --filter @anhara/desktop exec electron-builder --config electron-builder.yml ${{ matrix.target }} --publish never
+      - name: Instaladores e ficheiros de auto-update
+        shell: bash
+        run: |
+          pnpm --filter @anhara/desktop exec electron-builder --config electron-builder.yml ${{ matrix.target }} --publish never \
+            -c.publish.provider=github -c.publish.owner="${GITHUB_REPOSITORY%/*}" -c.publish.repo="${GITHUB_REPOSITORY#*/}"
       - uses: actions/upload-artifact@v4
         with:
           name: launcher-${{ matrix.os }}
           path: |
             apps/desktop/release/*.exe
             apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
             apps/desktop/release/*.AppImage
             apps/desktop/release/*.deb
             apps/desktop/release/*.blockmap
             apps/desktop/release/latest*.yml
+            apps/desktop/release/beta*.yml
+            apps/desktop/release/alpha*.yml
           if-no-files-found: error
 
   github-release:
     needs: [api-image, launcher]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
+      - name: Declaração de atualização assinada
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_KEY_ID: ${{ vars.UPDATE_KEY_ID }}
+        run: |
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then echo "::warning::UPDATE_SIGNING_KEY não definido: sem update-signature.json"; exit 0; fi
+          shopt -s nullglob
+          node apps/desktop/scripts/sign-update.mjs --version "$GITHUB_REF_NAME" --key-id "${UPDATE_KEY_ID:-rel-1}" \
+            --out dist/update-signature.json dist/*.exe dist/*.dmg dist/*.zip dist/*.AppImage dist/*.deb
       - name: Release em rascunho (rever e publicar manualmente)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --generate-notes
+        run: |
+          # Tags com sufixo (v1.2.0-beta.1) ficam como pre-release: só o canal beta as recebe.
+          prerelease=$([[ "$GITHUB_REF_NAME" == *-* ]] && echo --prerelease || true)
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --generate-notes $prerelease

@@ -1,15 +1,17 @@
 import { spawn } from "node:child_process";
 
 /**
- * Termina a árvore de processos de um jogo.
+ * Sinaliza a árvore de processos de um jogo.
  * - Linux/macOS: o jogo é lançado com `detached: true` (novo process group, pgid = pid),
  *   por isso um sinal para `-pid` chega também aos filhos.
- * - Windows: `taskkill /T` termina a árvore. (V1: Job Object com KILL_ON_JOB_CLOSE, que
- *   também cobre o caso de o launcher crashar.)
+ * - Windows: `taskkill /T` segue a cadeia de PIDs; sem /F pede às janelas para fechar
+ *   (equivalente a SIGTERM). O SIGKILL fiável é o TerminateJobObject (win-job.ts); este
+ *   caminho é o fallback quando o Job Object não está disponível.
  */
 export function signalProcessTree(pid: number, signal: "SIGTERM" | "SIGKILL", platform = process.platform): void {
   if (platform === "win32") {
-    spawn("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" }).on("error", () => {});
+    const args = ["/PID", String(pid), "/T", ...(signal === "SIGKILL" ? ["/F"] : [])];
+    spawn("taskkill", args, { windowsHide: true, stdio: "ignore" }).on("error", () => {});
     return;
   }
   try {

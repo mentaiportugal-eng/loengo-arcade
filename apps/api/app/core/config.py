@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _DEV_JWT_SECRET = "dev-only-insecure-jwt-secret-change-me-0123456789"  # noqa: S105
@@ -86,6 +86,16 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
     # "redis" (partilhado entre instâncias) ou "memory" (testes / instância única).
     rate_limit_backend: Literal["redis", "memory"] = "redis"
+
+    # Observabilidade (tudo desligado por omissão; nada sai do servidor sem configuração).
+    # Sentry: erros (e traces, se a taxa > 0). Sem PII: sem corpos, cookies nem query strings.
+    sentry_dsn: str | None = None
+    sentry_traces_sample_rate: float = Field(default=0.0, ge=0.0, le=1.0)
+    # OpenTelemetry: traces por OTLP/HTTP, ex.: http://otel-collector:4318
+    otel_endpoint: str | None = None
+    otel_sample_ratio: float = Field(default=1.0, ge=0.0, le=1.0)
+    # Versão reportada (imagem/tag), ex.: 0.2.0
+    app_version: str = "dev"
 
     @model_validator(mode="after")
     def _check_production_secrets(self) -> Self:

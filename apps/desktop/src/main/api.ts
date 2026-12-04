@@ -7,6 +7,7 @@ export type GameDetail = Schemas["GameDetail"];
 export type TokenOut = Schemas["TokenOut"];
 export type SignedManifestOut = Schemas["SignedManifestOut"];
 export type DownloadUrlsOut = Schemas["DownloadUrlsOut"];
+export type ReleaseTargetOut = Schemas["ReleaseTargetOut"];
 
 export class ApiError extends Error {
   override name = "ApiError";

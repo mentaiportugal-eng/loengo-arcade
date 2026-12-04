@@ -101,6 +101,55 @@ Os instaladores são gerados pelo workflow `Release` ao publicar uma tag `vX.Y.Z
 O launcher só aceita manifestos assinados pelas chaves embutidas no seu build. A chave de
 desenvolvimento nunca entra num build de release.
 
+### Atualizações automáticas do launcher
+
+O launcher procura atualizações no GitHub Releases do repositório ao arrancar e de 4 em 4 horas,
+descarrega em segundo plano e instala ao fechar (ou com "Reiniciar e atualizar").
+
+Além do sha512 do `latest.yml` (que vem do mesmo sítio que o instalador), o launcher exige uma
+**declaração assinada** (`update-signature.json`) com o sha512 de cada instalador. A chave
+privada fica só nos segredos do CI. Quem conseguir alterar os ficheiros de um release não
+consegue, sem essa chave, pôr launchers a instalar outra coisa: a atualização é recusada antes
+de ser descarregada.
+
+Configurar uma vez:
+
+```bash
+openssl genpkey -algorithm ed25519 -out update-signing.pem
+openssl pkey -in update-signing.pem -pubout -outform DER | tail -c 32 | base64   # chave pública
+```
+
+| Onde | Nome | Valor |
+|---|---|---|
+| Secret | `UPDATE_SIGNING_KEY` | conteúdo de `update-signing.pem` (guardar também no cofre) |
+| Variable | `UPDATE_KEY_ID` | ex.: `rel-1` |
+| Variable | `UPDATE_KEYS` | `{"rel-1":"<chave pública>"}` |
+
+Sem `UPDATE_KEYS`, o launcher sai com as atualizações automáticas desligadas.
+
+**Canais:** cada jogador escolhe "estável" ou "beta" no rodapé do launcher.
+- Tag `v0.3.0` → release normal, recebido por todos.
+- Tag `v0.3.0-beta.1` → *pre-release*, só para o canal beta.
+
+O release fica em rascunho até ser publicado: só nessa altura os launchers o veem.
+
+**Rodar a chave:** acrescenta a nova chave pública a `UPDATE_KEYS` (ex.: `{"rel-1":"…","rel-2":"…"}`)
+e publica um release ainda assinado com a antiga. Só depois muda `UPDATE_SIGNING_KEY` e
+`UPDATE_KEY_ID`.
+
+**Limitações:**
+- No Linux, só o AppImage se atualiza sozinho; o `.deb` é atualizado pelo utilizador.
+- No macOS é preciso um build assinado e notarizado.
+
+### Canais beta dos jogos
+
+- Os criadores enviam builds Desktop no canal "beta" (portal → enviar build → canal).
+- Depois de aprovada pelo admin, a beta chega só aos jogadores que ativarem "Receber versões
+  beta" na página do jogo no launcher.
+- Se uma estável mais recente for aprovada, esses jogadores voltam a recebê-la.
+- O criador pode promover uma beta aprovada a estável sem nova revisão.
+- Os jogos Web não têm canal beta.
+
 ## Atualizar
 
 ```bash
@@ -143,6 +192,28 @@ docker run --rm -v anhara-prod_seaweedfs-data:/data -v "$PWD":/backup alpine:3.2
   sh -c 'rm -rf /data/* && tar xzf /backup/anhara-storage-<data>.tar.gz -C /data'
 docker compose start seaweedfs
 ```
+
+## Observabilidade (opcional)
+
+Por omissão nada sai do servidor. Para ativar, preenche no `.env`:
+
+| Variável | Efeito |
+|---|---|
+| `SENTRY_DSN` | Erros da API, do worker e do preview no Sentry |
+| `SENTRY_TRACES_SAMPLE_RATE` | Fração de pedidos com trace no Sentry (`0` = só erros) |
+| `OTEL_ENDPOINT` | Traces OpenTelemetry por OTLP/HTTP, ex.: `http://otel-collector:4318` |
+| `OTEL_SAMPLE_RATIO` | Fração de traces enviada (`1.0` = todos) |
+| `WEB_SENTRY_DSN` e `WEB_SENTRY_CONNECT_SRC` | Erros do browser. A origem de ingestão entra na CSP da app web. |
+
+O que cada um faz:
+- **Traces OpenTelemetry:** cobrem os pedidos HTTP (exceto `/health` e `/internal`), cada query
+  SQL e cada upload processado pelo worker. Com traces ativos, os logs JSON trazem `trace_id`.
+- **Privacidade:**
+  - não se enviam corpos de pedidos, cookies, cabeçalhos de autenticação, query strings
+    (URLs pré-assinados, tokens de preview) nem dados do utilizador;
+  - no launcher, os caminhos com o nome de utilizador do SO são encurtados para `~`.
+- **Launcher:** define a variável `LAUNCHER_SENTRY_DSN` no GitHub. O Sentry recebe os erros do
+  main process e os crashes nativos (minidumps).
 
 ## Operação
 

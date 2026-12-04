@@ -10,6 +10,7 @@ import type { InstallManager } from "./installer/install-manager";
 import type { InstallsStore } from "./library/installs-store";
 import type { GameRunner } from "./runner/game-runner";
 import type { LaunchService } from "./runner/launch-service";
+import type { LauncherUpdater } from "./updater/launcher-updater";
 import { isAllowedExternalUrl, isTrustedRendererUrl } from "./security";
 
 /** Só o frame principal da nossa UI pode invocar comandos. */
@@ -53,8 +54,9 @@ export function registerIpcHandlers(deps: {
   store: InstallsStore;
   runner: GameRunner;
   launcher: LaunchService;
+  updater: LauncherUpdater;
 }): void {
-  const { auth, installs, store, runner, launcher } = deps;
+  const { auth, installs, store, runner, launcher, updater } = deps;
 
   handle(IPC_CHANNELS.getAppInfo, z.tuple([]), (): AppInfo => ({
     appVersion: app.getVersion(),
@@ -92,6 +94,7 @@ export function registerIpcHandlers(deps: {
       os: r.os,
       sizeBytes: r.sizeBytes,
       installedAt: r.installedAt,
+      channel: r.channel ?? "stable",
       running: runner.isRunning(r.gameId),
     })),
   );
@@ -101,4 +104,12 @@ export function registerIpcHandlers(deps: {
   handle(IPC_CHANNELS.gamesLaunch, z.tuple([GameId]), (id) => launcher.launch(id));
   handle(IPC_CHANNELS.gamesStop, z.tuple([GameId]), (id) => launcher.stop(id));
   handle(IPC_CHANNELS.gamesPlayWeb, z.tuple([Slug]), (slug) => openWebGame(slug, auth));
+
+  handle(IPC_CHANNELS.updaterState, z.tuple([]), () => updater.getState());
+  handle(IPC_CHANNELS.updaterCheck, z.tuple([]), async () => {
+    await updater.check();
+    return updater.getState();
+  });
+  handle(IPC_CHANNELS.updaterSetChannel, z.tuple([z.enum(["stable", "beta"])]), (channel) => updater.setChannel(channel));
+  handle(IPC_CHANNELS.updaterInstall, z.tuple([]), () => updater.install());
 }

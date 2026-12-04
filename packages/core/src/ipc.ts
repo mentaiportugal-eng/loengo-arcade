@@ -27,6 +27,11 @@ export const IPC_CHANNELS = {
   gamesStop: "games:stop",
   gamesPlayWeb: "games:play-web",
 
+  updaterState: "updater:state",
+  updaterCheck: "updater:check",
+  updaterSetChannel: "updater:set-channel",
+  updaterInstall: "updater:install",
+
   /** main → renderer */
   event: "launcher:event",
 } as const;
@@ -64,6 +69,7 @@ export interface InstalledGame {
   os: string;
   sizeBytes: number;
   installedAt: string;
+  channel: "stable" | "beta";
   running: boolean;
 }
 
@@ -72,6 +78,18 @@ export interface VerifyReport {
   corrupted: string[];
   repaired: boolean;
 }
+
+export type UpdateChannel = "stable" | "beta";
+
+/** Estado das atualizações do launcher. */
+export type UpdaterState =
+  | { status: "disabled"; channel: UpdateChannel }
+  | { status: "idle"; channel: UpdateChannel }
+  | { status: "checking"; channel: UpdateChannel }
+  | { status: "up-to-date"; channel: UpdateChannel; checkedAt: string }
+  | { status: "downloading"; channel: UpdateChannel; version: string; percent: number }
+  | { status: "ready"; channel: UpdateChannel; version: string }
+  | { status: "error"; channel: UpdateChannel; error: string };
 
 export type GameRunState = "starting" | "running" | "exited" | "crashed" | "stopped";
 
@@ -86,7 +104,8 @@ export type LauncherEvent =
     }
   | { type: "install-finished"; gameId: string; slug: string; ok: boolean; error?: string }
   | { type: "game-state"; gameId: string; state: GameRunState; exitCode?: number | null }
-  | { type: "installs-changed" };
+  | { type: "installs-changed" }
+  | { type: "updater"; state: UpdaterState };
 
 /** API exposta em `window.anhara` pelo preload. */
 export interface AnharaDesktopApi {
@@ -112,6 +131,14 @@ export interface AnharaDesktopApi {
     stop(gameId: string): Promise<Outcome>;
     /** Abre um jogo Web numa janela isolada do launcher. */
     playWeb(slug: string): Promise<Outcome>;
+  };
+
+  updater: {
+    state(): Promise<UpdaterState>;
+    check(): Promise<UpdaterState>;
+    setChannel(channel: UpdateChannel): Promise<UpdaterState>;
+    /** Reinicia o launcher e instala a atualização já descarregada e verificada. */
+    install(): Promise<boolean>;
   };
 
   onEvent(listener: (event: LauncherEvent) => void): () => void;

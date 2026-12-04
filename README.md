@@ -14,7 +14,7 @@ browser e no launcher), **Desktop** (instaláveis via launcher) e **Mobile**
 | 3 | Portal de criadores, uploads diretos para S3, worker com antivírus, revisão por admin | ✅ |
 | 4a | Rate limiting, auditoria, builds web públicas só após aprovação (+ preview assinado), uploads retomáveis, métricas para criadores, logs com request id | ✅ |
 | Deploy | Docker Compose de produção (Caddy + HTTPS automático, TLS on-demand por jogo), imagens, backups, workflow de release | ✅ |
-| 4b | Auto-update e assinatura do launcher, canais beta, Job Objects (Windows), Sentry/OpenTelemetry | — |
+| 4b | Auto-update do launcher com declaração assinada e canais estável/beta, canais beta de jogos, Job Objects (Windows), Sentry/OpenTelemetry opcionais | ✅ |
 
 ## Produção
 

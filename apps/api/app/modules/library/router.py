@@ -3,7 +3,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import selectinload
 
@@ -22,6 +22,11 @@ class LibraryEntryOut(BaseModel):
     added_at: datetime
     last_played_at: datetime | None
     total_playtime_s: int
+    beta_opt_in: bool
+
+
+class BetaOptInIn(BaseModel):
+    enabled: bool
 
 
 @router.get("", operation_id="listLibrary")
@@ -44,6 +49,7 @@ async def list_library(user: CurrentUser, session: DbSession) -> list[LibraryEnt
             added_at=entry.added_at,
             last_played_at=entry.last_played_at,
             total_playtime_s=entry.total_playtime_s,
+            beta_opt_in=entry.beta_opt_in,
         )
         for entry, game in rows
     ]
@@ -83,5 +89,27 @@ async def remove_from_library(
     await session.execute(
         delete(LibraryEntry).where(LibraryEntry.user_id == user.id, LibraryEntry.game_id == game_id)
     )
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put(
+    "/{game_id}/beta",
+    status_code=status.HTTP_204_NO_CONTENT,
+    operation_id="setBetaOptIn",
+    responses={404: {"description": "not_in_library"}},
+)
+async def set_beta_opt_in(
+    game_id: uuid.UUID, body: BetaOptInIn, user: CurrentUser, session: DbSession
+) -> Response:
+    """Ativa/desativa as builds beta deste jogo (Desktop). Aplica-se na próxima atualização."""
+    result = await session.execute(
+        update(LibraryEntry)
+        .where(LibraryEntry.user_id == user.id, LibraryEntry.game_id == game_id)
+        .values(beta_opt_in=body.enabled)
+        .returning(LibraryEntry.id)
+    )
+    if result.scalar_one_or_none() is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="not_in_library")
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

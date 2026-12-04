@@ -4,3 +4,5 @@ packages:
   - packages/*
 allowBuilds:
   electron-winstaller: false
+  # Usa os binários pré-compilados (@koromix/koffi-<plataforma>); o script só os copia.
+  koffi: false

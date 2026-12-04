@@ -8,6 +8,7 @@ import { GameView } from "./GameView";
 import { LibraryView } from "./LibraryView";
 import { LoginView } from "./LoginView";
 import { StoreView } from "./StoreView";
+import { UpdaterBar } from "./UpdaterBar";
 import { useLauncher } from "./useLauncher";
 
 type View = { name: "store" } | { name: "library" } | { name: "game"; slug: string; from: "store" | "library" };
@@ -69,7 +70,7 @@ function Shell({ user, appInfo, onLogout }: { user: AuthUser; appInfo: AppInfo; 
         )}
       </main>
       <footer>
-        <ApiStatus client={api} /> · v{appInfo.appVersion} · {appInfo.platform}/{appInfo.arch}
+        <ApiStatus client={api} /> · v{appInfo.appVersion} · {appInfo.platform}/{appInfo.arch} · <UpdaterBar />
       </footer>
     </div>
   );

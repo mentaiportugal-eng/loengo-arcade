@@ -17,13 +17,16 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.responses import StreamingResponse
 
 from app.api.deps import AppSettings, DbSession
+from app.core.config import get_settings
 from app.core.object_store import ObjectStore, get_object_store
+from app.core.observability import init_observability
 from app.core.preview import split_storage_prefix, verify_preview_token
 from app.db.enums import Platform, ReviewStatus
 from app.db.models import GameBuild, PlatformRelease
 from app.modules.builds.web_publish import content_type_for
 
 app = FastAPI(title="AnharaArcade preview", docs_url=None, redoc_url=None, openapi_url=None)
+init_observability(get_settings(), "preview", app=app)
 Store = Annotated[ObjectStore, Depends(get_object_store)]
 
 _HEADERS = {

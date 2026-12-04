@@ -30,6 +30,13 @@ const api: AnharaDesktopApi = {
     playWeb: (slug) => invoke(C.gamesPlayWeb, slug),
   },
 
+  updater: {
+    state: () => invoke(C.updaterState),
+    check: () => invoke(C.updaterCheck),
+    setChannel: (channel) => invoke(C.updaterSetChannel, channel),
+    install: () => invoke(C.updaterInstall),
+  },
+
   onEvent(listener) {
     // O evento IPC em bruto (com `sender`) nunca chega à UI; só o payload.
     const wrapped = (_event: IpcRendererEvent, payload: LauncherEvent) => listener(payload);

@@ -1,6 +1,7 @@
 import { app } from "electron";
 
 import { parseTrustedKeys } from "./installer/manifest";
+import { parseFeed } from "./updater/statement";
 
 export const API_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -9,6 +10,10 @@ export const API_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost
  * Sem nenhuma chave, o launcher recusa instalar jogos.
  */
 export const TRUSTED_MANIFEST_KEYS = parseTrustedKeys(import.meta.env.MAIN_VITE_TRUSTED_MANIFEST_KEYS);
+
+/** Atualizações do launcher: feed ("github:dono/repo" ou URL) e chaves das declarações assinadas. */
+export const UPDATE_FEED = parseFeed(import.meta.env.MAIN_VITE_UPDATE_FEED);
+export const UPDATE_KEYS = parseTrustedKeys(import.meta.env.MAIN_VITE_UPDATE_KEYS);
 
 const unpackaged = () => !app.isPackaged;
 

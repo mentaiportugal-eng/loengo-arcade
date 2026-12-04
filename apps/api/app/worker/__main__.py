@@ -9,15 +9,19 @@ import contextlib
 import logging
 import signal
 
+from opentelemetry import trace
+
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.core.object_store import get_object_store
+from app.core.observability import init_observability
 from app.core.scanner import ClamdScanner, scanner_from_settings
 from app.core.signing import SigningKeyMissingError, get_signer
 from app.db.session import get_engine, get_sessionmaker
 from app.worker.jobs import WorkerDeps, claim_next, expire_stale_uploads, process_upload
 
 log = logging.getLogger("anhara.worker")
+tracer = trace.get_tracer("anhara.worker")
 HOUSEKEEPING_EVERY_S = 600
 
 
@@ -61,7 +65,10 @@ async def run(stop: asyncio.Event) -> None:
         upload_id = await claim_next(deps)
         if upload_id is not None:
             log.info("processing upload %s", upload_id)
-            await process_upload(deps, upload_id)
+            with tracer.start_as_current_span("worker.process_upload") as span:
+                span.set_attribute("anhara.upload_id", str(upload_id))
+                status = await process_upload(deps, upload_id)
+                span.set_attribute("anhara.upload_status", str(status))
             continue
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=deps.settings.worker_poll_interval_s)
@@ -71,6 +78,7 @@ async def run(stop: asyncio.Event) -> None:
 def main() -> None:
     settings = get_settings()
     configure_logging(settings.log_format, settings.log_level)
+    init_observability(settings, "worker")
 
     async def entry() -> None:
         stop = asyncio.Event()

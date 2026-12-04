@@ -100,7 +100,10 @@ function ReviewQueue() {
                 <td>
                   {item.platform} · {item.os}
                 </td>
-                <td>{item.build.version}</td>
+                <td>
+                  {item.build.version}
+                  {item.build.channel === "beta" && <span className="muted"> (beta)</span>}
+                </td>
                 <td>
                   {label(item.build.scan_status)}
                   {item.build.scan_status === "pending" && <span className="muted"> (não verificado)</span>}

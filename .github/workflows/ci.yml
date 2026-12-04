@@ -65,6 +65,21 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  desktop-windows:
+    # Job Objects, taskkill e caminhos Windows só se testam num runner Windows.
+    name: Desktop (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @anhara/desktop... typecheck
+      - run: pnpm --filter @anhara/desktop test
+
   images:
     name: Imagens de produção (build)
     runs-on: ubuntu-latest

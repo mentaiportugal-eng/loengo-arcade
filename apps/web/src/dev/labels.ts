@@ -18,6 +18,8 @@ export const STATUS_LABEL: Record<string, string> = {
   expired: "Expirado",
   active: "Ativa",
   disabled: "Desativada",
+  stable: "Estável",
+  beta: "Beta",
 };
 
 export const ERROR_LABEL: Record<string, string> = {
@@ -36,6 +38,8 @@ export const ERROR_LABEL: Record<string, string> = {
   build_not_approved: "A build ainda não foi aprovada.",
   cancelled: "Envio cancelado.",
   network_error: "A ligação falhou. Envia o mesmo ficheiro outra vez: o envio continua de onde parou.",
+  beta_desktop_only: "O canal beta só existe para builds Desktop.",
+  not_beta: "Só builds beta podem ser promovidas.",
   rate_limited: "Demasiados pedidos. Aguarda um pouco e tenta novamente.",
 };
 

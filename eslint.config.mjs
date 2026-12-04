@@ -22,7 +22,7 @@ export default defineConfig(
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ["apps/desktop/src/main/**/*.ts", "apps/desktop/src/preload/**/*.ts", "**/*.config.{js,ts}"],
+    files: ["apps/desktop/src/main/**/*.ts", "apps/desktop/src/preload/**/*.ts", "apps/desktop/scripts/**/*.mjs", "**/*.config.{js,ts}"],
     languageOptions: { globals: globals.node },
   },
 );

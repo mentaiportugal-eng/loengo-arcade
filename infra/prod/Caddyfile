@@ -41,7 +41,7 @@
 	encode zstd gzip
 	root * /srv/web
 	header {
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://{$API_DOMAIN} https://{$STORAGE_DOMAIN}; frame-src https://*.{$PLAY_DOMAIN}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://{$API_DOMAIN} https://{$STORAGE_DOMAIN} {$SENTRY_CONNECT_SRC}; frame-src https://*.{$PLAY_DOMAIN}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 	}
 	# Ficheiros com hash no nome: cache longa. index.html: nunca em cache.

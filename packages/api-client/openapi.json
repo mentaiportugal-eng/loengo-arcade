@@ -87,6 +87,27 @@
         "title": "AuditEventOut",
         "type": "object"
       },
+      "BetaOptInIn": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "BetaOptInIn",
+        "type": "object"
+      },
+      "BuildChannel": {
+        "enum": [
+          "stable",
+          "beta"
+        ],
+        "title": "BuildChannel",
+        "type": "string"
+      },
       "BuildOut": {
         "properties": {
           "arch": {
@@ -98,6 +119,9 @@
                 "type": "null"
               }
             ]
+          },
+          "channel": {
+            "$ref": "#/components/schemas/BuildChannel"
           },
           "created_at": {
             "format": "date-time",
@@ -177,6 +201,7 @@
           "file_count",
           "created_at",
           "published_at",
+          "channel",
           "is_current",
           "preview_url"
         ],
@@ -226,6 +251,17 @@
                 "type": "null"
               }
             ]
+          },
+          "beta_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beta Version"
           },
           "download_size": {
             "anyOf": [
@@ -1021,6 +1057,10 @@
             "title": "Added At",
             "type": "string"
           },
+          "beta_opt_in": {
+            "title": "Beta Opt In",
+            "type": "boolean"
+          },
           "game": {
             "$ref": "#/components/schemas/GameSummary"
           },
@@ -1049,7 +1089,8 @@
           "source",
           "added_at",
           "last_played_at",
-          "total_playtime_s"
+          "total_playtime_s",
+          "beta_opt_in"
         ],
         "title": "LibraryEntryOut",
         "type": "object"
@@ -1385,6 +1426,35 @@
         ],
         "title": "ReleaseStatus",
         "type": "string"
+      },
+      "ReleaseTargetOut": {
+        "description": "Build que ESTE jogador deve ter instalada (considera o opt-in beta).",
+        "properties": {
+          "build_id": {
+            "format": "uuid",
+            "title": "Build Id",
+            "type": "string"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/BuildChannel"
+          },
+          "download_size": {
+            "title": "Download Size",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "build_id",
+          "version",
+          "channel",
+          "download_size"
+        ],
+        "title": "ReleaseTargetOut",
+        "type": "object"
       },
       "ReleaseUpdateIn": {
         "properties": {
@@ -1848,6 +1918,10 @@
             "maxItems": 64,
             "title": "Args",
             "type": "array"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/BuildChannel",
+            "default": "stable"
           },
           "entry_path": {
             "default": "index.html",
@@ -2867,6 +2941,58 @@
         ]
       }
     },
+    "/v1/dev/builds/{build_id}/promote": {
+      "post": {
+        "description": "Promove uma beta aprovada a estável. Sem nova revisão: os ficheiros já foram revistos.",
+        "operationId": "promoteBuild",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "build_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Build Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevGameOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "build_not_approved | not_beta"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Promote Build",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
     "/v1/dev/games": {
       "get": {
         "operationId": "listMyGames",
@@ -3330,7 +3456,7 @@
             "description": "upload_too_large"
           },
           "422": {
-            "description": "no_builds_for_mobile | executable_required"
+            "description": "no_builds_for_mobile | executable_required | beta_desktop_only"
           },
           "429": {
             "description": "rate_limited"
@@ -3927,6 +4053,61 @@
         ]
       }
     },
+    "/v1/library/{game_id}/beta": {
+      "put": {
+        "description": "Ativa/desativa as builds beta deste jogo (Desktop). Aplica-se na próxima atualização.",
+        "operationId": "setBetaOptIn",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BetaOptInIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "not_in_library"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Beta Opt In",
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/v1/me": {
       "get": {
         "operationId": "getMe",
@@ -4002,6 +4183,60 @@
           }
         ],
         "summary": "Get Release Manifest",
+        "tags": [
+          "launcher"
+        ]
+      }
+    },
+    "/v1/releases/{release_id}/target": {
+      "get": {
+        "operationId": "getReleaseTarget",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Release Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseTargetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "not_in_library"
+          },
+          "404": {
+            "description": "release_not_found | no_installable_build"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Release Target",
         "tags": [
           "launcher"
         ]
