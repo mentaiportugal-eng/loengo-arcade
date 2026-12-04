@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
-from app.api import health
+from app.api import health, internal
 from app.core.config import get_settings
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.db.session import get_engine, get_sessionmaker
@@ -66,6 +66,7 @@ def create_app() -> FastAPI:
     # Mais exterior: o request id existe para todo o pedido (incluindo CORS e erros).
     app.add_middleware(RequestIdMiddleware)
     app.include_router(health.router)
+    app.include_router(internal.router)
     app.include_router(auth_router)
     app.include_router(catalog_router)
     app.include_router(library_router)

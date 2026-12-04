@@ -27,3 +27,7 @@ infra/keys/*
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Produção
+infra/prod/secrets/
+infra/prod/backups/

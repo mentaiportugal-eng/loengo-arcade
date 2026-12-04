@@ -1,0 +1,25 @@
+# Proxy de borda: Caddy (HTTPS automático) + a app web já compilada.
+# Build (a partir da raiz):
+#   docker build -f infra/prod/edge.Dockerfile --build-arg VITE_API_URL=https://api.exemplo.ao .
+
+FROM node:24.22.1-alpine AS web
+RUN corepack enable
+WORKDIR /repo
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+# Manifests primeiro: a instalação fica em cache enquanto o lockfile não mudar.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY apps/web/package.json apps/web/
+COPY apps/desktop/package.json apps/desktop/
+COPY packages/core/package.json packages/core/
+COPY packages/api-client/package.json packages/api-client/
+COPY packages/ui/package.json packages/ui/
+RUN pnpm install --frozen-lockfile --filter "@anhara/web..."
+COPY packages ./packages
+COPY apps/web ./apps/web
+ARG VITE_API_URL
+RUN test -n "$VITE_API_URL" || (echo "VITE_API_URL build arg is required" && exit 1)
+RUN pnpm --filter @anhara/web build
+
+FROM caddy:2.11.9-alpine
+COPY infra/prod/Caddyfile /etc/caddy/Caddyfile
+COPY --from=web /repo/apps/web/dist /srv/web

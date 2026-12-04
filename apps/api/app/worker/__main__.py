@@ -48,6 +48,16 @@ async def run(stop: asyncio.Event) -> None:
                 log.info("expired %d abandoned uploads", expired)
             last_housekeeping = loop.time()
 
+        # Sem antivírus disponível (ex.: clamd ainda a carregar assinaturas), não se reclamam
+        # jobs: falhariam e gastariam as tentativas.
+        if isinstance(deps.scanner, ClamdScanner) and not await asyncio.to_thread(
+            deps.scanner.ping
+        ):
+            log.warning("clamd unavailable; waiting before processing uploads")
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(stop.wait(), timeout=10)
+            continue
+
         upload_id = await claim_next(deps)
         if upload_id is not None:
             log.info("processing upload %s", upload_id)

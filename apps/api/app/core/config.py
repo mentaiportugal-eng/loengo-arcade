@@ -6,7 +6,10 @@ from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _DEV_JWT_SECRET = "dev-only-insecure-jwt-secret-change-me-0123456789"  # noqa: S105
-REPO_ROOT = Path(__file__).resolve().parents[4]
+# Raiz do monorepo em desenvolvimento. Dentro do contentor (/app/app/core/config.py) não há
+# monorepo: os caminhos que dependem disto (chave de dev) são sempre definidos por env.
+_PARENTS = Path(__file__).resolve().parents
+REPO_ROOT = _PARENTS[4] if len(_PARENTS) > 4 else _PARENTS[-1]
 
 
 class Settings(BaseSettings):

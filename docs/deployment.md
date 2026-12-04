@@ -1,0 +1,194 @@
+# Deployment em produção
+
+Guia para pôr a AnharaArcade a correr num servidor próprio com Docker Compose. Tudo o que é
+preciso está em `infra/prod/`.
+
+## Arquitetura
+
+```
+                       Internet (80/443)
+                              │
+                    ┌─────────▼─────────┐
+                    │  edge (Caddy)     │  HTTPS automático (Let's Encrypt)
+                    │  + app web        │
+                    └─┬───┬───┬───┬───┬─┘
+       WEB_DOMAIN ────┘   │   │   │   └──── *.PLAY_DOMAIN (jogos, certificado on-demand)
+       API_DOMAIN ────────┘   │   └──────── PREVIEW_DOMAIN (builds por aprovar)
+       STORAGE_DOMAIN ────────┘
+                              │ rede interna (sem portas expostas)
+   ┌─────────┬─────────┬──────┴───┬──────────┬──────────┬─────────┐
+   │ api     │ worker  │ preview  │ postgres │ seaweedfs│ clamav  │ redis
+   └─────────┴─────────┴──────────┴──────────┴──────────┴─────────┘
+   (api, worker e preview usam a mesma imagem; "migrate" corre antes da api)
+```
+
+| Serviço | Função |
+|---|---|
+| `edge` | Caddy: HTTPS, app web estática, proxy para API, storage, preview e jogos |
+| `migrate` | `alembic upgrade head` em cada arranque; a API só arranca se correr bem |
+| `api` | FastAPI (`--workers` configurável) |
+| `worker` | Processa uploads de criadores: antivírus, validação, publicação |
+| `preview` | Pré-visualização de builds web por aprovar (origem isolada, sem rotas da API) |
+| `postgres` · `redis` · `seaweedfs` · `clamav` | Dados, rate limiting, ficheiros, antivírus |
+
+## Requisitos
+
+- Servidor Linux com Docker Engine 24+ e o plugin Compose v2.
+- **4 GB de RAM** no mínimo (o ClamAV usa ~1–1,5 GB) e disco para builds dos jogos e backups.
+- Portas 80 e 443 abertas (443 também em UDP, para HTTP/3).
+- Dois domínios registáveis diferentes:
+  - um para a plataforma, ex.: `anhara.ao`;
+  - outro para os jogos, ex.: `anhara-jogos.ao`.
+
+  Os jogos têm de ficar noutro *site*: assim o código de um jogo nunca partilha cookies nem
+  storage com a plataforma.
+
+### DNS
+
+Todos os registos apontam (A/AAAA) para o IP do servidor:
+
+| Registo | Exemplo | Uso |
+|---|---|---|
+| `WEB_DOMAIN` | `anhara.ao` | app web |
+| `API_DOMAIN` | `api.anhara.ao` | API |
+| `STORAGE_DOMAIN` | `storage.anhara.ao` | uploads/downloads por URLs pré-assinados |
+| `*.PLAY_DOMAIN` (wildcard) | `*.play.anhara-jogos.ao` | um subdomínio por jogo |
+| `PREVIEW_DOMAIN` | `preview.anhara-jogos.ao` | pré-visualização |
+
+> `PREVIEW_DOMAIN` tem de ficar **fora** de `*.PLAY_DOMAIN`. O Caddy não emite certificado
+> próprio para um nome que o wildcard on-demand já cobre.
+
+## Primeira instalação
+
+```bash
+git clone <repositório> anhara-arcade && cd anhara-arcade/infra/prod
+
+./scripts/init.sh        # cria .env (segredos aleatórios), chave de assinatura e config do storage
+nano .env                # domínios e ACME_EMAIL
+
+docker compose up -d --build
+docker compose ps        # o clamav demora alguns minutos no primeiro arranque (assinaturas)
+
+# Primeiro administrador (a palavra-passe é pedida no terminal):
+docker compose run --rm api python -m scripts.create_admin --email ops@anhara.ao --name "Ops"
+```
+
+O `init.sh`:
+- é idempotente: nunca substitui um `.env` ou uma chave que já existam;
+- imprime a **chave pública** de assinatura, que vai ser precisa para o launcher.
+
+### Guardar num cofre (fora do servidor)
+
+| Ficheiro | Porquê |
+|---|---|
+| `infra/prod/secrets/manifest-signing.pem` | Sem ela não se publicam builds desktop que os launchers já instalados aceitem. |
+| `infra/prod/.env` | Palavras-passe da base de dados, do storage e o segredo JWT. |
+
+## Launcher Desktop
+
+Os instaladores são gerados pelo workflow `Release` ao publicar uma tag `vX.Y.Z`.
+
+1. Em *Settings → Secrets and variables → Actions → Variables*, define:
+   - `ANHARA_API_URL` = `https://api.anhara.ao`
+   - `TRUSTED_MANIFEST_KEYS` = o JSON impresso pelo `init.sh`, ex.: `{"prod-1":"…"}`
+2. Opcional, mas recomendado (sem isto o Windows SmartScreen e o macOS Gatekeeper avisam):
+   - `CSC_LINK` e `CSC_KEY_PASSWORD`: certificado de assinatura de código;
+   - `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` e `APPLE_TEAM_ID`: notarização no macOS.
+3. Publica a tag com `git tag v0.1.0 && git push --tags`. O workflow:
+   - publica a imagem da API no GHCR;
+   - cria um Release em **rascunho** com os instaladores, para rever antes de publicar.
+
+O launcher só aceita manifestos assinados pelas chaves embutidas no seu build. A chave de
+desenvolvimento nunca entra num build de release.
+
+## Atualizar
+
+```bash
+cd anhara-arcade && git pull
+cd infra/prod && docker compose up -d --build
+```
+
+As migrações correm automaticamente antes da nova API arrancar. Se uma migração falhar, a
+versão anterior da API continua a servir pedidos e o erro aparece em `docker compose logs migrate`.
+
+## Backups e reposição
+
+```bash
+./scripts/backup.sh /caminho/para/backups
+# Agendar diariamente, ex. com cron:
+#   15 3 * * *  cd /opt/anhara-arcade/infra/prod && ./scripts/backup.sh /srv/backups >> /var/log/anhara-backup.log 2>&1
+```
+
+O script:
+- faz o dump da base de dados (`pg_dump --format=custom`);
+- arquiva o volume do storage, com uma pausa de segundos no SeaweedFS para a cópia ficar consistente;
+- apaga backups com mais de 14 dias.
+
+Os ficheiros ficam só legíveis pelo dono. **Copia-os para fora do servidor.**
+
+Para repor a base de dados:
+
+```bash
+docker compose stop api worker preview
+docker compose exec -T postgres sh -c 'dropdb -U anhara anhara && createdb -U anhara anhara'
+docker compose exec -T postgres pg_restore -U anhara -d anhara --no-owner < anhara-db-<data>.dump
+docker compose up -d
+```
+
+Para repor o storage:
+
+```bash
+docker compose stop seaweedfs
+docker run --rm -v anhara-prod_seaweedfs-data:/data -v "$PWD":/backup alpine:3.22 \
+  sh -c 'rm -rf /data/* && tar xzf /backup/anhara-storage-<data>.tar.gz -C /data'
+docker compose start seaweedfs
+```
+
+## Operação
+
+- **Logs:** `docker compose logs -f api worker`.
+  - Saem em JSON, uma linha por evento, com `request_id`.
+  - Cada resposta da API traz `X-Request-ID`; usa-o para encontrar o pedido nos logs.
+- **Saúde:** `https://API_DOMAIN/health` (processo vivo) e `/health/ready` (base de dados acessível).
+- **Antivírus:** se o clamd estiver em baixo, o worker espera e não consome as tentativas dos uploads.
+- **Auditoria:** `GET /v1/admin/audit` (só admins).
+
+## Segurança: checklist
+
+- [ ] `ANHARA_JWT_SECRET` forte; a API recusa arrancar em `prod` com o valor de dev.
+- [ ] `PLAY_DOMAIN` num domínio registável diferente do `WEB_DOMAIN`.
+- [ ] `.env` e `secrets/` com permissões 600 e fora do controlo de versões. O `.gitignore` já os exclui.
+- [ ] Chave de assinatura e backups copiados para um cofre e para fora do servidor.
+- [ ] Só as portas 80/443 expostas: `docker compose ps` não mostra outras portas publicadas.
+- [ ] Firewall do servidor com SSH limitado (chaves, sem password).
+- [ ] Instaladores do launcher assinados antes de uma distribuição pública.
+
+## Crescer para além de um servidor
+
+A configuração é toda por variáveis de ambiente (`ANHARA_*` no `compose.yml`), por isso cada
+peça pode ser substituída por um serviço gerido sem alterar código:
+
+| Componente | Alternativa gerida | Variáveis |
+|---|---|---|
+| Postgres | Postgres gerido | `ANHARA_DATABASE_URL` |
+| SeaweedFS | S3 / Cloudflare R2 / Backblaze B2 | `ANHARA_S3_ENDPOINT_URL`, `ANHARA_S3_PUBLIC_ENDPOINT_URL` e chaves; CORS do bucket = `https://WEB_DOMAIN`; o bucket de jogos com leitura pública através de um CDN |
+| Redis | Redis gerido | `ANHARA_REDIS_URL` |
+| API | Várias réplicas atrás de um balanceador | o estado partilhado já está na BD/Redis |
+| Worker | Várias réplicas | a fila usa `SKIP LOCKED`, por isso um upload nunca é processado duas vezes |
+
+## Testar a stack de produção localmente
+
+Com domínios `*.localhost` e a CA interna do Caddy:
+
+```bash
+cd infra/prod && ./scripts/init.sh
+sed -i -e 's/^WEB_DOMAIN=.*/WEB_DOMAIN=anhara.localhost/' \
+       -e 's/^API_DOMAIN=.*/API_DOMAIN=api.anhara.localhost/' \
+       -e 's/^STORAGE_DOMAIN=.*/STORAGE_DOMAIN=storage.anhara.localhost/' \
+       -e 's/^PLAY_DOMAIN=.*/PLAY_DOMAIN=play.localhost/' \
+       -e 's/^PREVIEW_DOMAIN=.*/PREVIEW_DOMAIN=preview.localhost/' \
+       -e 's/^CADDY_EXTRA_GLOBAL=.*/CADDY_EXTRA_GLOBAL=local_certs/' \
+       -e 's/^CADDY_PLAY_TLS_ISSUER=.*/CADDY_PLAY_TLS_ISSUER=internal/' .env
+docker compose up -d --build     # abrir https://anhara.localhost (aceitar a CA local)
+docker compose down -v           # no fim (o -v apaga também os dados)
+```

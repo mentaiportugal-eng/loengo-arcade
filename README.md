@@ -13,7 +13,14 @@ browser e no launcher), **Desktop** (instaláveis via launcher) e **Mobile**
 | 2 | Launcher Desktop: login com keychain, instalar/atualizar/verificar/lançar jogos, jogos Web em janela isolada | ✅ |
 | 3 | Portal de criadores, uploads diretos para S3, worker com antivírus, revisão por admin | ✅ |
 | 4a | Rate limiting, auditoria, builds web públicas só após aprovação (+ preview assinado), uploads retomáveis, métricas para criadores, logs com request id | ✅ |
+| Deploy | Docker Compose de produção (Caddy + HTTPS automático, TLS on-demand por jogo), imagens, backups, workflow de release | ✅ |
 | 4b | Auto-update e assinatura do launcher, canais beta, Job Objects (Windows), Sentry/OpenTelemetry | — |
+
+## Produção
+
+Ver **[docs/deployment.md](docs/deployment.md)**: arquitetura, DNS, primeira instalação
+(`infra/prod/scripts/init.sh` + `docker compose up -d --build`), launcher (workflow
+`Release`), atualizações, backups e checklist de segurança.
 
 ## Estrutura
 
@@ -31,6 +38,7 @@ packages/
   api-client/ Cliente TS tipado, GERADO a partir do OpenAPI da API
   ui/         Componentes React partilhados entre web e desktop
 infra/
+  prod/                compose de produção, Caddyfile, edge.Dockerfile, scripts (init, backup)
   docker-compose.yml   Postgres 18 · Redis 8 · SeaweedFS (S3) · Caddy (CDN de jogos) · ClamAV
   caddy/Caddyfile      <slug>.play.localhost:8080 → bucket anhara-play
   keys/                Chave Ed25519 de dev que assina manifestos (gerada, nunca versionada)

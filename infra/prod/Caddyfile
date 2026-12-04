@@ -1,0 +1,111 @@
+# AnharaArcade — proxy de borda de produção.
+#
+#   https://{$WEB_DOMAIN}              app web (estática)
+#   https://{$API_DOMAIN}              API (FastAPI)
+#   https://{$STORAGE_DOMAIN}          object storage (uploads/downloads por URLs pré-assinados)
+#   https://{$PREVIEW_DOMAIN}          pré-visualização de builds por aprovar
+#   https://<slug>.{$PLAY_DOMAIN}      jogos web (um subdomínio/origem por jogo)
+#
+# PLAY_DOMAIN deve ser um domínio registável DIFERENTE do da plataforma (outro site:
+# cookies e storage isolados), ex.: plataforma anhara.ao, jogos play.anhara-jogos.ao.
+# PREVIEW_DOMAIN fica nesse domínio mas FORA de *.PLAY_DOMAIN (ex.: preview.anhara-jogos.ao):
+# um nome coberto pelo wildcard on-demand não recebe certificado próprio no Caddy.
+{
+	email {$ACME_EMAIL}
+	# Certificados por jogo emitidos on-demand, só se a API confirmar que o jogo existe.
+	on_demand_tls {
+		ask http://api:8000/internal/tls/allow
+	}
+	servers {
+		# Os uploads diretos para o storage podem ser longos em redes lentas.
+		timeouts {
+			read_body 0
+		}
+	}
+	# Testes locais: CADDY_EXTRA_GLOBAL=local_certs e CADDY_PLAY_TLS_ISSUER=internal.
+	{$CADDY_EXTRA_GLOBAL}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
+# --- App web -------------------------------------------------------------------------
+{$WEB_DOMAIN} {
+	import security_headers
+	encode zstd gzip
+	root * /srv/web
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://{$API_DOMAIN} https://{$STORAGE_DOMAIN}; frame-src https://*.{$PLAY_DOMAIN}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+	# Ficheiros com hash no nome: cache longa. index.html: nunca em cache.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@html not path /assets/*
+	header @html Cache-Control "no-cache"
+	try_files {path} /index.html
+	file_server
+}
+
+# --- API -----------------------------------------------------------------------------
+{$API_DOMAIN} {
+	import security_headers
+	encode zstd gzip
+	# Endpoints internos (ex.: autorização de certificados) nunca expostos.
+	@internal path /internal/*
+	respond @internal 404
+	reverse_proxy api:8000
+}
+
+# --- Object storage ------------------------------------------------------------------
+# Só pedidos assinados (o bucket de jogos tem leitura anónima mas é servido pelo CDN abaixo).
+{$STORAGE_DOMAIN} {
+	import security_headers
+	reverse_proxy seaweedfs:8333 {
+		# O Host faz parte da assinatura SigV4: passa sem alterações.
+		header_up Host {host}
+		flush_interval -1
+	}
+}
+
+# --- Pré-visualização (serviço app.preview, sem rotas da API) --------------------------
+{$PREVIEW_DOMAIN} {
+	import security_headers
+	reverse_proxy preview:8081
+}
+
+# --- Jogos web ------------------------------------------------------------------------
+*.{$PLAY_DOMAIN} {
+	# Emissor: vazio em produção (ACME); "internal" em testes locais. Este bloco tls cria uma
+	# política própria, que ignora o local_certs global.
+	tls {$CADDY_PLAY_TLS_ISSUER} {
+		on_demand
+	}
+	import security_headers
+	encode zstd gzip
+	@slug header_regexp slug Host ^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.
+	@read method GET HEAD
+	handle @slug {
+		handle @read {
+			rewrite * /anhara-play/{re.slug.1}{path}
+			reverse_proxy seaweedfs:8333 {
+				header_up Host seaweedfs:8333
+				header_down -X-Amz-Request-Id
+				header_down -X-Amz-Id-2
+			}
+		}
+		respond 405
+	}
+	respond 404
+	header {
+		# Só a plataforma e o launcher podem embeber os jogos.
+		Content-Security-Policy "frame-ancestors https://{$WEB_DOMAIN} app://bundle"
+		Referrer-Policy no-referrer
+	}
+}

@@ -1,0 +1,184 @@
+# AnharaArcade — produção num único servidor.
+#
+#   cd infra/prod && ./scripts/init.sh        # gera .env e segredos (uma vez)
+#   docker compose up -d --build              # migrações correm antes da API
+#
+# Só o "edge" publica portas (80/443). Tudo o resto fica na rede interna.
+name: anhara-prod
+
+x-app: &app
+  image: anhara-api:${APP_VERSION:-latest}
+  build:
+    context: ../..
+    dockerfile: apps/api/Dockerfile
+  restart: unless-stopped
+  # Utilizador de deploy do servidor: lê a chave de assinatura (0600) sem a tornar pública.
+  user: "${APP_UID:?run scripts/init.sh}:${APP_GID:?run scripts/init.sh}"
+  environment: &app-env
+    ANHARA_ENV: prod
+    ANHARA_LOG_FORMAT: json
+    ANHARA_DATABASE_URL: postgresql+asyncpg://anhara:${POSTGRES_PASSWORD}@postgres:5432/anhara
+    ANHARA_REDIS_URL: redis://redis:6379/0
+    ANHARA_JWT_SECRET: ${ANHARA_JWT_SECRET}
+    ANHARA_REFRESH_COOKIE_SECURE: "true"
+    ANHARA_CORS_ORIGINS: '["https://${WEB_DOMAIN}","app://bundle"]'
+    ANHARA_PUBLIC_API_URL: https://${API_DOMAIN}
+    ANHARA_PLAY_BASE_URL_TEMPLATE: https://{slug}.${PLAY_DOMAIN}
+    ANHARA_PREVIEW_BASE_URL: https://${PREVIEW_DOMAIN}
+    ANHARA_S3_ENDPOINT_URL: http://seaweedfs:8333
+    ANHARA_S3_PUBLIC_ENDPOINT_URL: https://${STORAGE_DOMAIN}
+    ANHARA_S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+    ANHARA_S3_SECRET_KEY: ${S3_SECRET_KEY}
+    ANHARA_MANIFEST_SIGNING_KEY_PATH: /run/secrets/manifest-signing.pem
+    ANHARA_MANIFEST_SIGNING_KEY_ID: ${MANIFEST_KEY_ID:-prod-1}
+    ANHARA_CLAMD_HOST: clamav
+    ANHARA_SESSION_REAPER_ENABLED: "true"
+  volumes:
+    - ./secrets/manifest-signing.pem:/run/secrets/manifest-signing.pem:ro
+  networks: [internal]
+
+services:
+  edge:
+    image: anhara-edge:${APP_VERSION:-latest}
+    build:
+      context: ../..
+      dockerfile: infra/prod/edge.Dockerfile
+      args:
+        VITE_API_URL: https://${API_DOMAIN}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      WEB_DOMAIN: ${WEB_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN}
+      PLAY_DOMAIN: ${PLAY_DOMAIN}
+      PREVIEW_DOMAIN: ${PREVIEW_DOMAIN}
+      STORAGE_DOMAIN: ${STORAGE_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+      CADDY_EXTRA_GLOBAL: ${CADDY_EXTRA_GLOBAL:-}
+      CADDY_PLAY_TLS_ISSUER: ${CADDY_PLAY_TLS_ISSUER:-}
+    volumes:
+      - caddy-data:/data # certificados: NÃO apagar (limites do Let's Encrypt)
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [internal]
+
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    command:
+      - uvicorn
+      - app.main:app
+      - --host=0.0.0.0
+      - --port=8000
+      - --proxy-headers
+      - --forwarded-allow-ips=*
+      - --no-access-log
+      - --workers=${API_WORKERS:-2}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+    stop_grace_period: 2m # termina o job em curso antes de sair
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      seaweedfs:
+        condition: service_started
+
+  preview:
+    <<: *app
+    command: ["uvicorn", "app.preview:app", "--host=0.0.0.0", "--port=8081", "--proxy-headers", "--forwarded-allow-ips=*", "--no-access-log"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: anhara
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: anhara
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U anhara -d anhara"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+  redis:
+    image: redis:8.8-alpine
+    restart: unless-stopped
+    # Só contadores de rate limiting: sem persistência.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.56
+    restart: unless-stopped
+    command:
+      - server
+      - -dir=/data
+      - -ip.bind=0.0.0.0
+      - -s3
+      - -s3.port=8333
+      - -s3.config=/etc/seaweedfs/s3.json
+      - -s3.allowedOrigins=https://${WEB_DOMAIN}
+    volumes:
+      - seaweedfs-data:/data
+      - ./secrets/s3.json:/etc/seaweedfs/s3.json:ro
+    networks: [internal]
+
+  clamav:
+    image: clamav/clamav:1.5.5
+    restart: unless-stopped
+    volumes:
+      - ../clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+      - clamav-db:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 300s
+    networks: [internal]
+
+networks:
+  internal: {}
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  seaweedfs-data:
+  clamav-db:
