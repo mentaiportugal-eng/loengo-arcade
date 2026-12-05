@@ -84,6 +84,26 @@ O `init.sh`:
 | `infra/prod/secrets/manifest-signing.pem` | Sem ela não se publicam builds desktop que os launchers já instalados aceitem. |
 | `infra/prod/.env` | Palavras-passe da base de dados, do storage e o segredo JWT. |
 
+## Web na Vercel (opcional)
+
+A app web pode ser servida pela Vercel em vez do Caddy (o API, o worker e o resto continuam
+no servidor). A configuração está em `apps/web/vercel.json`: build do workspace pnpm, rotas da
+app para o `index.html`, cache longa em `/assets` e os mesmos cabeçalhos de segurança do Caddy.
+
+1. Na Vercel: **Add New → Project** e importar `mentaiportugal-eng/loengo-arcade`.
+2. **Root Directory**: `apps/web` (o framework fica "Vite"; os comandos vêm do `vercel.json`).
+3. **Environment Variables** (Production e Preview):
+   - `VITE_API_URL` = `https://api.loengo.ao`
+   - `ENABLE_EXPERIMENTAL_COREPACK` = `1` (o projeto usa pnpm 12, fixado em `packageManager`)
+   - opcionais: `VITE_SENTRY_DSN`, `VITE_APP_VERSION`
+4. **Domains**: adicionar `loengo.ao`. Tem de ser um domínio do Loengo e não `*.vercel.app`:
+   o cookie de sessão é `SameSite=Strict` e só chega ao API (`api.loengo.ao`) a partir do
+   mesmo site. Nos deploys de preview (`*.vercel.app`) a navegação funciona, mas o login não.
+5. No API, `LOENGO_CORS_ORIGINS` tem de incluir `https://loengo.ao`.
+
+A CSP do `vercel.json` tem os domínios de produção escritos à mão (`api.loengo.ao`,
+`storage.loengo.ao`, `*.play.loengo-jogos.ao`): se mudarem, atualizar também lá.
+
 ## Launcher Desktop
 
 Os instaladores são gerados pelo workflow `Release` ao publicar uma tag `vX.Y.Z`.
