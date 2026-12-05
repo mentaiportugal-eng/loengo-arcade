@@ -27,4 +27,5 @@ RUN pnpm --filter @loengo/web build
 
 FROM caddy:2.11.9-alpine
 COPY infra/prod/Caddyfile /etc/caddy/Caddyfile
+COPY infra/prod/web /etc/caddy/web
 COPY --from=web /repo/apps/web/dist /srv/web

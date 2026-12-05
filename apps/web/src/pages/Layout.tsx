@@ -123,7 +123,7 @@ function Sidebar() {
             </button>
           </ProfileCard>
         ) : (
-          <div className="baga-profile">
+          <div className="baga-profile baga-profile--guest">
             <span className="subtle">Entra para guardar jogos e comprar.</span>
             <Link to={authHref(location, "login")} className="btn btn-primary btn-block">
               Entrar

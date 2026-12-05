@@ -1,6 +1,6 @@
 # Loengo — proxy de borda de produção.
 #
-#   https://{$WEB_DOMAIN}              app web (estática)
+#   https://{$WEB_DOMAIN}              app web (estática; ou na Vercel, ver WEB_HOSTING)
 #   https://{$API_DOMAIN}              API (FastAPI)
 #   https://{$STORAGE_DOMAIN}          object storage (uploads/downloads por URLs pré-assinados)
 #   https://{$PREVIEW_DOMAIN}          pré-visualização de builds por aprovar
@@ -36,22 +36,10 @@
 }
 
 # --- App web -------------------------------------------------------------------------
-{$WEB_DOMAIN} {
-	import security_headers
-	encode zstd gzip
-	root * /srv/web
-	header {
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://{$API_DOMAIN} https://{$STORAGE_DOMAIN} {$SENTRY_CONNECT_SRC}; frame-src https://*.{$PLAY_DOMAIN}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-		Permissions-Policy "camera=(), microphone=(), geolocation=()"
-	}
-	# Ficheiros com hash no nome: cache longa. index.html: nunca em cache.
-	@assets path /assets/*
-	header @assets Cache-Control "public, max-age=31536000, immutable"
-	@html not path /assets/*
-	header @html Cache-Control "no-cache"
-	try_files {path} /index.html
-	file_server
-}
+# WEB_HOSTING=caddy (por omissão): a app web é servida aqui (web/caddy.caddy).
+# WEB_HOSTING=vercel: a app web está na Vercel e WEB_DOMAIN aponta para lá no DNS; o Caddy
+# não a serve nem pede certificado para ela (web/vercel.caddy está vazio).
+import /etc/caddy/web/{$WEB_HOSTING:caddy}.caddy
 
 # --- API -----------------------------------------------------------------------------
 {$API_DOMAIN} {

@@ -504,6 +504,8 @@ button.link:hover:not(:disabled) {
   .baga-shell {
     /* minmax(0, …): a faixa de navegação desliza em vez de alargar a página. */
     grid-template-columns: minmax(0, 1fr);
+    /* Páginas curtas: a altura que sobra não se reparte pela barra de topo. */
+    align-content: start;
   }
   .baga-sidebar {
     min-width: 0;
@@ -750,6 +752,35 @@ button.baga-nav-item:hover:not(:disabled) {
   width: auto;
   padding-inline: 0.5rem;
   margin-left: -0.5rem;
+}
+/* Sem sessão: texto a toda a largura (sem avatar) e os dois botões empilhados. */
+.baga-profile--guest {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+.baga-profile--guest .subtle {
+  white-space: normal;
+  line-height: 1.4;
+}
+.baga-profile.baga-profile--guest > .btn-block {
+  width: 100%;
+  margin: 0;
+  justify-content: center;
+}
+@media (max-width: 760px) {
+  /* Telemóvel: a conta fica em linha no topo, como com sessão iniciada. */
+  .baga-sidebar-footer .baga-profile--guest {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0;
+  }
+  .baga-sidebar-footer .baga-profile.baga-profile--guest > .btn-block {
+    width: auto;
+  }
 }
 
 .baga-avatar {

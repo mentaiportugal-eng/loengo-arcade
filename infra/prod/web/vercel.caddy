@@ -1,0 +1,2 @@
+# A app web está na Vercel (WEB_HOSTING=vercel): o Caddy não serve WEB_DOMAIN, que aponta
+# para a Vercel no DNS. Ver docs/deployment.md, "Web na Vercel".

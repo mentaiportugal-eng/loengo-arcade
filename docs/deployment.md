@@ -49,7 +49,7 @@ Todos os registos apontam (A/AAAA) para o IP do servidor:
 
 | Registo | Exemplo | Uso |
 |---|---|---|
-| `WEB_DOMAIN` | `loengo.ao` | app web |
+| `WEB_DOMAIN` | `loengo.ao` | app web (com a web na Vercel, aponta para a Vercel e não para o servidor) |
 | `API_DOMAIN` | `api.loengo.ao` | API |
 | `STORAGE_DOMAIN` | `storage.loengo.ao` | uploads/downloads por URLs pré-assinados |
 | `*.PLAY_DOMAIN` (wildcard) | `*.play.loengo-jogos.ao` | um subdomínio por jogo |
@@ -99,7 +99,9 @@ app para o `index.html`, cache longa em `/assets` e os mesmos cabeçalhos de seg
 4. **Domains**: adicionar `loengo.ao`. Tem de ser um domínio do Loengo e não `*.vercel.app`:
    o cookie de sessão é `SameSite=Strict` e só chega ao API (`api.loengo.ao`) a partir do
    mesmo site. Nos deploys de preview (`*.vercel.app`) a navegação funciona, mas o login não.
-5. No API, `LOENGO_CORS_ORIGINS` tem de incluir `https://loengo.ao`.
+5. No servidor, `WEB_HOSTING=vercel` no `infra/prod/.env` (já é o valor do `.env.example`): o
+   Caddy deixa de servir `WEB_DOMAIN` e não pede certificado para ele. O CORS do API já aceita
+   `https://${WEB_DOMAIN}`.
 
 A CSP do `vercel.json` tem os domínios de produção escritos à mão (`api.loengo.ao`,
 `storage.loengo.ao`, `*.play.loengo-jogos.ao`): se mudarem, atualizar também lá.

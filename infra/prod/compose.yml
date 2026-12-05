@@ -66,6 +66,8 @@ services:
       - "443:443/udp" # HTTP/3
     environment:
       WEB_DOMAIN: ${WEB_DOMAIN}
+      # "vercel": a app web está na Vercel e o Caddy não a serve.
+      WEB_HOSTING: ${WEB_HOSTING:-caddy}
       API_DOMAIN: ${API_DOMAIN}
       PLAY_DOMAIN: ${PLAY_DOMAIN}
       PREVIEW_DOMAIN: ${PREVIEW_DOMAIN}
