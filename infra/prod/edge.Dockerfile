@@ -16,6 +16,8 @@ COPY packages/ui/package.json packages/ui/
 RUN pnpm install --frozen-lockfile --filter "@loengo/web..."
 COPY packages ./packages
 COPY apps/web ./apps/web
+# Guias para estúdios (/dev/docs): importados pela web no build.
+COPY docs/developers ./docs/developers
 ARG VITE_API_URL
 # Opcionais: erros do browser para o Sentry.
 ARG VITE_SENTRY_DSN=

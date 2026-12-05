@@ -129,14 +129,18 @@ class Canvas(Gtk.Widget):
         snap.append_color(color, bounds)
         snap.pop()
 
-    def diamond(self, snap: Gtk.Snapshot, color: Gdk.RGBA, cx: float, cy: float, size: float) -> None:
+    def diamond(
+        self, snap: Gtk.Snapshot, color: Gdk.RGBA, cx: float, cy: float, size: float
+    ) -> None:
         snap.save()
         snap.translate(Graphene.Point().init(cx, cy))
         snap.rotate(45)
         self.rect(snap, color, -size / 2, -size / 2, size, size)
         snap.restore()
 
-    def text(self, snap: Gtk.Snapshot, msg: str, x: float, y: float, size: int, center: bool = False) -> None:
+    def text(
+        self, snap: Gtk.Snapshot, msg: str, x: float, y: float, size: int, center: bool = False
+    ) -> None:
         layout = self.create_pango_layout(msg)
         layout.set_font_description(Pango.FontDescription.from_string(f"Sans Bold {size}"))
         if center:
@@ -175,26 +179,49 @@ class Canvas(Gtk.Widget):
             self.circle(snap, PLAYER, g.x, g.y, 15)
 
         hearts = "♥" * max(g.lives, 0)
-        self.text(snap, f"Pontos: {g.score}    Vidas: {hearts}    Tempo: {max(0, int(g.time_left))}s", 20, 14, 16)
+        self.text(
+            snap,
+            f"Pontos: {g.score}    Vidas: {hearts}    Tempo: {max(0, int(g.time_left))}s",
+            20,
+            14,
+            16,
+        )
         self.text(snap, "Setas/WASD para mover · Esc para sair", 20, 44, 10)
 
         if g.over:
             self.rect(snap, SHADE, 0, 0, W, H)
             self.text(snap, "Fim da ronda!", W / 2, H / 2 - 60, 36, center=True)
-            self.text(snap, f"{g.score} pontos · Enter para jogar outra vez", W / 2, H / 2 + 6, 18, center=True)
+            self.text(
+                snap,
+                f"{g.score} pontos · Enter para jogar outra vez",
+                W / 2,
+                H / 2 + 6,
+                18,
+                center=True,
+            )
 
 
 KEYMAP = {
-    "Left": "left", "a": "left", "A": "left",
-    "Right": "right", "d": "right", "D": "right",
-    "Up": "up", "w": "up", "W": "up",
-    "Down": "down", "s": "down", "S": "down",
+    "Left": "left",
+    "a": "left",
+    "A": "left",
+    "Right": "right",
+    "d": "right",
+    "D": "right",
+    "Up": "up",
+    "w": "up",
+    "W": "up",
+    "Down": "down",
+    "s": "down",
+    "S": "down",
 }
 
 
 def main() -> int:
     game = Game()
-    app = Gtk.Application(application_id="ao.loengo.KalungaQuest", flags=Gio.ApplicationFlags.NON_UNIQUE)
+    app = Gtk.Application(
+        application_id="ao.loengo.KalungaQuest", flags=Gio.ApplicationFlags.NON_UNIQUE
+    )
 
     def activate(application: Gtk.Application) -> None:
         win = Gtk.ApplicationWindow(application=application, title="Kalunga Quest")

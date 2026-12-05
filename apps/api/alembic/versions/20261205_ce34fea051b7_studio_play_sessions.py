@@ -28,10 +28,14 @@ def _check(values: tuple[str, ...]) -> str:
 def upgrade() -> None:
     """Sessões reportadas por jogos fora do Loengo (client = 'studio')."""
     op.drop_constraint(op.f("ck_play_sessions_session_client"), "play_sessions", type_="check")
-    op.create_check_constraint(op.f("ck_play_sessions_session_client"), "play_sessions", _check(_NEW))
+    op.create_check_constraint(
+        op.f("ck_play_sessions_session_client"), "play_sessions", _check(_NEW)
+    )
 
 
 def downgrade() -> None:
     op.execute("DELETE FROM play_sessions WHERE client = 'studio'")
     op.drop_constraint(op.f("ck_play_sessions_session_client"), "play_sessions", type_="check")
-    op.create_check_constraint(op.f("ck_play_sessions_session_client"), "play_sessions", _check(_OLD))
+    op.create_check_constraint(
+        op.f("ck_play_sessions_session_client"), "play_sessions", _check(_OLD)
+    )

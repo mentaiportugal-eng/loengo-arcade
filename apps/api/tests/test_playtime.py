@@ -84,7 +84,7 @@ def test_playtime_counts_every_game_played_like_a_console(api: TestClient) -> No
     assert sum(d["seconds"] for d in body["daily"]) == body["period_s"]
     assert body["period_s"] == body["total_s"]
 
-    only_a = api.get("/v1/me/playtime", params={"game_id": a["game"]}, headers=me).json()
+    only_a = api.get("/v1/me/playtime", params={"game_id": str(a["game"])}, headers=me).json()
     assert [g["game"]["slug"] for g in only_a["games"]] == ["aventura"]
     assert only_a["period_s"] == 120 * 60
 

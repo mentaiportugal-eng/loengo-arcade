@@ -117,7 +117,8 @@ describe("SavedLoginService", () => {
   });
 });
 
-describe("polkit", () => {
+// O polkit só existe no Linux (lê /proc para identificar o processo).
+describe.skipIf(process.platform !== "linux")("polkit", () => {
   it("só está disponível com a ação instalada e pede confirmação para o próprio processo", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "loengo-polkit-"));
     const policy = path.join(dir, "ao.loengo.launcher.policy");
