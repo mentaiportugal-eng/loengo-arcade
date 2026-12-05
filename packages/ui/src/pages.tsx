@@ -172,9 +172,9 @@ function LauncherBanner() {
         </p>
       </div>
       {launcherDownloadUrl ? (
-        <a className="btn btn-primary" href={launcherDownloadUrl} rel="noopener noreferrer" target="_blank">
-          Obter o Launcher
-        </a>
+        <AppLink className="btn btn-primary" to={launcherDownloadUrl}>
+          Baixar o Launcher
+        </AppLink>
       ) : (
         <AppLink className="btn" to="/launcher">
           Sobre o Launcher

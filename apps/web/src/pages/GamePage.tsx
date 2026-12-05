@@ -296,9 +296,9 @@ function MobileSection({ releases }: { releases: MobileRelease[] }) {
 function LauncherLink() {
   const { launcherDownloadUrl } = useRuntime();
   return launcherDownloadUrl ? (
-    <a className="btn btn-primary" href={launcherDownloadUrl} target="_blank" rel="noopener noreferrer">
-      Obter o Loengo Launcher
-    </a>
+    <Link className="btn btn-primary" to={launcherDownloadUrl}>
+      Baixar o Loengo Launcher
+    </Link>
   ) : (
     <Link className="btn" to="/launcher">
       Sobre o Loengo Launcher

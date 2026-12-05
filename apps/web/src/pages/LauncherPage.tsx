@@ -1,8 +1,11 @@
-import { IconDownload, IconMonitor, IconShield, Panel, useRuntime } from "@loengo/ui";
+import { Link } from "react-router";
+
+import { IconDownload, IconMonitor, IconShield, Panel } from "@loengo/ui";
+
+import { DESKTOP_OS as os } from "../launcherDownload";
 
 /** Loengo Launcher: o que é, porque é seguro e onde obter (a web não instala jogos). */
 export function LauncherPage() {
-  const { launcherDownloadUrl } = useRuntime();
   return (
     <>
       <div className="page-head">
@@ -18,13 +21,12 @@ export function LauncherPage() {
             <li>Downloads retomáveis, atualizações incrementais e canal beta opcional por jogo.</li>
             <li>Jogos Web numa janela isolada, sem acesso ao sistema nem à tua sessão.</li>
           </ul>
-          {launcherDownloadUrl ? (
-            <a className="btn btn-primary" href={launcherDownloadUrl} rel="noopener noreferrer" target="_blank">
-              <IconDownload width={16} height={16} /> Descarregar para Windows, Linux ou macOS
-            </a>
-          ) : (
-            <p className="muted">O download público do launcher ainda não está configurado nesta instalação.</p>
-          )}
+          <div className="launcher-download">
+            <Link className="btn btn-primary" to="/download">
+              <IconDownload width={16} height={16} /> {os ? `Baixar para ${os}` : "Baixar o Loengo Launcher"}
+            </Link>
+            <span className="muted">Também para Windows, macOS e Linux.</span>
+          </div>
         </Panel>
         <Panel title="Downloads">
           <p className="muted" id="downloads">

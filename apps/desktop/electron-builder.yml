@@ -56,6 +56,9 @@ linux:
 # Vai no .deb para /usr/share/polkit-1/actions; no AppImage tem de ser instalada à mão
 # (sem ela, a opção de guardar a palavra-passe não aparece). Ver src/main/auth/os-auth.ts.
 deb:
+  # O nome do pacote npm (@loengo/desktop) não é válido em .deb.
+  packageName: loengo
+  artifactName: ${productName}-${version}-amd64.${ext}
   fpm:
     - build/linux/ao.loengo.launcher.policy=/usr/share/polkit-1/actions/ao.loengo.launcher.policy
 

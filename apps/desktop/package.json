@@ -4,6 +4,11 @@
   "version": "0.1.0",
   "private": true,
   "description": "Loengo desktop launcher",
+  "homepage": "https://loengo.ao",
+  "author": {
+    "name": "Loengo",
+    "email": "ops@loengo.ao"
+  },
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",

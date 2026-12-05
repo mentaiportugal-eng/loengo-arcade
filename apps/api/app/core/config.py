@@ -52,6 +52,10 @@ class Settings(BaseSettings):
     manifest_signing_key_path: Path = REPO_ROOT / "infra" / "keys" / "manifest-signing-dev.pem"
     manifest_signing_key_id: str = "dev-1"
     min_launcher_version: str = "0.1.0"
+    # Página /download: pasta (URL, com "/" no fim) com os instaladores do launcher e o
+    # downloads.json do workflow de release. None = download ainda indisponível.
+    launcher_feed_url: str | None = None
+    launcher_feed_cache_s: int = 300
     download_url_ttl_s: int = 3600
 
     # --- Uploads de criadores e worker ----------------------------------------

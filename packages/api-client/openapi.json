@@ -1481,6 +1481,108 @@
         "title": "HubOut",
         "type": "object"
       },
+      "LauncherDownloadsOut": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "files": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LauncherFileOut"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "released_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released At"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "LauncherDownloadsOut",
+        "type": "object"
+      },
+      "LauncherFileOut": {
+        "properties": {
+          "arch": {
+            "enum": [
+              "x64",
+              "arm64"
+            ],
+            "title": "Arch",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "format": {
+            "enum": [
+              "exe",
+              "dmg",
+              "appimage",
+              "deb"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "os": {
+            "enum": [
+              "windows",
+              "macos",
+              "linux"
+            ],
+            "title": "Os",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "os",
+          "format",
+          "arch",
+          "file_name",
+          "url",
+          "size_bytes",
+          "sha256"
+        ],
+        "title": "LauncherFileOut",
+        "type": "object"
+      },
       "LibraryEntryOut": {
         "properties": {
           "added_at": {
@@ -5401,6 +5503,28 @@
         "summary": "Get Hub",
         "tags": [
           "hub"
+        ]
+      }
+    },
+    "/v1/launcher/downloads": {
+      "get": {
+        "description": "Versão atual do Loengo Launcher e os instaladores de cada sistema (público).",
+        "operationId": "getLauncherDownloads",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LauncherDownloadsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Launcher Downloads",
+        "tags": [
+          "launcher"
         ]
       }
     },

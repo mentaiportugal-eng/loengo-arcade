@@ -521,3 +521,215 @@
   border-radius: var(--baga-radius);
   background: var(--baga-red-soft);
 }
+
+/* "Baixar o app" na barra lateral (só na web) */
+.sidebar-download {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: auto 0 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-lg);
+  background: var(--baga-surface-2);
+}
+.sidebar-download strong {
+  font-size: 14px;
+}
+.sidebar-download .subtle {
+  margin-bottom: 0.35rem;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.launcher-download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-top: 1rem;
+}
+.sidebar-download + .baga-sidebar-footer {
+  margin-top: 0;
+}
+/* Telemóvel: a barra lateral passa a barra de topo e o launcher não se instala aqui. */
+@media (max-width: 760px) {
+  .sidebar-download {
+    display: none;
+  }
+}
+
+/* Página /download */
+.download {
+  max-width: 1040px;
+}
+.download-head h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.5rem;
+}
+.download-head .baga-hero-lead {
+  max-width: 62ch;
+  margin: 0 0 0.35rem;
+}
+.download h2 {
+  margin: 2.5rem 0 1rem;
+  font-size: 18px;
+}
+.download-empty {
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-lg);
+  background: var(--baga-surface);
+}
+.download-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+  margin-top: 1.75rem;
+  padding: 1.5rem 1.75rem;
+  border: 1px solid color-mix(in srgb, var(--baga-accent) 45%, var(--baga-border));
+  border-radius: var(--baga-radius-lg);
+  background: linear-gradient(135deg, var(--baga-accent-soft), var(--baga-surface) 70%);
+}
+.download-suggest strong {
+  display: block;
+  margin: 0.2rem 0 0.15rem;
+  font-size: 20px;
+}
+.download-suggest p {
+  margin: 0;
+}
+.download-suggest-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.download-suggest-actions .btn-primary {
+  min-height: 46px;
+  padding: 0 1.4rem;
+  font-size: 15px;
+}
+.download-suggest-actions > .muted {
+  font-size: 13px;
+}
+.download-systems {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+.download-system {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-lg);
+  background: var(--baga-surface);
+}
+.download-system.is-current {
+  border-color: color-mix(in srgb, var(--baga-accent) 55%, var(--baga-border));
+}
+.download-system header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.download-system h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.download-system > p {
+  margin: 0;
+  font-size: 13px;
+}
+.download-yours {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: var(--baga-accent-soft);
+  color: var(--baga-link);
+  font-size: 12px;
+  font-weight: 600;
+}
+.download-files {
+  display: flex;
+  flex-direction: column;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.download-files li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--baga-border);
+}
+.download-files li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.download-files li .muted {
+  font-size: 12px;
+}
+.download-files details {
+  grid-column: 1 / -1;
+  font-size: 12px;
+}
+.download-files summary {
+  color: var(--baga-text-3);
+  cursor: pointer;
+}
+.download-files details p {
+  margin: 0.4rem 0;
+}
+.download-hash {
+  display: block;
+  padding: 0.4rem 0.5rem;
+  border-radius: var(--baga-radius-sm);
+  background: var(--baga-surface-2);
+  font-size: 11px;
+  word-break: break-all;
+}
+.download-install {
+  margin: auto 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--baga-border);
+  color: var(--baga-text-2);
+  font-size: 13px;
+}
+.download-install p {
+  margin: 0 0 0.5rem;
+}
+.download-install code {
+  display: block;
+  margin-top: 0.3rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--baga-radius-sm);
+  background: var(--baga-surface-2);
+  font-size: 12px;
+  word-break: break-all;
+}
+.download-note {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 1.25rem;
+  font-size: 13px;
+}
+@media (max-width: 900px) {
+  .download-systems {
+    grid-template-columns: 1fr;
+  }
+  .download-suggest-actions {
+    align-items: flex-start;
+  }
+}

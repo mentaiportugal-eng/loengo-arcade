@@ -656,6 +656,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/launcher/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Launcher Downloads
+         * @description Versão atual do Loengo Launcher e os instaladores de cada sistema (público).
+         */
+        get: operations["getLauncherDownloads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library": {
         parameters: {
             query?: never;
@@ -1638,6 +1658,46 @@ export interface components {
             trending: components["schemas"]["TrendingGame"][];
             /** Window Days */
             window_days: number;
+        };
+        /** LauncherDownloadsOut */
+        LauncherDownloadsOut: {
+            /** Available */
+            available: boolean;
+            /**
+             * Files
+             * @default []
+             */
+            files?: components["schemas"]["LauncherFileOut"][];
+            /** Released At */
+            released_at?: string | null;
+            /** Version */
+            version?: string | null;
+        };
+        /** LauncherFileOut */
+        LauncherFileOut: {
+            /**
+             * Arch
+             * @enum {string}
+             */
+            arch: "x64" | "arm64";
+            /** File Name */
+            file_name: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "exe" | "dmg" | "appimage" | "deb";
+            /**
+             * Os
+             * @enum {string}
+             */
+            os: "windows" | "macos" | "linux";
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Url */
+            url: string;
         };
         /** LibraryEntryOut */
         LibraryEntryOut: {
@@ -3923,6 +3983,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HubOut"];
+                };
+            };
+        };
+    };
+    getLauncherDownloads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LauncherDownloadsOut"];
                 };
             };
         };

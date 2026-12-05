@@ -40,7 +40,7 @@ export interface LoengoRuntime {
   launch?(gameId: string): void | Promise<void>;
   /** Só desktop: termina o jogo (a árvore de processos inteira). */
   stop?(gameId: string): void | Promise<void>;
-  /** Onde obter o launcher (web). */
+  /** Só web: rota da página de download do launcher (ex.: "/download"). */
   launcherDownloadUrl?: string | null;
 }
 

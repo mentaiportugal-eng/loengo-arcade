@@ -34,7 +34,7 @@ import {
 
 import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
-import { LAUNCHER_DOWNLOAD_URL } from "../config";
+import { DESKTOP_OS as os } from "../launcherDownload";
 import { AuthModal, authHref } from "./AuthPages";
 
 const renderLink: LinkRenderer = ({ to, className, children }) => (
@@ -54,7 +54,7 @@ export function Layout() {
       progress: {},
       running: EMPTY_RUNNING,
       playWeb: (slug) => navigate(`/play/${slug}`),
-      launcherDownloadUrl: LAUNCHER_DOWNLOAD_URL,
+      launcherDownloadUrl: "/download",
     }),
     [navigate],
   );
@@ -105,9 +105,9 @@ function Sidebar() {
         items={[
           { to: "/launcher", label: "Loengo Launcher", icon: <IconMonitor />, active: is("/launcher") },
           { to: "/?platform=web", label: "Só browser", icon: <IconSandbox />, active: sandbox },
-          { to: "/launcher#downloads", label: "Downloads", icon: <IconDownload />, active: false },
         ]}
       />
+      <DownloadCard />
       <div className="baga-sidebar-footer">
         {!ready ? null : user ? (
           <ProfileCard name={user.display_name} status={<PlayedHours />}>
@@ -135,6 +135,19 @@ function Sidebar() {
         )}
       </div>
     </>
+  );
+}
+
+/** "Baixar o app": o Loengo Launcher para PC, sempre à vista na web. */
+function DownloadCard() {
+  return (
+    <div className="sidebar-download">
+      <strong>Loengo para PC</strong>
+      <span className="subtle">Instala jogos Desktop e joga fora do browser.</span>
+      <Link className="btn btn-primary btn-sm btn-block" to="/download">
+        <IconDownload width={14} height={14} /> {os ? `Baixar para ${os}` : "Baixar o app"}
+      </Link>
+    </div>
   );
 }
 

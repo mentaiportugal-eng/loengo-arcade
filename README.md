@@ -126,7 +126,7 @@ compatível com a CSP `font-src 'self'`). Layout de 3 colunas: navegação (240p
 - **Hub** (`GET /v1/hub`): destaque da semana (mais jogado, ou o mais recente), "Em Alta" e feed de
   atividade. Só eventos públicos do catálogo e contagens agregadas: nenhum dado de jogadores.
   `GET /v1/studios` lista estúdios com jogos publicados; `GET /v1/games?studio=<slug>` filtra.
-- `VITE_LAUNCHER_DOWNLOAD_URL` (web, opcional): link "Obter o Launcher".
+- **Página `/download`** (web): versões do launcher para Windows, macOS e Linux, com o sistema do visitante sugerido primeiro. Lê `GET /v1/launcher/downloads`, que o API tira do `downloads.json` publicado com os instaladores em cada release (`LOENGO_LAUNCHER_FEED_URL`, ex.: `https://github.com/<org>/<repo>/releases/latest/download/`).
 
 ## Tempo de jogo
 

@@ -132,6 +132,11 @@ jobs:
           shopt -s nullglob
           node apps/desktop/scripts/sign-update.mjs --version "$GITHUB_REF_NAME" --key-id "${UPDATE_KEY_ID:-rel-1}" \
             --out dist/update-signature.json dist/*.exe dist/*.dmg dist/*.zip dist/*.AppImage dist/*.deb
+      - name: Lista de downloads (página /download do Loengo)
+        run: |
+          shopt -s nullglob
+          node apps/desktop/scripts/downloads-manifest.mjs --version "$GITHUB_REF_NAME" --out dist/downloads.json \
+            dist/*.exe dist/*.dmg dist/*.AppImage dist/*.deb
       - name: Release em rascunho (rever e publicar manualmente)
         env:
           GH_TOKEN: ${{ github.token }}

@@ -17,6 +17,7 @@ import { CommunityPage } from "./pages/CommunityPage";
 import { GamePage } from "./pages/GamePage";
 import { Layout } from "./pages/Layout";
 import { initObservability } from "./observability";
+import { DownloadPage } from "./pages/DownloadPage";
 import { LauncherPage } from "./pages/LauncherPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { PlayPage } from "./pages/PlayPage";
@@ -37,6 +38,7 @@ const router = createBrowserRouter([
       { path: "/studios", element: <StudiosPage /> },
       { path: "/community", element: <CommunityPage /> },
       { path: "/launcher", element: <LauncherPage /> },
+      { path: "/download", element: <DownloadPage /> },
       // Entrar/Criar conta são um modal (?auth=login|register); estas rotas ficam para links antigos.
       { path: "/login", element: <AuthRedirect mode="login" /> },
       { path: "/register", element: <AuthRedirect mode="register" /> },

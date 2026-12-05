@@ -20,6 +20,7 @@ from app.modules.commerce.router import router as commerce_router
 from app.modules.creator.router import router as creator_router
 from app.modules.gamelogin import router as gamelogin_router_module
 from app.modules.hub.router import router as hub_router
+from app.modules.launcher.downloads import router as launcher_downloads_router
 from app.modules.launcher.router import router as launcher_router
 from app.modules.library.router import router as library_router
 from app.modules.playtime.router import router as playtime_router
@@ -90,6 +91,7 @@ def create_app() -> FastAPI:
     app.include_router(ratings_router)
     app.include_router(gamelogin_router_module.router)
     app.include_router(launcher_router)
+    app.include_router(launcher_downloads_router)
     app.include_router(creator_router)
     app.include_router(admin_router)
     init_observability(settings, "api", app=app)
