@@ -1,8 +1,8 @@
 """Cria (ou promove) um administrador. Para o arranque de um ambiente de produção.
 
 Uso (no servidor):
-  docker compose run --rm api python -m scripts.create_admin --email ops@anhara.ao --name "Ops"
-A palavra-passe é pedida no terminal (ou lida de ANHARA_ADMIN_PASSWORD, para automação).
+  docker compose run --rm api python -m scripts.create_admin --email ops@loengo.ao --name "Ops"
+A palavra-passe é pedida no terminal (ou lida de LOENGO_ADMIN_PASSWORD, para automação).
 """
 
 import argparse
@@ -59,7 +59,7 @@ def main() -> None:
 
     password: str | None = None
     if not args.keep_password:
-        password = os.environ.get("ANHARA_ADMIN_PASSWORD") or getpass.getpass("Palavra-passe: ")
+        password = os.environ.get("LOENGO_ADMIN_PASSWORD") or getpass.getpass("Palavra-passe: ")
         if len(password) < MIN_PASSWORD:
             sys.exit(f"password must have at least {MIN_PASSWORD} characters")
 

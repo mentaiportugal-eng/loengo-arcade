@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Link, useLocation, useParams } from "react-router";
 
-import type { Schemas } from "@anhara/api-client";
-import { detectMobileOs, orderByPreferredOs } from "@anhara/core";
+import type { Schemas } from "@loengo/api-client";
+import { detectMobileOs, orderByPreferredOs } from "@loengo/core";
+import { CoverArt, coverColors, GameBadges, GamePlaytimeLine, GameRating, RatingScore, type RatingSummary, IconCheck, IconMonitor, IconPlay, IconStore, useRuntime } from "@loengo/ui";
 
 import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
 import { NotFoundError, useAsync } from "../hooks/useAsync";
+import { BuyPanel, useOwnership } from "./Purchase";
+import { authHref } from "./AuthPages";
 
 type Release = Schemas["GameDetail"]["releases"][number];
 type WebRelease = Extract<Release, { platform: "web" }>;
@@ -36,11 +39,20 @@ export async function loadGame(slug: string, signal: AbortSignal): Promise<Schem
 
 export function GamePage() {
   const { slug = "" } = useParams();
+  const { user } = useAuth();
+  const location = useLocation();
+  const [rating, setRating] = useState<RatingSummary | null>(null); // depois de eu avaliar
   const state = useAsync((signal) => loadGame(slug, signal), [slug]);
+  const paid = state.status === "ok" && state.data.price_minor > 0;
+  const { owned, markOwned } = useOwnership(state.status === "ok" ? state.data.id : "", paid && !!user);
 
-  if (state.status === "loading") return <p>A carregar…</p>;
+  if (state.status === "loading") return <p className="muted">A carregar…</p>;
   if (state.status === "error") {
-    return <p role="alert">{state.error.includes("NotFound") ? "Jogo não encontrado." : "Erro ao carregar o jogo."}</p>;
+    return (
+      <p role="alert" className="baga-empty">
+        {state.error.includes("NotFound") ? "Jogo não encontrado." : "Erro ao carregar o jogo."}
+      </p>
+    );
   }
 
   const game = state.data;
@@ -49,32 +61,112 @@ export function GamePage() {
   const mobile = game.releases.filter((r): r is MobileRelease => r.platform === "mobile");
 
   return (
-    <article>
-      <h1>{game.title}</h1>
-      <p className="muted">
-        por {game.studio.name}
-        {game.genres.length > 0 && <> · {game.genres.join(", ")}</>}
-      </p>
-      <p>{game.description || game.short_description}</p>
-      <LibraryButton gameId={game.id} />
+    <article className="game-page">
+      <header className="baga-stage baga-stage--game" style={{ "--stage-bg": coverColors(game.slug).bg } as CSSProperties}>
+        <div className="baga-stage-art" aria-hidden="true">
+          <CoverArt slug={game.slug} title={game.title} coverUrl={game.cover_url} showTitle={false} />
+        </div>
+        <div className="baga-stage-content">
+          <Link to={`/studios?studio=${game.studio.slug}`} className="baga-eyebrow">
+            {game.studio.name}
+          </Link>
+          <h1>{game.title}</h1>
+          <div className="baga-stage-facts">
+            <GameBadges
+              game={{ platforms: [...new Set(game.releases.map((r) => r.platform))], price_minor: game.price_minor, currency: game.currency }}
+              runtime="web"
+            />
+            <RatingScore rating={rating ?? game.rating} />
+          </div>
+          {game.genres.length > 0 && (
+            <div className="baga-chips">
+              {game.genres.map((g) => (
+                <span key={g} className="baga-chip">
+                  {g}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </header>
+      <div className="game-body">
+        {user && <GamePlaytimeLine client={api} gameId={game.id} />}
+        <p className="game-description">{game.description || game.short_description}</p>
+        {/* A ação principal (comprar ou jogar) vem primeiro; guardar na biblioteca é secundário. */}
+        {paid && <PaidAccess game={game} owned={owned} onPaid={markOwned} />}
 
-      {web.length > 0 && <WebSection slug={game.slug} release={web[0]!} />}
-      {desktop.length > 0 && <DesktopSection releases={desktop} />}
-      {mobile.length > 0 && <MobileSection releases={mobile} />}
-      {game.releases.length === 0 && <p>Este jogo ainda não tem versões disponíveis.</p>}
+        {web.length > 0 && <WebSection slug={game.slug} release={web[0]!} paid={paid} owned={owned === true} />}
+        {desktop.length > 0 && <DesktopSection releases={desktop} />}
+        {mobile.length > 0 && <MobileSection releases={mobile} />}
+        {game.releases.length === 0 && <p className="muted">Este jogo ainda não tem versões disponíveis.</p>}
+        {!paid && <LibraryButton gameId={game.id} />}
+        <GameRating
+          client={api}
+          gameId={game.id}
+          initial={game.rating}
+          signedIn={!!user}
+          onSummary={setRating}
+          signIn={
+            <>
+              <Link to={authHref(location, "login")}>Entra</Link> para avaliar este jogo.
+            </>
+          }
+        />
+      </div>
     </article>
   );
+}
+
+function PaidAccess({
+  game,
+  owned,
+  onPaid,
+}: {
+  game: Schemas["GameDetail"];
+  owned: boolean | null;
+  onPaid: () => void;
+}) {
+  const { user } = useAuth();
+  const location = useLocation();
+  if (!user) {
+    return (
+      <p>
+        <Link to={authHref(location, "login")}>Entra</Link> para comprar este jogo.
+      </p>
+    );
+  }
+  if (owned === null) return <p className="muted">A verificar a tua biblioteca…</p>;
+  if (owned) {
+    return (
+      <p className="confirm">
+        <IconCheck width={16} height={16} /> Já tens este jogo
+      </p>
+    );
+  }
+  return <BuyPanel gameId={game.id} priceMinor={game.price_minor} currency={game.currency} onPaid={onPaid} />;
 }
 
 function LibraryButton({ gameId }: { gameId: string }) {
   const { user } = useAuth();
   const location = useLocation();
-  const [status, setStatus] = useState<"idle" | "saving" | "added" | "error">("idle");
+  const [status, setStatus] = useState<"checking" | "idle" | "saving" | "added" | "error">("checking");
+
+  // O botão diz a verdade: se o jogo já está na biblioteca, mostra-o logo.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    void api.GET("/v1/library").then(({ data }) => {
+      if (!cancelled) setStatus(data?.some((e) => e.game.id === gameId) ? "added" : "idle");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, gameId]);
 
   if (!user) {
     return (
       <p>
-        <Link to={`/login?next=${encodeURIComponent(location.pathname)}`}>Entra</Link> para adicionar à tua
+        <Link to={authHref(location, "login")}>Entra</Link> para adicionar à tua
         biblioteca.
       </p>
     );
@@ -83,28 +175,66 @@ function LibraryButton({ gameId }: { gameId: string }) {
     <p>
       <button
         type="button"
-        disabled={status === "saving" || status === "added"}
+        disabled={status !== "idle" && status !== "error"}
         onClick={async () => {
           setStatus("saving");
           const { response } = await api.PUT("/v1/library/{game_id}", { params: { path: { game_id: gameId } } });
           setStatus(response.ok ? "added" : "error");
         }}
       >
-        {status === "added" ? "Na biblioteca ✓" : "Adicionar à biblioteca"}
+        {status === "added" ? (
+          <>
+            <IconCheck width={16} height={16} /> Na tua biblioteca
+          </>
+        ) : status === "checking" ? (
+          "Biblioteca…"
+        ) : (
+          "Adicionar à biblioteca"
+        )}
       </button>
       {status === "error" && <span role="alert"> Não foi possível adicionar.</span>}
     </p>
   );
 }
 
-function WebSection({ slug, release }: { slug: string; release: WebRelease }) {
+function WebSection({
+  slug,
+  release,
+  paid,
+  owned,
+}: {
+  slug: string;
+  release: WebRelease;
+  paid: boolean;
+  owned: boolean;
+}) {
+  if (release.external_url) {
+    return (
+      <section>
+        <h2>Web (Browser)</h2>
+        <p>
+          <a href={release.external_url} className="btn btn-primary" target="_blank" rel="noopener noreferrer">
+            <IconPlay width={16} height={16} /> Jogar em {release.external_host}
+          </a>
+        </p>
+        <p className="muted">
+          Abre no site do estúdio, num novo separador; a conta e o progresso ficam lá. No browser, o tempo de jogo só
+          conta se o jogo o enviar ao Loengo; no <Link to="/launcher">Loengo Launcher</Link> conta sempre.
+        </p>
+      </section>
+    );
+  }
+  // Jogos pagos não têm URL público: quem os tem pede um URL assinado na página de jogo.
+  const available = paid ? release.version !== null : release.play_url !== null;
   return (
     <section>
-      <h2>Jogar no browser</h2>
-      {release.play_url ? (
+      <h2>Web (Browser)</h2>
+      {available && paid && !owned ? (
+        <p className="muted">Compra o jogo para o jogares no browser.</p>
+      ) : available ? (
         <p>
-          <Link to={`/play/${slug}`} className="button">
-            ▶ Jogar agora
+          <Link to={`/play/${slug}`} className="btn btn-primary">
+            <IconPlay width={16} height={16} /> Jogar agora
           </Link>{" "}
           <span className="muted">v{release.version}</span>
         </p>
@@ -118,10 +248,12 @@ function WebSection({ slug, release }: { slug: string; release: WebRelease }) {
 function DesktopSection({ releases }: { releases: DesktopRelease[] }) {
   return (
     <section>
-      <h2>Desktop</h2>
-      <p>
-        Disponível através do cliente Desktop AnharaArcade para {releases.map((r) => OS_LABEL[r.os]).join(", ")}.
+      <h2>Desktop (PC)</h2>
+      <p className="muted">
+        <IconMonitor width={14} height={14} /> Instala-se pelo Loengo Launcher, com SHA-256 verificado, para{" "}
+        {releases.map((r) => OS_LABEL[r.os]).join(", ")}.
       </p>
+      <LauncherLink />
       {releases.map((r) =>
         r.min_requirements ? (
           <details key={r.id}>
@@ -146,17 +278,30 @@ function MobileSection({ releases }: { releases: MobileRelease[] }) {
   const ordered = orderByPreferredOs(releases, preferred);
   return (
     <section>
-      <h2>Mobile</h2>
+      <h2>Mobile (Lojas)</h2>
       <ul className="store-links">
         {ordered.map((r) => (
           <li key={r.id}>
-            <a href={r.redirect_url} target="_blank" rel="noopener noreferrer">
-              {STORE_LABEL[r.store]} ({OS_LABEL[r.os]})
+            <a className="btn" href={r.redirect_url} target="_blank" rel="noopener noreferrer">
+              <IconStore width={16} height={16} /> {STORE_LABEL[r.store]} ({OS_LABEL[r.os]})
             </a>
             {preferred === r.os && <span className="muted"> — recomendado para este dispositivo</span>}
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+function LauncherLink() {
+  const { launcherDownloadUrl } = useRuntime();
+  return launcherDownloadUrl ? (
+    <a className="btn btn-primary" href={launcherDownloadUrl} target="_blank" rel="noopener noreferrer">
+      Obter o Loengo Launcher
+    </a>
+  ) : (
+    <Link className="btn" to="/launcher">
+      Sobre o Loengo Launcher
+    </Link>
   );
 }

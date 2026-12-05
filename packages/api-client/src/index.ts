@@ -3,7 +3,7 @@ import createClient, { type Middleware } from "openapi-fetch";
 import type { components, paths } from "./schema";
 
 /**
- * Cliente tipado da API AnharaArcade.
+ * Cliente tipado da API Loengo.
  * Os tipos em ./schema.d.ts são GERADOS (pnpm gen:api na raiz). Não editar à mão.
  *
  * `credentials: "include"` é necessário para o cookie httpOnly do refresh token (web).

@@ -1,6 +1,6 @@
 import { createContext, use, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { apiErrorCode } from "@anhara/api-client";
+import { apiErrorCode } from "@loengo/api-client";
 
 import { authApi } from "../api";
 import { applyTokens, clearSession, getUser, refresh, subscribe, type User } from "./session";

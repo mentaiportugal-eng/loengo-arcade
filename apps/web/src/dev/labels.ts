@@ -23,6 +23,7 @@ export const STATUS_LABEL: Record<string, string> = {
 };
 
 export const ERROR_LABEL: Record<string, string> = {
+  login_suspended: "O login deste jogo está suspenso.",
   slug_taken: "Esse identificador já está em uso.",
   game_not_editable: "Só é possível editar jogos em rascunho.",
   no_releases: "Adiciona pelo menos uma plataforma antes de submeter.",

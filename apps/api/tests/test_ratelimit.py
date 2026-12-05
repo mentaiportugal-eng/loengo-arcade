@@ -37,7 +37,7 @@ def test_register_is_limited_per_ip(api: TestClient) -> None:
 
 
 @pytest.mark.skipif(
-    not os.environ.get("ANHARA_TEST_REDIS_URL"), reason="ANHARA_TEST_REDIS_URL não definido"
+    not os.environ.get("LOENGO_TEST_REDIS_URL"), reason="LOENGO_TEST_REDIS_URL não definido"
 )
 def test_redis_limiter_counts_per_window() -> None:
     import asyncio
@@ -46,7 +46,7 @@ def test_redis_limiter_counts_per_window() -> None:
     from redis.asyncio import Redis
 
     async def go() -> list[int]:
-        redis = Redis.from_url(os.environ["ANHARA_TEST_REDIS_URL"])
+        redis = Redis.from_url(os.environ["LOENGO_TEST_REDIS_URL"])
         limiter = RedisLimiter(redis)
         key = f"test:{uuid.uuid4()}"
         counts = [(await limiter.hit(key, 60))[0] for _ in range(3)]

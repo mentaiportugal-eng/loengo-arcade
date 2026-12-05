@@ -24,7 +24,7 @@ from app.db.enums import (
     SessionEndReason,
 )
 from app.db.models import Game, PlatformRelease, PlaySession
-from app.modules.sessions.service import finish_session, new_session_id
+from app.modules.sessions.service import finish_session, new_session_id, open_session
 
 router = APIRouter(prefix="/v1/sessions", tags=["sessions"])
 
@@ -74,7 +74,8 @@ async def start_session(
     )
     if release is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="release_not_found")
-    if _CLIENT_PLATFORM[body.client] != release.platform:
+    # "studio" só pelas rotas de Entrar com Loengo (/v1/oauth/sessions), com token de jogador.
+    if _CLIENT_PLATFORM.get(body.client) != release.platform:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="client_mismatch")
 
     play = PlaySession(
@@ -92,17 +93,6 @@ async def start_session(
     return SessionStartOut(id=play.id, heartbeat_interval_s=settings.session_heartbeat_interval_s)
 
 
-async def _open_session(session: DbSession, session_id: uuid.UUID) -> PlaySession:
-    play = await session.scalar(
-        select(PlaySession).where(PlaySession.id == session_id).with_for_update()
-    )
-    if play is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="session_not_found")
-    if play.ended_at is not None:
-        raise HTTPException(status.HTTP_409_CONFLICT, detail="session_ended")
-    return play
-
-
 @router.post(
     "/{session_id}/heartbeat",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -110,7 +100,7 @@ async def _open_session(session: DbSession, session_id: uuid.UUID) -> PlaySessio
     responses={404: {"description": "session_not_found"}, 409: {"description": "session_ended"}},
 )
 async def heartbeat(session_id: uuid.UUID, session: DbSession) -> Response:
-    play = await _open_session(session, session_id)
+    play = await open_session(session, session_id)
     play.last_heartbeat_at = datetime.now(UTC)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -127,7 +117,7 @@ async def end_session(
     session: DbSession,
     body: Annotated[SessionEndIn | None, Body()] = None,
 ) -> Response:
-    play = await _open_session(session, session_id)
+    play = await open_session(session, session_id)
     data = body or SessionEndIn()
     await finish_session(
         session, play, ended_at=datetime.now(UTC), reason=data.reason, exit_code=data.exit_code

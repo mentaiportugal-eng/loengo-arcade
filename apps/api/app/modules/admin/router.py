@@ -2,20 +2,37 @@
 
 import asyncio
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel
-from sqlalchemy import select
+from pydantic import BaseModel, Field
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.api.deps import AppSettings, CurrentUser, DbSession
 from app.core.audit import record
 from app.core.object_store import ObjectStore, get_object_store
 from app.core.preview import split_storage_prefix
-from app.db.enums import GameStatus, Platform, ReviewStatus, ScanStatus, UserRole
-from app.db.models import AuditEvent, Game, GameBuild, PlatformRelease, Studio, User
+from app.db.enums import (
+    GameStatus,
+    Platform,
+    ReviewStatus,
+    ScanStatus,
+    SessionClient,
+    SessionEndReason,
+    UserRole,
+)
+from app.db.models import (
+    AuditEvent,
+    Game,
+    GameBuild,
+    GameLoginGrant,
+    PlatformRelease,
+    PlaySession,
+    Studio,
+    User,
+)
 from app.modules.builds.channels import activate
 from app.modules.creator.schemas import (
     ReviewBuildItem,
@@ -25,6 +42,7 @@ from app.modules.creator.schemas import (
     StudioOut,
 )
 from app.modules.creator.service import build_out, platforms_of
+from app.modules.sessions.service import finish_session
 
 
 async def require_admin(user: CurrentUser) -> User:
@@ -174,7 +192,12 @@ async def review_build(
         if build.scan_status == ScanStatus.INFECTED:
             raise HTTPException(status.HTTP_409_CONFLICT, detail="build_infected")
         bucket, key_prefix = split_storage_prefix(build.storage_prefix)
-        if release.platform == Platform.WEB and bucket != settings.s3_bucket_play:
+        # Jogos pagos: a build fica privada (servida só com URL assinado a quem a comprou).
+        if (
+            release.platform == Platform.WEB
+            and bucket != settings.s3_bucket_play
+            and not game.is_paid
+        ):
             # Só agora a build web fica pública: cópia server-side para o bucket de jogos.
             files = [f["path"] for f in (build.manifest or {}).get("files", [])]
             for path in files:
@@ -252,3 +275,162 @@ async def list_audit(
         )
         for e, email in rows
     ]
+
+
+# --- Entrar com Loengo ---------------------------------------------------------------------------
+#
+# O client_id é o id do jogo e não há segredos (PKCE), por isso não há credenciais a gerir. O que
+# o admin precisa é de ver quem usa o login e de o cortar a um jogo que abuse (ex.: tempo de jogo
+# inflacionado, redirects suspeitos).
+
+STUDIO_STATS_DAYS = 30
+
+
+class GameLoginAdminOut(BaseModel):
+    game_id: uuid.UUID
+    game_slug: str
+    game_title: str
+    game_status: GameStatus
+    studio_name: str
+    redirect_uris: list[str]
+    players: int = Field(description="Jogadores que autorizaram o jogo")
+    studio_sessions_30d: int = Field(description="Sessões reportadas pelo estúdio (30 dias)")
+    studio_playtime_s_30d: int = Field(description="Tempo dessas sessões, em segundos")
+    suspended_at: datetime | None
+    suspended_reason: str | None
+
+
+class SuspendLoginIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+
+
+async def _login_rows(
+    session: DbSession, game_id: uuid.UUID | None = None
+) -> list[GameLoginAdminOut]:
+    since = datetime.now(UTC) - timedelta(days=STUDIO_STATS_DAYS)
+    players = (
+        select(GameLoginGrant.game_id, func.count().label("n"))
+        .group_by(GameLoginGrant.game_id)
+        .subquery()
+    )
+    studio = (
+        select(
+            PlaySession.game_id,
+            func.count().label("n"),
+            func.coalesce(func.sum(PlaySession.duration_s), 0).label("seconds"),
+        )
+        .where(PlaySession.client == SessionClient.STUDIO, PlaySession.started_at >= since)
+        .group_by(PlaySession.game_id)
+        .subquery()
+    )
+    stmt = (
+        select(Game, Studio.name, players.c.n, studio.c.n, studio.c.seconds)
+        .join(Studio, Studio.id == Game.studio_id)
+        .outerjoin(players, players.c.game_id == Game.id)
+        .outerjoin(studio, studio.c.game_id == Game.id)
+        .order_by(Game.login_suspended_at.desc().nulls_last(), Game.title)
+    )
+    if game_id is not None:
+        stmt = stmt.where(Game.id == game_id)
+    else:
+        # Só os jogos que usam o login (ou que foram suspensos).
+        stmt = stmt.where(
+            or_(
+                func.cardinality(Game.login_redirect_uris) > 0,
+                players.c.n.is_not(None),
+                Game.login_suspended_at.is_not(None),
+            )
+        )
+    return [
+        GameLoginAdminOut(
+            game_id=game.id,
+            game_slug=game.slug,
+            game_title=game.title,
+            game_status=game.status,
+            studio_name=studio_name,
+            redirect_uris=game.login_redirect_uris,
+            players=n_players or 0,
+            studio_sessions_30d=n_sessions or 0,
+            studio_playtime_s_30d=int(seconds or 0),
+            suspended_at=game.login_suspended_at,
+            suspended_reason=game.login_suspended_reason,
+        )
+        for game, studio_name, n_players, n_sessions, seconds in await session.execute(stmt)
+    ]
+
+
+@router.get("/game-login", operation_id="listGameLoginClients")
+async def list_game_login(_admin: Admin, session: DbSession) -> list[GameLoginAdminOut]:
+    """Jogos que usam "Entrar com Loengo": redirects, jogadores e tempo reportado."""
+    return await _login_rows(session)
+
+
+async def _locked_game(session: DbSession, game_id: uuid.UUID) -> Game:
+    game = await session.scalar(select(Game).where(Game.id == game_id).with_for_update())
+    if game is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="game_not_found")
+    return game
+
+
+@router.post(
+    "/games/{game_id}/login/suspend",
+    operation_id="suspendGameLogin",
+    responses={404: {"description": "game_not_found"}},
+)
+async def suspend_game_login(
+    game_id: uuid.UUID, body: SuspendLoginIn, admin: Admin, session: DbSession, request: Request
+) -> GameLoginAdminOut:
+    """Corta o login do jogo: sem login novo, tokens emitidos inválidos, sessões fechadas."""
+    game = await _locked_game(session, game_id)
+    now = datetime.now(UTC)
+    game.login_suspended_at = now
+    game.login_suspended_reason = body.reason
+    # As sessões reportadas pelo estúdio que estão abertas fecham já (no último sinal).
+    open_sessions = await session.scalars(
+        select(PlaySession)
+        .where(
+            PlaySession.game_id == game.id,
+            PlaySession.client == SessionClient.STUDIO,
+            PlaySession.ended_at.is_(None),
+        )
+        .with_for_update()
+    )
+    for play in open_sessions:
+        await finish_session(
+            session, play, ended_at=play.last_heartbeat_at, reason=SessionEndReason.KILLED
+        )
+    record(
+        session,
+        "game.login_suspended",
+        target_type="game",
+        target_id=game.id,
+        actor_id=admin.id,
+        request=request,
+        reason=body.reason,
+    )
+    await session.commit()
+    return (await _login_rows(session, game.id))[0]
+
+
+@router.post(
+    "/games/{game_id}/login/restore",
+    operation_id="restoreGameLogin",
+    responses={404: {"description": "game_not_found"}},
+)
+async def restore_game_login(
+    game_id: uuid.UUID, admin: Admin, session: DbSession, request: Request
+) -> GameLoginAdminOut:
+    """Volta a permitir o login. Os jogadores que já tinham autorizado não têm de o repetir."""
+    game = await _locked_game(session, game_id)
+    game.login_suspended_at = None
+    game.login_suspended_reason = None
+    record(
+        session,
+        "game.login_restored",
+        target_type="game",
+        target_id=game.id,
+        actor_id=admin.id,
+        request=request,
+    )
+    await session.commit()
+    return (await _login_rows(session, game.id))[0]

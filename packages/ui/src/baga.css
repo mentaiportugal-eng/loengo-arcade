@@ -1,0 +1,1642 @@
+/*
+ * Baga System — design system do Loengo.
+ * Interface ~95% neutra; a cor vem das capas dos jogos e do loengo (Anisophyllea), o fruto
+ * silvestre das matas de Angola: casca roxo-ameixa quase preta, com reflexos rosados.
+ * A tinta de fundo puxa ligeiramente para esse roxo; o acento é a casca do loengo ao sol.
+ * Só CSS local (fonte incluída no bundle): compatível com CSP font-src/style-src 'self'.
+ */
+@import "@fontsource-variable/schibsted-grotesk/index.css";
+
+:root {
+  /* Loengo: do fruto maduro (900) ao reflexo da casca (300). */
+  --loengo-900: #1f1019;
+  --loengo-800: #2e1726;
+  --loengo-700: #4a2140;
+  --loengo-500: #9c4673;
+  --loengo-400: #ad5684;
+  --loengo-300: #e3a1c2;
+
+  /* Superfícies: tinta escura com um toque de loengo (nunca #000). */
+  --baga-bg: #131012;
+  --baga-surface: #1a1619;
+  --baga-surface-2: #231e22;
+  --baga-surface-3: #2d272b;
+  --baga-border: #2e282c;
+  --baga-border-strong: #3e363c;
+
+  /* Acento (casca do loengo) — só botão principal, foco, ligações e seleção. */
+  --baga-accent: var(--loengo-500);
+  --baga-accent-hover: var(--loengo-400);
+  --baga-accent-soft: rgb(156 70 115 / 16%);
+  --baga-on-accent: #ffffff; /* 5.9:1 sobre --loengo-500 */
+  --baga-link: var(--loengo-300);
+
+  /* Estados (nunca decorativos). */
+  --baga-green: #6cc08a;
+  --baga-green-soft: rgb(108 192 138 / 12%);
+  --baga-red: #ec7a68;
+  --baga-red-soft: rgb(236 122 104 / 12%);
+
+  /* Texto (≥ 7:1 e ≥ 4.5:1 sobre --baga-surface). */
+  --baga-text: #f3efe8;
+  --baga-text-2: #b5afa5;
+  --baga-text-3: #8f8980;
+
+  /* Forma */
+  --baga-radius-sm: 4px;
+  --baga-radius: 6px;
+  --baga-radius-lg: 10px;
+  --baga-sidebar: 232px;
+  /* Altura útil (o launcher desconta a barra de título). dvh: certo em telemóveis. */
+  --baga-viewport: 100dvh;
+
+  /* Camadas (z-index): escala única. */
+  --z-base: 0;
+  --z-sticky: 10;
+  --z-dropdown: 20;
+  --z-overlay: 40;
+  --z-modal: 100;
+  --z-toast: 1000;
+  --baga-aside: 288px;
+  --baga-gap: 24px;
+  --baga-focus: 0 0 0 2px var(--baga-bg), 0 0 0 4px var(--baga-accent);
+  /* Altura única de controlos (botões, campos, itens de navegação). */
+  --baga-control: 40px;
+
+  /*
+   * Tipografia: uma só família, Schibsted Grotesk (grotesca de jornal, OFL) — firme em
+   * tamanhos pequenos, com personalidade nos títulos. Pesos 400 e 500; 600 só no logótipo.
+   */
+  --baga-font: "Schibsted Grotesk Variable", "Schibsted Grotesk", system-ui, sans-serif;
+  --baga-font-display: var(--baga-font);
+
+  /* Escala de tipo (px fixos: nada abaixo de 13px). */
+  --t-display: 40px;
+  --t-h1: 28px;
+  --t-h2: 19px;
+  --t-h3: 16px;
+  --t-body: 14px;
+  --t-small: 13px;
+
+  /* Movimento: curto, sem ressalto; só transform/opacidade/cores. */
+  --ease-ui: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-in: 150ms;
+  --dur-out: 120ms;
+
+  color-scheme: dark;
+}
+
+/* ---------- Base ---------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--baga-bg);
+  color: var(--baga-text);
+  font-family: var(--baga-font);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0 0 0.5em;
+  font-family: var(--baga-font-display);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+h1 {
+  letter-spacing: -0.025em;
+}
+strong,
+b {
+  font-weight: 600;
+}
+h1 {
+  font-size: var(--t-h1);
+}
+h2 {
+  font-size: var(--t-h2);
+}
+h3 {
+  font-size: var(--t-h3);
+}
+
+p {
+  margin: 0 0 0.75em;
+}
+
+a {
+  color: var(--baga-link);
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--baga-focus);
+  border-radius: var(--baga-radius-sm);
+}
+
+.muted {
+  color: var(--baga-text-2);
+}
+.subtle {
+  color: var(--baga-text-3);
+  font-size: var(--t-small);
+}
+
+[role="alert"] {
+  color: var(--baga-red);
+}
+[role="status"] {
+  color: var(--baga-text-2);
+}
+
+/* ---------- Formulários ---------- */
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+input:not([type="checkbox"], [type="radio"]),
+select,
+textarea {
+  background: var(--baga-surface-2);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-sm);
+  padding: 0.5rem 0.75rem;
+  min-height: var(--baga-control);
+  transition: border-color var(--dur-in) var(--ease-ui);
+}
+input:not([type="checkbox"], [type="radio"]):focus,
+select:focus,
+textarea:focus {
+  border-color: var(--baga-accent);
+  outline: none;
+}
+input[type="checkbox"] {
+  accent-color: var(--baga-accent);
+}
+
+/*
+ * Selects: a lista aberta segue o Baga System (Chromium/Electron: appearance: base-select).
+ * Sem suporte (ex.: Firefox), fica o menu nativo, pelo menos com as cores do tema.
+ */
+select option {
+  background: var(--baga-surface-2);
+  color: var(--baga-text);
+}
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding-inline: 0.75rem 0.6rem;
+    background: var(--baga-surface-2);
+    color: var(--baga-text);
+  }
+  select:focus-visible {
+    box-shadow: none; /* a borda no acento já marca o foco: sem anel duplo */
+  }
+  select::picker-icon {
+    content: "";
+    width: 10px;
+    height: 10px;
+    margin-left: auto;
+    background: var(--baga-text-2);
+    clip-path: polygon(10% 30%, 50% 70%, 90% 30%, 100% 40%, 50% 90%, 0 40%);
+    transition: rotate var(--dur-in) var(--ease-ui);
+  }
+  select:open::picker-icon {
+    rotate: 180deg;
+  }
+  ::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    min-width: anchor-size(width);
+    background: var(--baga-surface-2);
+    color: var(--baga-text);
+    border: 1px solid var(--baga-border-strong);
+    border-radius: var(--baga-radius);
+    box-shadow: none;
+    opacity: 0;
+    translate: 0 -4px;
+    transition:
+      opacity var(--dur-in) var(--ease-ui),
+      translate var(--dur-in) var(--ease-ui),
+      display var(--dur-in) allow-discrete,
+      overlay var(--dur-in) allow-discrete;
+  }
+  select:open::picker(select) {
+    opacity: 1;
+    translate: 0 0;
+  }
+  @starting-style {
+    select:open::picker(select) {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+  select option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 36px;
+    padding: 0 0.75rem 0 0.6rem;
+    border-radius: var(--baga-radius-sm);
+    background: transparent;
+    color: var(--baga-text-2);
+    cursor: pointer;
+  }
+  select option:hover,
+  select option:focus-visible {
+    background: var(--baga-surface-3);
+    color: var(--baga-text);
+    outline: none;
+    box-shadow: none;
+  }
+  select option:checked {
+    color: var(--baga-text);
+    font-weight: 500;
+  }
+  select option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--baga-link);
+  }
+  select option:disabled {
+    color: var(--baga-text-3);
+    cursor: not-allowed;
+  }
+}
+
+/* Tudo o que é clicável mostra a mão. */
+button:not(:disabled),
+.btn,
+select,
+summary,
+[role="tab"],
+[role="switch"],
+label:has(> input[type="checkbox"]),
+input[type="checkbox"] {
+  cursor: pointer;
+}
+
+/* Números em colunas e estatísticas alinham (algarismos tabulares). */
+td,
+.baga-stat-value,
+.baga-feed-item .subtle {
+  font-variant-numeric: tabular-nums;
+}
+
+label {
+  color: var(--baga-text-2);
+}
+
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+/* ---------- Botões ---------- */
+
+button,
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: var(--baga-control);
+  padding: 0 1rem;
+  border-radius: var(--baga-radius-sm);
+  border: 1px solid var(--baga-border-strong);
+  background: var(--baga-surface-2);
+  color: var(--baga-text);
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-out) var(--ease-ui),
+    border-color var(--dur-out) var(--ease-ui),
+    color var(--dur-out) var(--ease-ui),
+    transform 90ms var(--ease-ui);
+}
+button:hover:not(:disabled),
+.btn:hover {
+  background: var(--baga-surface-3);
+  text-decoration: none;
+  transition-duration: var(--dur-in);
+}
+button:active:not(:disabled),
+.btn:active {
+  transform: translateY(1px) scale(0.985);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary,
+button.btn-primary,
+button[type="submit"] {
+  background: var(--baga-accent);
+  border-color: var(--baga-accent);
+  color: var(--baga-on-accent);
+}
+.btn-primary:hover,
+button.btn-primary:hover:not(:disabled),
+button[type="submit"]:hover:not(:disabled) {
+  background: var(--baga-accent-hover);
+}
+
+.btn-danger,
+button.btn-danger {
+  background: transparent;
+  border-color: var(--baga-red);
+  color: var(--baga-red);
+}
+button.btn-danger:hover:not(:disabled) {
+  background: var(--baga-red);
+  color: var(--baga-bg);
+}
+
+.btn-ghost,
+button.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--baga-text-2);
+}
+.btn-ghost:hover,
+button.btn-ghost:hover:not(:disabled) {
+  background: var(--baga-surface-2);
+  color: var(--baga-text);
+}
+
+.btn-sm {
+  min-height: 32px;
+  padding: 0 0.75rem;
+  font-size: var(--t-small);
+}
+
+.btn-block {
+  width: 100%;
+}
+
+button.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+  color: var(--baga-link);
+  font-weight: 400;
+}
+button.link:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+
+/* ---------- Layout de 3 colunas ---------- */
+
+/* Barras de scroll finas, no tom do Baga System. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--baga-surface-2) transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--baga-surface-2);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: #3a3a46;
+}
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+.baga-shell {
+  display: grid;
+  grid-template-columns: var(--baga-sidebar) minmax(0, 1fr) var(--baga-aside);
+  min-height: var(--baga-viewport);
+}
+
+.baga-sidebar {
+  position: sticky;
+  top: 0;
+  height: var(--baga-viewport);
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.25rem 0.85rem;
+  background: var(--baga-bg);
+  border-right: 1px solid var(--baga-border);
+  overflow-y: auto;
+}
+
+.baga-main {
+  min-width: 0;
+  padding: 1rem var(--baga-gap) 2rem;
+}
+
+/* A coluna direita acompanha o scroll da página: uma única barra de scroll. */
+.baga-aside {
+  padding: 1rem var(--baga-gap) 1rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--baga-gap);
+}
+
+/* Sem coluna direita (ex.: a jogar): o conteúdo ocupa o espaço todo. */
+.baga-shell--no-aside {
+  grid-template-columns: var(--baga-sidebar) minmax(0, 1fr);
+}
+.baga-shell--no-aside .baga-main {
+  padding-right: var(--baga-gap);
+}
+
+/* Ecrãs médios: a coluna direita passa para baixo do conteúdo. */
+@media (max-width: 1180px) {
+  .baga-shell {
+    grid-template-columns: var(--baga-sidebar) minmax(0, 1fr);
+  }
+  .baga-aside {
+    grid-column: 2;
+    padding: 0 var(--baga-gap) 2rem;
+  }
+}
+
+/*
+ * Ecrãs pequenos: a barra lateral passa a barra de topo fixa —
+ * logótipo e conta numa linha, navegação principal numa faixa com scroll horizontal.
+ */
+@media (max-width: 760px) {
+  .baga-shell {
+    /* minmax(0, …): a faixa de navegação desliza em vez de alargar a página. */
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .baga-sidebar {
+    min-width: 0;
+    top: 0;
+    z-index: var(--z-sticky);
+    height: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 0.75rem 0.5rem;
+    overflow: visible;
+    background: var(--baga-bg);
+    border-right: 0;
+    border-bottom: 1px solid var(--baga-border);
+  }
+  .baga-sidebar .baga-brand {
+    padding: 0;
+    font-size: 18px;
+  }
+  .baga-sidebar .baga-quick {
+    display: none;
+  }
+  .baga-sidebar > nav:not(.baga-quick) {
+    order: 3;
+    width: 100%;
+    min-width: 0;
+  }
+  .baga-sidebar .baga-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .baga-sidebar .baga-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .baga-sidebar .baga-nav-item {
+    flex: none;
+    width: auto;
+  }
+  /* Conta: compacta, à direita do logótipo (entrar/criar conta continuam acessíveis). */
+  .baga-sidebar .baga-sidebar-footer {
+    order: 2;
+    margin: 0 0 0 auto;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .baga-sidebar-footer .baga-profile {
+    display: flex;
+    align-items: center;
+    padding: 0;
+    gap: 0.4rem;
+  }
+  .baga-sidebar-footer .baga-profile > :is(strong, .subtle, .baga-badge) {
+    display: none;
+  }
+  .baga-sidebar-footer .baga-profile > :not(.baga-avatar, strong, .subtle) {
+    margin-top: 0;
+  }
+  .baga-sidebar-footer .btn-block {
+    width: auto;
+    min-height: 36px;
+  }
+  .baga-aside {
+    grid-column: 1;
+    padding: 0 var(--baga-gap) 2rem;
+  }
+  .baga-main {
+    padding: 1rem 1rem 2rem;
+  }
+  /* Toque: alvos de 44px e campos a 16px (abaixo disso o iOS faz zoom ao escrever). */
+  :root {
+    --baga-control: 44px;
+  }
+  input:not([type="checkbox"], [type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  .btn-sm {
+    min-height: 40px;
+  }
+  .baga-sidebar .baga-nav-item {
+    min-height: 44px;
+  }
+  /* A barra de topo fixa nunca tapa o elemento com foco. */
+  html {
+    scroll-padding-top: 120px;
+  }
+  /* "Web Hub / Desktop Launcher" não faz sentido num telemóvel. */
+  div.baga-mode {
+    display: none; /* div.: mais específico que a regra base, que vem depois no ficheiro */
+  }
+}
+
+/* ---------- Barra lateral ---------- */
+
+.baga-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.25rem 0.5rem 0.5rem;
+  color: var(--baga-text);
+  font-family: var(--baga-font-display);
+  font-weight: 600; /* único 600: o logótipo */
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+.baga-brand:hover {
+  text-decoration: none;
+}
+
+/* Texto do logótipo (SVG): a altura manda, a largura acompanha. */
+.loengo-wordmark {
+  display: block;
+  height: 32px;
+  width: auto;
+  aspect-ratio: 584 / 136;
+  overflow: visible;
+}
+/* Ecrãs de entrada: logótipo grande e a linha "Plataforma de jogos". */
+.loengo-lockup {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+}
+.loengo-lockup .loengo-wordmark {
+  height: 56px;
+}
+.loengo-tagline {
+  color: #6fe3ec;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.baga-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.baga-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: var(--baga-control);
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--baga-radius);
+  background: transparent;
+  color: var(--baga-text-2);
+  font-weight: 400;
+  text-align: left;
+  justify-content: flex-start;
+}
+.baga-nav-item:hover,
+button.baga-nav-item:hover:not(:disabled) {
+  background: var(--baga-surface-2);
+  color: var(--baga-text);
+  text-decoration: none;
+}
+.baga-nav-item.active,
+.baga-nav-item[aria-current="page"] {
+  background: var(--baga-surface-2);
+  color: var(--baga-text);
+  font-weight: 500;
+}
+.baga-nav-item svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  opacity: 0.85;
+}
+
+.baga-section-label {
+  padding: 0 0.75rem;
+  margin-bottom: 0.35rem;
+  color: var(--baga-text-3);
+  font-size: var(--t-small);
+  font-weight: 400;
+}
+
+.baga-quick {
+  border-top: 1px solid var(--baga-border);
+  padding-top: 1rem;
+}
+
+.baga-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--baga-text-3);
+  margin-left: auto;
+  flex: none;
+}
+.baga-dot.on {
+  background: var(--baga-green);
+}
+.baga-dot.warn {
+  background: #e0a23b;
+}
+.baga-dot.off {
+  background: var(--baga-red);
+}
+
+.baga-sidebar-footer {
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--baga-border);
+}
+
+/* Conta: uma linha (avatar · nome · estado), sem caixa. */
+.baga-profile {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  column-gap: 0.65rem;
+  align-items: center;
+  padding: 0.25rem 0.5rem;
+}
+.baga-profile > .baga-avatar {
+  grid-row: span 2;
+}
+.baga-profile strong {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.baga-profile .subtle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.baga-profile > :not(.baga-avatar, strong, .subtle) {
+  grid-column: 1 / -1;
+  margin-top: 0.6rem;
+  justify-self: start;
+}
+.baga-profile > .btn-block {
+  width: auto;
+  padding-inline: 0.5rem;
+  margin-left: -0.5rem;
+}
+
+.baga-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--baga-surface-3);
+  color: var(--baga-text);
+  font-size: var(--t-small);
+  font-weight: 500;
+}
+
+/* ---------- Barra superior ---------- */
+
+.baga-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.baga-search {
+  position: relative;
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+.baga-search svg {
+  position: absolute;
+  left: 0.7rem;
+  top: 50%;
+  translate: 0 -50%;
+  width: 16px;
+  height: 16px;
+  color: var(--baga-text-3);
+  pointer-events: none;
+}
+.baga-search input {
+  width: 100%;
+  padding-left: 2.2rem !important;
+}
+
+.baga-topbar-end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.baga-tabs {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 1.25rem;
+  overflow-x: auto;
+  scrollbar-width: none; /* faixa deslizante: a barra de scroll só tapava os filtros */
+}
+.baga-tabs::-webkit-scrollbar {
+  display: none;
+}
+/* Filtros em pílula, colados à grelha: o selecionado é claro, os outros discretos. */
+.baga-tab {
+  flex: none;
+  min-height: 34px;
+  padding: 0 0.95rem;
+  border: 1px solid var(--baga-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--baga-text-2);
+}
+.baga-tab:hover,
+button.baga-tab:hover:not(:disabled) {
+  background: var(--baga-surface-2);
+  color: var(--baga-text);
+}
+.baga-tab[aria-selected="true"],
+button.baga-tab[aria-selected="true"]:hover:not(:disabled) {
+  background: var(--baga-text);
+  border-color: var(--baga-text);
+  color: var(--baga-bg);
+}
+
+/* Alternador Web Hub / Desktop Launcher */
+.baga-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--baga-text-2);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.baga-mode .on {
+  color: var(--baga-text);
+}
+.baga-switch {
+  position: relative;
+  width: 40px;
+  min-height: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 999px;
+  border: 0;
+  background: var(--baga-surface-3);
+}
+button.baga-switch:hover:not(:disabled) {
+  background: var(--baga-border-strong);
+}
+.baga-switch[aria-checked="true"],
+button.baga-switch[aria-checked="true"]:hover:not(:disabled) {
+  background: var(--baga-accent);
+}
+.baga-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--baga-text);
+  transition: translate var(--dur-in) var(--ease-ui);
+}
+.baga-switch[aria-checked="true"]::after {
+  translate: 18px 0;
+}
+
+/* ---------- Painéis ---------- */
+
+/* Painéis laterais: sem caixa — título e uma linha fina por cima. */
+.baga-panel {
+  padding-top: 1rem;
+  border-top: 1px solid var(--baga-border);
+}
+.baga-aside > .baga-panel:first-child {
+  border-top: 0;
+  padding-top: 0.35rem;
+}
+.baga-panel > h2,
+.baga-panel-title {
+  font-size: var(--t-h3);
+  margin-bottom: 0.75rem;
+}
+
+.baga-section {
+  margin-bottom: 48px;
+}
+.baga-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.baga-section-head h2 {
+  margin: 0;
+}
+
+/* ---------- Destaque da semana ---------- */
+
+/*
+ * Palco: o fundo é a cor da capa do jogo, por isso a arte funde-se com ele sem véu nem
+ * degradê. A cor vem do conteúdo; a interface à volta fica neutra.
+ */
+.baga-stage {
+  --baga-text-2: color-mix(in srgb, #fff 78%, var(--stage-bg));
+  --baga-text-3: color-mix(in srgb, #fff 55%, var(--stage-bg));
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  min-height: 340px;
+  margin-bottom: 40px;
+  overflow: hidden;
+  border-radius: var(--baga-radius-lg);
+  background: var(--stage-bg);
+  color: #fbf8f3;
+}
+.baga-stage-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 40px;
+}
+.baga-stage h2 {
+  font-size: clamp(36px, 4.6vw, 64px);
+  font-weight: 500;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  margin: 0.6rem 0 0.9rem;
+  text-wrap: balance;
+}
+.baga-stage-art {
+  position: relative;
+  order: 2;
+}
+.baga-stage-art .baga-cover {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+  border-radius: 0;
+  background: transparent;
+}
+.baga-stage .baga-eyebrow {
+  color: var(--baga-text-2);
+}
+.baga-stage a.baga-eyebrow:hover {
+  color: #fff;
+}
+/* No palco colorido o botão principal é claro (a cor de acento já está no fundo). */
+.baga-stage .btn-primary,
+.baga-stage .btn-primary:hover {
+  background: #fbf8f3;
+  border-color: #fbf8f3;
+  color: var(--stage-bg);
+}
+.baga-stage .btn-primary:hover {
+  background: #fff;
+}
+.baga-stage .btn:not(.btn-primary) {
+  background: transparent;
+  border-color: color-mix(in srgb, #fff 45%, var(--stage-bg));
+  color: #fbf8f3;
+}
+.baga-stage .btn:not(.btn-primary):hover {
+  background: color-mix(in srgb, #fff 12%, var(--stage-bg));
+}
+/* Página de jogo: o mesmo palco, mais baixo, com o título como h1. */
+.baga-stage--game {
+  min-height: 280px;
+  margin-bottom: 28px;
+}
+.baga-stage h1 {
+  font-size: clamp(34px, 4vw, 56px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  margin: 0.5rem 0 1rem;
+  text-wrap: balance;
+}
+.baga-stage-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+}
+.baga-stage .baga-rating-score,
+.baga-stage .confirm {
+  color: #fbf8f3;
+}
+.baga-hero-lead {
+  max-width: 40ch;
+  margin-bottom: 1rem;
+  color: var(--baga-text-2);
+  font-size: 16px;
+  line-height: 1.55;
+}
+.baga-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.5rem;
+}
+@media (max-width: 980px) {
+  .baga-stage {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .baga-stage-art {
+    order: 0;
+    aspect-ratio: 16 / 7;
+  }
+  .baga-stage-content {
+    padding: 4px 24px 28px;
+  }
+}
+.baga-eyebrow {
+  color: var(--baga-text-2);
+  font-size: var(--t-small);
+  font-weight: 400;
+}
+a.baga-eyebrow:hover {
+  color: var(--baga-text);
+}
+
+/* ---------- Capa (imagem ou arte gerada) ---------- */
+
+/*
+ * Capa: imagem do estúdio ou, sem ela, uma capa gerada — campo de cor sólida com um
+ * desenho sona (lusona) cokwe: pontos em grelha e uma linha contínua que os contorna.
+ */
+.baga-cover {
+  position: relative;
+  display: grid;
+  place-items: end start;
+  overflow: hidden;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--baga-radius);
+  background: var(--cover-bg, var(--baga-surface-3));
+}
+.baga-cover-art,
+.baga-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: transform 400ms var(--ease-ui);
+}
+.baga-cover img {
+  object-fit: cover;
+  /* Imagens largas (ex.: a imagem de partilha do site) têm o título à esquerda: corta-se a direita. */
+  object-position: left center;
+}
+/* Com título: o desenho fica em cima e o nome assenta numa faixa lisa, como numa capa de livro. */
+.baga-cover--titled .baga-cover-art {
+  height: 74%;
+}
+/* Capa "acorda" quando o cartão está em foco ou debaixo do rato. */
+.baga-card:hover :is(.baga-cover-art, .baga-cover img),
+.baga-card:focus-within :is(.baga-cover-art, .baga-cover img) {
+  transform: scale(1.03);
+  transition-duration: 600ms;
+}
+.baga-cover-title {
+  position: relative;
+  padding: 0.9rem;
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: #fbf8f3;
+  overflow-wrap: anywhere; /* nomes longos (ex.: "Candongueiro") nunca saem da capa */
+}
+
+/* ---------- Grelha e cartões de jogo ---------- */
+
+.baga-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 28px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* O cartão é a capa: sem moldura; título e dados por baixo, sobre o fundo da página. */
+.baga-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.baga-card-link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+  text-align: left;
+  align-items: stretch;
+  font-weight: inherit;
+  white-space: normal;
+}
+.baga-card-link:hover,
+button.baga-card-link:hover:not(:disabled) {
+  background: none;
+  text-decoration: none;
+}
+.baga-card-link:hover .baga-card-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.baga-card-title {
+  font-size: 15px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.baga-card-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--baga-text-2);
+  font-size: var(--t-small);
+}
+.baga-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: auto; /* botões alinhados no fundo de cartões da mesma linha */
+}
+
+.baga-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.baga-chip {
+  color: var(--baga-text-2);
+  font-size: var(--t-small);
+}
+.baga-chip + .baga-chip::before {
+  content: "·";
+  margin-right: 0.75rem;
+  color: var(--baga-text-3);
+}
+
+/* ---------- Badges de estado ---------- */
+
+/* Estado de um jogo: texto discreto, sem pílulas nem pontos coloridos. */
+.baga-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: fit-content;
+  color: var(--baga-text-2);
+  font-size: var(--t-small);
+  white-space: nowrap;
+}
+.baga-badge svg {
+  width: 13px;
+  height: 13px;
+}
+.baga-badge--installed,
+.baga-badge--verified {
+  color: var(--baga-green);
+}
+.baga-badge--price {
+  color: var(--baga-text);
+  font-weight: 500;
+}
+.baga-badge--beta {
+  color: var(--baga-link);
+}
+.baga-badge--error {
+  color: var(--baga-red);
+}
+/* Separador "·" entre estados na mesma linha. */
+.baga-chips > .baga-badge + .baga-badge::before {
+  content: "·";
+  margin-right: 0.45rem;
+  color: var(--baga-text-3);
+}
+
+/* ---------- Feed e listas laterais ---------- */
+
+.baga-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.baga-feed-item {
+  font-size: var(--t-small);
+  line-height: 1.45;
+}
+.baga-feed-item p {
+  margin: 0;
+  color: var(--baga-text-2);
+}
+.baga-feed-item strong {
+  color: var(--baga-text);
+  font-weight: 500;
+}
+
+.baga-trending {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.baga-trending-item {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: center;
+  font-size: var(--t-small);
+}
+.baga-trending-item .baga-cover {
+  aspect-ratio: 1;
+  border-radius: var(--baga-radius-sm);
+}
+.baga-trending-item .baga-cover-title {
+  display: none;
+}
+.baga-trending-item a,
+.baga-trending-item button.link {
+  color: var(--baga-text);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+  text-align: left;
+}
+
+/* ---------- Tabelas, listas de definições, progressos ---------- */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 0.6rem 0.5rem;
+  border-bottom: 1px solid var(--baga-border);
+  text-align: left;
+}
+th {
+  color: var(--baga-text-2);
+  font-weight: 500;
+  font-size: var(--t-small);
+}
+
+.baga-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--baga-surface-3);
+  overflow: hidden;
+}
+.baga-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--baga-accent);
+}
+
+details > summary {
+  cursor: pointer;
+  color: var(--baga-text-2);
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+dl > div {
+  display: contents;
+}
+dt {
+  color: var(--baga-text-2);
+}
+dd {
+  margin: 0;
+}
+
+.baga-empty {
+  padding: 2rem 0;
+  color: var(--baga-text-2);
+  border-top: 1px solid var(--baga-border);
+  border-bottom: 1px solid var(--baga-border);
+}
+
+/* Estado vazio com ação: frase curta, o que aparece aqui, e o caminho para lá. */
+.baga-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 40px 0 48px;
+  border-top: 1px solid var(--baga-border);
+}
+.baga-empty-state h2 {
+  margin: 0;
+  font-size: var(--t-h1);
+  letter-spacing: -0.02em;
+}
+.baga-empty-state p {
+  max-width: 48ch;
+  margin: 0 0 1rem;
+  color: var(--baga-text-2);
+}
+
+.baga-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.baga-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* ---------- Páginas partilhadas ---------- */
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+
+/* Estúdios */
+.studio-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.75rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+.studio-list a {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.85rem 1rem;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius);
+  color: var(--baga-text);
+}
+.studio-verified {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  vertical-align: -3px;
+  color: var(--baga-green);
+}
+.studio-list a:hover,
+.studio-list a.active {
+  border-color: var(--baga-accent);
+  text-decoration: none;
+}
+
+.launcher-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.25rem;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-lg);
+}
+.launcher-banner p {
+  margin: 0;
+}
+
+
+/* ---------- Tempo de jogo ---------- */
+
+.baga-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.75rem;
+}
+.baga-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 1rem;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-lg);
+}
+.baga-stat-value {
+  font-family: var(--baga-font-display);
+  font-size: var(--t-h1);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--baga-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.baga-bars {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+  align-items: end;
+  height: 180px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.baga-bars li {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+  align-items: end;
+  justify-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.baga-bar {
+  width: min(100%, 36px);
+  align-self: end;
+  border-radius: var(--baga-radius-sm) var(--baga-radius-sm) 2px 2px;
+  background: var(--baga-accent);
+}
+.baga-bar--zero {
+  background: var(--baga-surface-3); /* dia sem jogo: marca neutra, não parece tempo jogado */
+}
+.baga-bar-value,
+.baga-bar-label {
+  font-size: var(--t-small);
+  color: var(--baga-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  max-width: 100%;
+}
+.baga-bar-label {
+  text-transform: capitalize;
+}
+
+.baga-playtime-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.baga-playtime-list li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+}
+.baga-playtime-list .baga-cover {
+  aspect-ratio: 1;
+  border-radius: var(--baga-radius-sm);
+}
+.baga-playtime-list li > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.baga-playtime-list a {
+  color: var(--baga-text);
+  font-weight: 500;
+}
+.baga-playtime-total {
+  color: var(--baga-text);
+  font-variant-numeric: tabular-nums;
+}
+.baga-playtime-line {
+  color: var(--baga-text-2);
+}
+.baga-playtime-line strong {
+  color: var(--baga-text);
+}
+
+/* ---------- Movimento reduzido ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  button:active:not(:disabled),
+  .btn:active {
+    transform: none;
+  }
+}
+
+/* ---------- Carregamento (esqueletos) ---------- */
+
+.baga-skeleton {
+  border-radius: var(--baga-radius-sm);
+  background: linear-gradient(90deg, var(--baga-surface-2) 0%, var(--baga-surface-3) 50%, var(--baga-surface-2) 100%);
+  background-size: 200% 100%;
+  animation: baga-shimmer 1.4s linear infinite;
+}
+.baga-skeleton-cover {
+  aspect-ratio: 3 / 4;
+  border-radius: var(--baga-radius);
+}
+.baga-skeleton-line {
+  height: 14px;
+}
+.baga-skeleton-line.short {
+  width: 55%;
+}
+.baga-skeleton-button {
+  height: 32px;
+  margin-top: auto;
+}
+@keyframes baga-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Confirmações ("Já tens este jogo", "Pagamento confirmado") com ícone, não emoji. */
+.confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--baga-green);
+  font-weight: 500;
+}
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+/* ---------- Avaliações ---------- */
+
+.baga-rating-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: var(--t-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.baga-rating-score svg {
+  color: var(--baga-link);
+}
+.baga-rating-score strong {
+  font-weight: 500;
+}
+
+.baga-rating {
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--baga-border);
+}
+.baga-rating .baga-section-head {
+  margin-bottom: 0.75rem;
+}
+
+/* Estrelas: rádios reais (teclado e leitores de ecrã), desenhados como estrelas. */
+.baga-stars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 0.5rem;
+}
+.baga-stars label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--baga-radius);
+  color: var(--baga-text-3);
+  cursor: pointer;
+  transition: color var(--dur-out) var(--ease-ui);
+}
+.baga-stars label.on {
+  color: var(--baga-link);
+  transition-duration: var(--dur-in);
+}
+.baga-stars input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.baga-stars label:has(input:focus-visible) {
+  box-shadow: var(--baga-focus);
+}
+.baga-stars label:has(input:disabled) {
+  cursor: progress;
+}
+.baga-stars-label {
+  margin-left: 0.6rem;
+  color: var(--baga-text-2);
+  min-width: 6em;
+}
+@media (max-width: 760px) {
+  .baga-stars label {
+    width: 44px;
+    height: 44px;
+  }
+}

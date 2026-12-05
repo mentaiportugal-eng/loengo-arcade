@@ -3,17 +3,25 @@ import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
 
 import { AuthProvider } from "./auth/AuthProvider";
+import { AdminGameLoginPage } from "./dev/AdminGameLoginPage";
 import { AdminReviewPage } from "./dev/AdminReviewPage";
 import { DevGamePage } from "./dev/DevGamePage";
 import { DevHomePage } from "./dev/DevHomePage";
+import { DocsPage } from "./dev/DocsPage";
+import "@loengo/ui/baga.css";
 import "./index.css";
-import { LoginPage, RegisterPage } from "./pages/AuthPages";
+import { AuthRedirect } from "./pages/AuthPages";
+import { AuthorizePage } from "./pages/AuthorizePage";
 import { CatalogPage } from "./pages/CatalogPage";
+import { CommunityPage } from "./pages/CommunityPage";
 import { GamePage } from "./pages/GamePage";
 import { Layout } from "./pages/Layout";
 import { initObservability } from "./observability";
+import { LauncherPage } from "./pages/LauncherPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { PlayPage } from "./pages/PlayPage";
+import { PlaytimePage } from "./pages/PlaytimePage";
+import { StudiosPage } from "./pages/StudiosPage";
 
 initObservability();
 
@@ -25,12 +33,21 @@ const router = createBrowserRouter([
       { path: "/games/:slug", element: <GamePage /> },
       { path: "/play/:slug", element: <PlayPage /> },
       { path: "/library", element: <LibraryPage /> },
-      { path: "/login", element: <LoginPage /> },
-      { path: "/register", element: <RegisterPage /> },
+      { path: "/playtime", element: <PlaytimePage /> },
+      { path: "/studios", element: <StudiosPage /> },
+      { path: "/community", element: <CommunityPage /> },
+      { path: "/launcher", element: <LauncherPage /> },
+      // Entrar/Criar conta são um modal (?auth=login|register); estas rotas ficam para links antigos.
+      { path: "/login", element: <AuthRedirect mode="login" /> },
+      { path: "/register", element: <AuthRedirect mode="register" /> },
+      { path: "/oauth/authorize", element: <AuthorizePage /> },
       { path: "/dev", element: <DevHomePage /> },
       { path: "/dev/games/:id", element: <DevGamePage /> },
+      { path: "/dev/docs", element: <DocsPage /> },
+      { path: "/dev/docs/:page", element: <DocsPage /> },
       { path: "/admin/review", element: <AdminReviewPage /> },
-      { path: "*", element: <p>Página não encontrada.</p> },
+      { path: "/admin/login", element: <AdminGameLoginPage /> },
+      { path: "*", element: <p className="baga-empty">Página não encontrada.</p> },
     ],
   },
 ]);

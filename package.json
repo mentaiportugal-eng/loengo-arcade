@@ -1,25 +1,25 @@
 {
-  "name": "anhara-arcade",
+  "name": "loengo",
   "private": true,
   "packageManager": "pnpm@12.23.0",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "dev:web": "turbo run dev --filter=@anhara/web",
-    "dev:desktop": "turbo run dev --filter=@anhara/desktop",
+    "dev:web": "turbo run dev --filter=@loengo/web",
+    "dev:desktop": "turbo run dev --filter=@loengo/desktop",
     "dev:api": "uv --directory apps/api run uvicorn app.main:app --reload",
     "dev:worker": "uv --directory apps/api run python -m app.worker",
-    "dev:preview": "uv --directory apps/api run uvicorn app.preview:app --port 8081",
+    "dev:preview": "uv --directory apps/api run uvicorn app.preview:app --host 0.0.0.0 --port 8081",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "lint": "eslint .",
     "api:lint": "uv --directory apps/api run ruff check . && uv --directory apps/api run ruff format --check . && uv --directory apps/api run mypy app scripts tests",
-    "api:test": "ANHARA_TEST_DATABASE_URL=${ANHARA_TEST_DATABASE_URL:-postgresql+asyncpg://anhara:anhara@localhost:5432/anhara_test} uv --directory apps/api run pytest",
+    "api:test": "LOENGO_TEST_DATABASE_URL=${LOENGO_TEST_DATABASE_URL:-postgresql+asyncpg://loengo:loengo@localhost:5432/loengo_test} uv --directory apps/api run pytest",
     "api:migrate": "uv --directory apps/api run alembic upgrade head",
     "api:seed": "uv --directory apps/api run python -m scripts.seed_dev",
-    "gen:api": "uv --directory apps/api run python -m scripts.export_openapi ../../packages/api-client/openapi.json && pnpm --filter @anhara/api-client gen",
+    "gen:api": "uv --directory apps/api run python -m scripts.export_openapi ../../packages/api-client/openapi.json && pnpm --filter @loengo/api-client gen",
     "infra:up": "docker compose -f infra/docker-compose.yml up -d",
     "infra:down": "docker compose -f infra/docker-compose.yml down"
   },

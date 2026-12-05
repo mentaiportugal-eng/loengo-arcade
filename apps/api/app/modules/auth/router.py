@@ -19,7 +19,7 @@ from app.modules.auth.schemas import (
 
 router = APIRouter(prefix="/v1", tags=["auth"])
 
-REFRESH_COOKIE = "anhara_rt"
+REFRESH_COOKIE = "loengo_rt"
 # O cookie só é enviado para os endpoints de auth, nunca para o resto da API.
 COOKIE_PATH = "/v1/auth"
 

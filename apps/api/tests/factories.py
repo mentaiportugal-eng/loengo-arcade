@@ -65,6 +65,7 @@ def create_game(
     web_approved: bool = True,
     android_url: str | None = None,
     ios_url: str | None = None,
+    web_external_url: str | None = None,
     desktop_os: OperatingSystem | None = None,
     min_requirements: dict[str, Any] | None = None,
     desktop_build: bool = False,
@@ -107,7 +108,7 @@ def create_game(
             build = GameBuild(
                 release_id=release.id,
                 version="1.0.0",
-                storage_prefix=f"s3://anhara-play/{slug}/x/",
+                storage_prefix=f"s3://loengo-play/{slug}/x/",
                 entry_path="index.html",
                 review_status=ReviewStatus.APPROVED if web_approved else ReviewStatus.PENDING,
             )
@@ -116,6 +117,18 @@ def create_game(
             release.current_build_id = build.id
             ids["web_release"] = release.id
             ids["web_build"] = build.id
+
+        if web_external_url:
+            release = PlatformRelease(
+                game_id=game.id,
+                platform=Platform.WEB,
+                os=OperatingSystem.ANY,
+                store_url=web_external_url,
+                status=ReleaseStatus.ACTIVE,
+            )
+            s.add(release)
+            await s.flush()
+            ids["web_release"] = release.id
 
         for os_, url in ((OperatingSystem.ANDROID, android_url), (OperatingSystem.IOS, ios_url)):
             if url:

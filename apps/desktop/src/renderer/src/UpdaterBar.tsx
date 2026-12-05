@@ -1,27 +1,27 @@
 import { useEffect, useState } from "react";
 
-import type { UpdaterState } from "@anhara/core";
+import type { UpdaterState } from "@loengo/core";
 
 const ERRORS: Record<string, string> = {
-  update_signature_invalid: "atualização recusada: assinatura inválida",
-  update_not_declared: "atualização recusada: ficheiro não declarado",
-  update_failed: "não foi possível verificar atualizações",
+  update_signature_invalid: "Atualização recusada: assinatura inválida.",
+  update_not_declared: "Atualização recusada: ficheiro não declarado.",
+  update_failed: "Não foi possível verificar atualizações.",
 };
 
 function describe(state: UpdaterState): string {
   switch (state.status) {
     case "disabled":
-      return "atualizações automáticas desativadas neste build";
+      return "Atualizações automáticas desativadas neste build.";
     case "idle":
-      return "";
+      return "Ainda não procurou atualizações.";
     case "checking":
-      return "a procurar atualizações…";
+      return "A procurar atualizações…";
     case "up-to-date":
-      return "atualizado";
+      return "Tens a versão mais recente.";
     case "downloading":
-      return `a descarregar v${state.version}… ${state.percent}%`;
+      return `A descarregar v${state.version}… ${state.percent}%`;
     case "ready":
-      return `v${state.version} pronta`;
+      return `A versão ${state.version} está pronta a instalar.`;
     case "error":
       return ERRORS[state.error] ?? state.error;
   }
@@ -32,42 +32,39 @@ export function UpdaterBar() {
   const [state, setState] = useState<UpdaterState | null>(null);
 
   useEffect(() => {
-    void window.anhara.updater.state().then(setState);
-    return window.anhara.onEvent((event) => {
+    void window.loengo.updater.state().then(setState);
+    return window.loengo.onEvent((event) => {
       if (event.type === "updater") setState(event.state);
     });
   }, []);
 
   if (!state) return null;
+  const canCheck = state.status === "up-to-date" || state.status === "error" || state.status === "idle";
   return (
-    <span data-testid="updater" data-status={state.status}>
-      <label>
-        Canal{" "}
+    <div className="updater" data-testid="updater" data-status={state.status}>
+      <label className="updater-channel">
+        <span>Canal</span>
         <select
           value={state.channel}
-          onChange={(e) => void window.anhara.updater.setChannel(e.currentTarget.value as "stable" | "beta").then(setState)}
+          onChange={(e) => void window.loengo.updater.setChannel(e.currentTarget.value as "stable" | "beta").then(setState)}
         >
-          <option value="stable">estável</option>
-          <option value="beta">beta</option>
+          <option value="stable">Estável</option>
+          <option value="beta">Beta</option>
         </select>
-      </label>{" "}
-      {describe(state)}
+      </label>
+      <p className="updater-status" role={state.status === "error" ? "alert" : "status"}>
+        {describe(state)}
+      </p>
       {state.status === "ready" && (
-        <>
-          {" "}
-          <button type="button" onClick={() => void window.anhara.updater.install()}>
-            Reiniciar e atualizar
-          </button>
-        </>
+        <button type="button" className="btn-primary btn-sm" onClick={() => void window.loengo.updater.install()}>
+          Reiniciar e atualizar
+        </button>
       )}
-      {(state.status === "up-to-date" || state.status === "error" || state.status === "idle") && (
-        <>
-          {" "}
-          <button type="button" className="link" onClick={() => void window.anhara.updater.check().then(setState)}>
-            procurar
-          </button>
-        </>
+      {canCheck && (
+        <button type="button" className="btn-sm" onClick={() => void window.loengo.updater.check().then(setState)}>
+          Procurar atualizações
+        </button>
       )}
-    </span>
+    </div>
   );
 }

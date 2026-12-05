@@ -24,12 +24,12 @@ export function devServerUrl(): string | undefined {
 
 /** Diretório de dados alternativo (só dev/testes E2E). Tem de ser aplicado antes do "ready". */
 export function dataDirOverride(): string | undefined {
-  return unpackaged() ? process.env["ANHARA_DATA_DIR"] : undefined;
+  return unpackaged() ? process.env["LOENGO_DATA_DIR"] : undefined;
 }
 
 /** Testes E2E: janelas escondidas e sem keychain do SO. Ignorado em apps empacotadas. */
 export function isE2E(): boolean {
-  return unpackaged() && process.env["ANHARA_E2E"] === "1";
+  return unpackaged() && process.env["LOENGO_E2E"] === "1";
 }
 
 export function currentOs(): "windows" | "linux" | "macos" | null {

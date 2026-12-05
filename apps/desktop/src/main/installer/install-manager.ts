@@ -14,7 +14,7 @@ import { EventEmitter } from "node:events";
 import { mkdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 
-import type { GameManifest, LauncherEvent, Outcome, Result, VerifyReport } from "@anhara/core";
+import type { GameManifest, LauncherEvent, Outcome, Result, VerifyReport } from "@loengo/core";
 import { utilityProcess, type UtilityProcess } from "electron";
 
 import { apiRequest, errorCode, getGame, type DownloadUrlsOut, type ReleaseTargetOut, type SignedManifestOut } from "../api";
@@ -87,7 +87,8 @@ export class InstallManager extends EventEmitter<{ event: [LauncherEvent] }> {
       this.busy.add(game.id);
       this.emitProgress(game.id, slug, "preparing", 0, 0);
 
-      // A biblioteca é a "posse" do jogo (gratuito por agora).
+      // A biblioteca é a "posse" do jogo. Jogos pagos só lá entram por compra: a API
+      // responde 402 payment_required se o jogador ainda não o comprou.
       await apiRequest(`/v1/library/${game.id}`, { method: "PUT", token });
       const envelope = await apiRequest<SignedManifestOut>(`/v1/releases/${release.id}/manifest`, { token });
       // Canal (estável/beta) só para mostrar; o que se instala vem do manifesto assinado.
@@ -253,7 +254,7 @@ export class InstallManager extends EventEmitter<{ event: [LauncherEvent] }> {
 
   private getWorker(): UtilityProcess {
     if (this.worker) return this.worker;
-    const worker = utilityProcess.fork(this.deps.workerPath, [], { serviceName: "AnharaArcade Installer" });
+    const worker = utilityProcess.fork(this.deps.workerPath, [], { serviceName: "Loengo Installer" });
     worker.on("message", (message: WorkerResponse) => {
       const job = this.jobs.get(message.jobId);
       if (!job) return;

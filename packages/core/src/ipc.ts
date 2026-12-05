@@ -18,6 +18,9 @@ export const IPC_CHANNELS = {
   authRegister: "auth:register",
   authLogout: "auth:logout",
   authAccessToken: "auth:access-token",
+  authSavedLogin: "auth:saved-login",
+  authLoginSaved: "auth:login-saved",
+  authForgetSaved: "auth:forget-saved",
 
   gamesInstalled: "games:installed",
   gamesInstall: "games:install",
@@ -31,6 +34,11 @@ export const IPC_CHANNELS = {
   updaterCheck: "updater:check",
   updaterSetChannel: "updater:set-channel",
   updaterInstall: "updater:install",
+
+  windowState: "window:state",
+  windowMinimize: "window:minimize",
+  windowToggleMaximize: "window:toggle-maximize",
+  windowClose: "window:close",
 
   /** main → renderer */
   event: "launcher:event",
@@ -53,6 +61,27 @@ export interface AuthUser {
   email: string;
   display_name: string;
   role: string;
+}
+
+/** Confirmação do SO antes de usar a palavra-passe guardada. */
+export type OsAuthMethod = "touch-id" | "windows-hello" | "polkit";
+
+/** O que o launcher lembra para o ecrã de entrada (a palavra-passe nunca vem para a UI). */
+export interface SavedLogin {
+  /** Email lembrado ("Lembrar utilizador"), ou null. */
+  email: string | null;
+  /** Há palavra-passe guardada para este email (cifrada pelo SO). */
+  hasPassword: boolean;
+  /** Confirmação disponível neste computador, ou null. */
+  osAuth: OsAuthMethod | null;
+  /** É possível guardar a palavra-passe (confirmação do SO + cifra do SO disponíveis). */
+  canSavePassword: boolean;
+}
+
+export interface LoginOptions {
+  rememberEmail: boolean;
+  /** Só tem efeito com rememberEmail e canSavePassword. */
+  savePassword: boolean;
 }
 
 /** Erros são códigos estáveis (ex.: "not_installed", "signature_invalid"), não mensagens. */
@@ -91,6 +120,12 @@ export type UpdaterState =
   | { status: "ready"; channel: UpdateChannel; version: string }
   | { status: "error"; channel: UpdateChannel; error: string };
 
+/** Estado da janela principal (a barra de título é desenhada pela UI). */
+export interface WindowState {
+  maximized: boolean;
+  fullscreen: boolean;
+}
+
 export type GameRunState = "starting" | "running" | "exited" | "crashed" | "stopped";
 
 export type LauncherEvent =
@@ -105,18 +140,24 @@ export type LauncherEvent =
   | { type: "install-finished"; gameId: string; slug: string; ok: boolean; error?: string }
   | { type: "game-state"; gameId: string; state: GameRunState; exitCode?: number | null }
   | { type: "installs-changed" }
-  | { type: "updater"; state: UpdaterState };
+  | { type: "updater"; state: UpdaterState }
+  | { type: "window-state"; state: WindowState };
 
-/** API exposta em `window.anhara` pelo preload. */
-export interface AnharaDesktopApi {
+/** API exposta em `window.loengo` pelo preload. */
+export interface LoengoDesktopApi {
   getAppInfo(): Promise<AppInfo>;
   openExternal(url: string): Promise<void>;
 
   auth: {
     /** Restaura a sessão a partir do refresh token guardado no keychain do SO. */
     restore(): Promise<AuthUser | null>;
-    login(email: string, password: string): Promise<Result<AuthUser>>;
-    register(email: string, password: string, displayName: string): Promise<Result<AuthUser>>;
+    login(email: string, password: string, options?: LoginOptions): Promise<Result<AuthUser>>;
+    register(email: string, password: string, displayName: string, options?: LoginOptions): Promise<Result<AuthUser>>;
+    savedLogin(): Promise<SavedLogin>;
+    /** Pede a confirmação do SO e entra com a palavra-passe guardada. */
+    loginSaved(): Promise<Result<AuthUser>>;
+    /** Esquece o email e a palavra-passe guardados. */
+    forgetSaved(): Promise<void>;
     logout(): Promise<void>;
     /** Access token válido (renovado se necessário) ou null. */
     getAccessToken(): Promise<string | null>;
@@ -139,6 +180,14 @@ export interface AnharaDesktopApi {
     setChannel(channel: UpdateChannel): Promise<UpdaterState>;
     /** Reinicia o launcher e instala a atualização já descarregada e verificada. */
     install(): Promise<boolean>;
+  };
+
+  /** Controlos da janela principal (só atuam sobre a janela que fez o pedido). */
+  window: {
+    state(): Promise<WindowState>;
+    minimize(): Promise<void>;
+    toggleMaximize(): Promise<void>;
+    close(): Promise<void>;
   };
 
   onEvent(listener: (event: LauncherEvent) => void): () => void;

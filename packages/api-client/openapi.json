@@ -1,6 +1,64 @@
 {
   "components": {
     "schemas": {
+      "ActivityItem": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "game_slug": {
+            "title": "Game Slug",
+            "type": "string"
+          },
+          "game_title": {
+            "title": "Game Title",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "game_published",
+              "build_released"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Platform"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "studio": {
+            "$ref": "#/components/schemas/StudioRef"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "game_slug",
+          "game_title",
+          "studio"
+        ],
+        "title": "ActivityItem",
+        "type": "object"
+      },
       "AuditEventOut": {
         "properties": {
           "action": {
@@ -85,6 +143,63 @@
           "data"
         ],
         "title": "AuditEventOut",
+        "type": "object"
+      },
+      "AuthorizeIn": {
+        "properties": {
+          "client_id": {
+            "format": "uuid",
+            "title": "Client Id",
+            "type": "string"
+          },
+          "code_challenge": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Code Challenge",
+            "type": "string"
+          },
+          "code_challenge_method": {
+            "const": "S256",
+            "default": "S256",
+            "title": "Code Challenge Method",
+            "type": "string"
+          },
+          "redirect_uri": {
+            "maxLength": 2048,
+            "title": "Redirect Uri",
+            "type": "string"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          }
+        },
+        "required": [
+          "client_id",
+          "redirect_uri",
+          "code_challenge"
+        ],
+        "title": "AuthorizeIn",
+        "type": "object"
+      },
+      "AuthorizeOut": {
+        "properties": {
+          "redirect_to": {
+            "title": "Redirect To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "redirect_to"
+        ],
+        "title": "AuthorizeOut",
         "type": "object"
       },
       "BetaOptInIn": {
@@ -240,6 +355,25 @@
         "title": "DailyStats",
         "type": "object"
       },
+      "DayPlaytime": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "seconds"
+        ],
+        "title": "DayPlaytime",
+        "type": "object"
+      },
       "DesktopReleaseOut": {
         "properties": {
           "arch": {
@@ -325,6 +459,10 @@
       },
       "DevGameOut": {
         "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -340,6 +478,33 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "login_redirect_uris": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Login Redirect Uris",
+            "type": "array"
+          },
+          "login_suspended": {
+            "default": false,
+            "title": "Login Suspended",
+            "type": "boolean"
+          },
+          "login_suspended_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Suspended Reason"
+          },
+          "price_minor": {
+            "title": "Price Minor",
+            "type": "integer"
           },
           "published_at": {
             "anyOf": [
@@ -383,7 +548,7 @@
             "$ref": "#/components/schemas/GameStatus"
           },
           "studio": {
-            "$ref": "#/components/schemas/StudioOut"
+            "$ref": "#/components/schemas/app__modules__creator__schemas__StudioOut"
           },
           "tags": {
             "items": {
@@ -408,8 +573,11 @@
           "status",
           "review_note",
           "published_at",
+          "price_minor",
+          "currency",
           "studio",
-          "releases"
+          "releases",
+          "login_redirect_uris"
         ],
         "title": "DevGameOut",
         "type": "object"
@@ -436,7 +604,7 @@
             "$ref": "#/components/schemas/GameStatus"
           },
           "studio": {
-            "$ref": "#/components/schemas/StudioOut"
+            "$ref": "#/components/schemas/app__modules__creator__schemas__StudioOut"
           },
           "title": {
             "title": "Title",
@@ -670,6 +838,10 @@
             ],
             "title": "Cover Url"
           },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -685,6 +857,13 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "price_minor": {
+            "title": "Price Minor",
+            "type": "integer"
+          },
+          "rating": {
+            "$ref": "#/components/schemas/RatingSummary"
           },
           "releases": {
             "items": {
@@ -754,9 +933,96 @@
           "age_rating",
           "screenshots",
           "studio",
-          "releases"
+          "releases",
+          "price_minor",
+          "currency",
+          "rating"
         ],
         "title": "GameDetail",
+        "type": "object"
+      },
+      "GameLoginAdminOut": {
+        "properties": {
+          "game_id": {
+            "format": "uuid",
+            "title": "Game Id",
+            "type": "string"
+          },
+          "game_slug": {
+            "title": "Game Slug",
+            "type": "string"
+          },
+          "game_status": {
+            "$ref": "#/components/schemas/GameStatus"
+          },
+          "game_title": {
+            "title": "Game Title",
+            "type": "string"
+          },
+          "players": {
+            "description": "Jogadores que autorizaram o jogo",
+            "title": "Players",
+            "type": "integer"
+          },
+          "redirect_uris": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Redirect Uris",
+            "type": "array"
+          },
+          "studio_name": {
+            "title": "Studio Name",
+            "type": "string"
+          },
+          "studio_playtime_s_30d": {
+            "description": "Tempo dessas sessões, em segundos",
+            "title": "Studio Playtime S 30D",
+            "type": "integer"
+          },
+          "studio_sessions_30d": {
+            "description": "Sessões reportadas pelo estúdio (30 dias)",
+            "title": "Studio Sessions 30D",
+            "type": "integer"
+          },
+          "suspended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspended At"
+          },
+          "suspended_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspended Reason"
+          }
+        },
+        "required": [
+          "game_id",
+          "game_slug",
+          "game_title",
+          "game_status",
+          "studio_name",
+          "redirect_uris",
+          "players",
+          "studio_sessions_30d",
+          "studio_playtime_s_30d",
+          "suspended_at",
+          "suspended_reason"
+        ],
+        "title": "GameLoginAdminOut",
         "type": "object"
       },
       "GamePage": {
@@ -788,6 +1054,45 @@
           "offset"
         ],
         "title": "GamePage",
+        "type": "object"
+      },
+      "GamePlaytime": {
+        "properties": {
+          "first_played_at": {
+            "format": "date-time",
+            "title": "First Played At",
+            "type": "string"
+          },
+          "game": {
+            "$ref": "#/components/schemas/GameSummary"
+          },
+          "last_played_at": {
+            "format": "date-time",
+            "title": "Last Played At",
+            "type": "string"
+          },
+          "playing_now": {
+            "title": "Playing Now",
+            "type": "boolean"
+          },
+          "sessions": {
+            "title": "Sessions",
+            "type": "integer"
+          },
+          "total_s": {
+            "title": "Total S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "game",
+          "total_s",
+          "sessions",
+          "first_played_at",
+          "last_played_at",
+          "playing_now"
+        ],
+        "title": "GamePlaytime",
         "type": "object"
       },
       "GameStatsOut": {
@@ -897,6 +1202,15 @@
             ],
             "title": "Cover Url"
           },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "external_web": {
+            "default": false,
+            "title": "External Web",
+            "type": "boolean"
+          },
           "genres": {
             "items": {
               "type": "string"
@@ -916,6 +1230,13 @@
             "title": "Platforms",
             "type": "array"
           },
+          "price_minor": {
+            "title": "Price Minor",
+            "type": "integer"
+          },
+          "rating": {
+            "$ref": "#/components/schemas/RatingSummary"
+          },
           "short_description": {
             "title": "Short Description",
             "type": "string"
@@ -923,6 +1244,9 @@
           "slug": {
             "title": "Slug",
             "type": "string"
+          },
+          "studio": {
+            "$ref": "#/components/schemas/StudioRef"
           },
           "title": {
             "title": "Title",
@@ -935,10 +1259,33 @@
           "title",
           "short_description",
           "cover_url",
+          "studio",
           "genres",
-          "platforms"
+          "platforms",
+          "price_minor",
+          "currency",
+          "rating"
         ],
         "title": "GameSummary",
+        "type": "object"
+      },
+      "GameTokenIn": {
+        "properties": {
+          "consent": {
+            "default": false,
+            "title": "Consent",
+            "type": "boolean"
+          },
+          "game_id": {
+            "format": "uuid",
+            "title": "Game Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "game_id"
+        ],
+        "title": "GameTokenIn",
         "type": "object"
       },
       "GameUpdateIn": {
@@ -971,6 +1318,19 @@
               }
             ],
             "title": "Genres"
+          },
+          "price_minor": {
+            "anyOf": [
+              {
+                "maximum": 100000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Minor"
           },
           "short_description": {
             "anyOf": [
@@ -1018,6 +1378,37 @@
         "title": "GameUpdateIn",
         "type": "object"
       },
+      "GrantOut": {
+        "description": "Um jogo a que o jogador deu acesso (para o poder retirar).",
+        "properties": {
+          "game_id": {
+            "format": "uuid",
+            "title": "Game Id",
+            "type": "string"
+          },
+          "game_slug": {
+            "title": "Game Slug",
+            "type": "string"
+          },
+          "game_title": {
+            "title": "Game Title",
+            "type": "string"
+          },
+          "granted_at": {
+            "format": "date-time",
+            "title": "Granted At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "game_id",
+          "game_title",
+          "game_slug",
+          "granted_at"
+        ],
+        "title": "GrantOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1048,6 +1439,46 @@
           "version"
         ],
         "title": "HealthOut",
+        "type": "object"
+      },
+      "HubOut": {
+        "properties": {
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityItem"
+            },
+            "title": "Activity",
+            "type": "array"
+          },
+          "featured": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trending": {
+            "items": {
+              "$ref": "#/components/schemas/TrendingGame"
+            },
+            "title": "Trending",
+            "type": "array"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "featured",
+          "trending",
+          "activity",
+          "window_days"
+        ],
+        "title": "HubOut",
         "type": "object"
       },
       "LibraryEntryOut": {
@@ -1105,6 +1536,46 @@
         "title": "LibrarySource",
         "type": "string"
       },
+      "LoginClientOut": {
+        "description": "O que o ecrã de autorização mostra ao jogador (e confirma que o redirect é válido).",
+        "properties": {
+          "client_id": {
+            "format": "uuid",
+            "title": "Client Id",
+            "type": "string"
+          },
+          "game_slug": {
+            "title": "Game Slug",
+            "type": "string"
+          },
+          "game_title": {
+            "title": "Game Title",
+            "type": "string"
+          },
+          "granted": {
+            "title": "Granted",
+            "type": "boolean"
+          },
+          "redirect_host": {
+            "title": "Redirect Host",
+            "type": "string"
+          },
+          "studio_name": {
+            "title": "Studio Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_id",
+          "game_title",
+          "game_slug",
+          "studio_name",
+          "redirect_host",
+          "granted"
+        ],
+        "title": "LoginClientOut",
+        "type": "object"
+      },
       "LoginIn": {
         "properties": {
           "client": {
@@ -1148,6 +1619,25 @@
         "title": "LoginIn",
         "type": "object"
       },
+      "LoginSettingsIn": {
+        "description": "Entrar com Loengo: para onde o jogo pode receber o código (correspondência exata).",
+        "properties": {
+          "redirect_uris": {
+            "items": {
+              "maxLength": 2048,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Redirect Uris",
+            "type": "array"
+          }
+        },
+        "required": [
+          "redirect_uris"
+        ],
+        "title": "LoginSettingsIn",
+        "type": "object"
+      },
       "MobileReleaseOut": {
         "properties": {
           "id": {
@@ -1187,6 +1677,51 @@
         "title": "MobileReleaseOut",
         "type": "object"
       },
+      "MyRatingOut": {
+        "properties": {
+          "can_rate": {
+            "title": "Can Rate",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_played",
+                  "own_game"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/RatingSummary"
+          }
+        },
+        "required": [
+          "summary",
+          "score",
+          "can_rate",
+          "reason"
+        ],
+        "title": "MyRatingOut",
+        "type": "object"
+      },
       "OperatingSystem": {
         "enum": [
           "any",
@@ -1197,6 +1732,111 @@
           "ios"
         ],
         "title": "OperatingSystem",
+        "type": "string"
+      },
+      "OrderIn": {
+        "properties": {
+          "mobile": {
+            "maxLength": 20,
+            "minLength": 9,
+            "title": "Mobile",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mobile"
+        ],
+        "title": "OrderIn",
+        "type": "object"
+      },
+      "OrderOut": {
+        "properties": {
+          "amount_minor": {
+            "title": "Amount Minor",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason"
+          },
+          "game_id": {
+            "format": "uuid",
+            "title": "Game Id",
+            "type": "string"
+          },
+          "game_slug": {
+            "title": "Game Slug",
+            "type": "string"
+          },
+          "game_title": {
+            "title": "Game Title",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mobile_masked": {
+            "title": "Mobile Masked",
+            "type": "string"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          }
+        },
+        "required": [
+          "id",
+          "game_id",
+          "game_slug",
+          "game_title",
+          "amount_minor",
+          "currency",
+          "status",
+          "failure_reason",
+          "mobile_masked",
+          "created_at",
+          "paid_at"
+        ],
+        "title": "OrderOut",
+        "type": "object"
+      },
+      "OrderStatus": {
+        "enum": [
+          "pending",
+          "paid",
+          "failed",
+          "expired"
+        ],
+        "title": "OrderStatus",
         "type": "string"
       },
       "PartsIn": {
@@ -1248,6 +1888,175 @@
         ],
         "title": "Platform",
         "type": "string"
+      },
+      "PlayAccessOut": {
+        "properties": {
+          "expires_in": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires In"
+          },
+          "play_url": {
+            "title": "Play Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "play_url",
+          "expires_in"
+        ],
+        "title": "PlayAccessOut",
+        "type": "object"
+      },
+      "PlayerOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "game_id": {
+            "format": "uuid",
+            "title": "Game Id",
+            "type": "string"
+          },
+          "player_id": {
+            "format": "uuid",
+            "title": "Player Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "player_id",
+          "display_name",
+          "game_id"
+        ],
+        "title": "PlayerOut",
+        "type": "object"
+      },
+      "PlayerTokenOut": {
+        "properties": {
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "player_id": {
+            "format": "uuid",
+            "title": "Player Id",
+            "type": "string"
+          },
+          "token_type": {
+            "const": "Bearer",
+            "default": "Bearer",
+            "title": "Token Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token",
+          "expires_in",
+          "player_id",
+          "display_name"
+        ],
+        "title": "PlayerTokenOut",
+        "type": "object"
+      },
+      "PlaytimeOut": {
+        "properties": {
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/DayPlaytime"
+            },
+            "title": "Daily",
+            "type": "array"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/GamePlaytime"
+            },
+            "title": "Games",
+            "type": "array"
+          },
+          "period_s": {
+            "title": "Period S",
+            "type": "integer"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "total_s": {
+            "title": "Total S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_s",
+          "period_s",
+          "days",
+          "timezone",
+          "daily",
+          "games"
+        ],
+        "title": "PlaytimeOut",
+        "type": "object"
+      },
+      "RatingIn": {
+        "properties": {
+          "score": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score"
+        ],
+        "title": "RatingIn",
+        "type": "object"
+      },
+      "RatingSummary": {
+        "properties": {
+          "average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "average"
+        ],
+        "title": "RatingSummary",
+        "type": "object"
       },
       "ReadinessOut": {
         "properties": {
@@ -1571,7 +2380,7 @@
             "type": "string"
           },
           "studio": {
-            "$ref": "#/components/schemas/StudioOut"
+            "$ref": "#/components/schemas/app__modules__creator__schemas__StudioOut"
           },
           "title": {
             "title": "Title",
@@ -1676,7 +2485,8 @@
         "enum": [
           "web",
           "desktop_webview",
-          "desktop_native"
+          "desktop_native",
+          "studio"
         ],
         "title": "SessionClient",
         "type": "string"
@@ -1817,35 +2627,6 @@
         "title": "StudioIn",
         "type": "object"
       },
-      "StudioOut": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          },
-          "verified": {
-            "title": "Verified",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "slug",
-          "verified"
-        ],
-        "title": "StudioOut",
-        "type": "object"
-      },
       "StudioRef": {
         "properties": {
           "name": {
@@ -1855,6 +2636,11 @@
           "slug": {
             "title": "Slug",
             "type": "string"
+          },
+          "verified": {
+            "default": false,
+            "title": "Verified",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1862,6 +2648,41 @@
           "slug"
         ],
         "title": "StudioRef",
+        "type": "object"
+      },
+      "StudioSessionOut": {
+        "description": "Sessão de jogo aberta por um jogo fora do Loengo (o id é também a chave da sessão).",
+        "properties": {
+          "heartbeat_interval_s": {
+            "title": "Heartbeat Interval S",
+            "type": "integer"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "heartbeat_interval_s"
+        ],
+        "title": "StudioSessionOut",
+        "type": "object"
+      },
+      "SuspendLoginIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "SuspendLoginIn",
         "type": "object"
       },
       "TokenOut": {
@@ -1901,6 +2722,28 @@
           "user"
         ],
         "title": "TokenOut",
+        "type": "object"
+      },
+      "TrendingGame": {
+        "properties": {
+          "game": {
+            "$ref": "#/components/schemas/GameSummary"
+          },
+          "players": {
+            "title": "Players",
+            "type": "integer"
+          },
+          "sessions": {
+            "title": "Sessions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "game",
+          "sessions",
+          "players"
+        ],
+        "title": "TrendingGame",
         "type": "object"
       },
       "UploadCreateIn": {
@@ -2222,6 +3065,28 @@
       },
       "WebReleaseOut": {
         "properties": {
+          "external_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Host"
+          },
+          "external_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Url"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -2248,6 +3113,17 @@
             "title": "Requires Cross Origin Isolation",
             "type": "boolean"
           },
+          "site_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Url"
+          },
           "version": {
             "anyOf": [
               {
@@ -2268,6 +3144,63 @@
         ],
         "title": "WebReleaseOut",
         "type": "object"
+      },
+      "app__modules__creator__schemas__StudioOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "verified"
+        ],
+        "title": "StudioOut",
+        "type": "object"
+      },
+      "app__modules__hub__schemas__StudioOut": {
+        "properties": {
+          "game_count": {
+            "title": "Game Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "slug",
+          "verified",
+          "game_count"
+        ],
+        "title": "StudioOut",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -2279,7 +3212,7 @@
     }
   },
   "info": {
-    "title": "AnharaArcade API",
+    "title": "Loengo API",
     "version": "0.1.0"
   },
   "openapi": "3.1.0",
@@ -2340,7 +3273,7 @@
     },
     "/r/{release_id}": {
       "get": {
-        "description": "Regista o clique e redireciona para a loja (Play Store / App Store / URL externo).",
+        "description": "Regista o clique e redireciona para a loja (Play Store / App Store / URL externo)\nou para o site do estúdio (jogos web alojados fora).",
         "operationId": "redirectToStore",
         "parameters": [
           {
@@ -2518,6 +3451,151 @@
         ]
       }
     },
+    "/v1/admin/game-login": {
+      "get": {
+        "description": "Jogos que usam \"Entrar com Loengo\": redirects, jogadores e tempo reportado.",
+        "operationId": "listGameLoginClients",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GameLoginAdminOut"
+                  },
+                  "title": "Response Listgameloginclients",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Game Login",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/games/{game_id}/login/restore": {
+      "post": {
+        "description": "Volta a permitir o login. Os jogadores que já tinham autorizado não têm de o repetir.",
+        "operationId": "restoreGameLogin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameLoginAdminOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "game_not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Restore Game Login",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/games/{game_id}/login/suspend": {
+      "post": {
+        "description": "Corta o login do jogo: sem login novo, tokens emitidos inválidos, sessões fechadas.",
+        "operationId": "suspendGameLogin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuspendLoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameLoginAdminOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "game_not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Suspend Game Login",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/v1/admin/games/{game_id}/review": {
       "post": {
         "operationId": "reviewGame",
@@ -2661,7 +3739,7 @@
         "parameters": [
           {
             "in": "cookie",
-            "name": "anhara_rt",
+            "name": "loengo_rt",
             "required": false,
             "schema": {
               "anyOf": [
@@ -2672,7 +3750,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Anhara Rt"
+              "title": "Loengo Rt"
             }
           }
         ],
@@ -2720,7 +3798,7 @@
         "parameters": [
           {
             "in": "cookie",
-            "name": "anhara_rt",
+            "name": "loengo_rt",
             "required": false,
             "schema": {
               "anyOf": [
@@ -2731,7 +3809,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Anhara Rt"
+              "title": "Loengo Rt"
             }
           }
         ],
@@ -3180,6 +4258,65 @@
         ]
       }
     },
+    "/v1/dev/games/{game_id}/login": {
+      "put": {
+        "description": "Entrar com Loengo: redirects autorizados (pode mudar-se a qualquer momento).",
+        "operationId": "updateGameLogin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevGameOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Game Login",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
     "/v1/dev/games/{game_id}/releases": {
       "post": {
         "operationId": "createRelease",
@@ -3482,7 +4619,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/StudioOut"
+                    "$ref": "#/components/schemas/app__modules__creator__schemas__StudioOut"
                   },
                   "title": "Response Listmystudios",
                   "type": "array"
@@ -3519,7 +4656,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StudioOut"
+                  "$ref": "#/components/schemas/app__modules__creator__schemas__StudioOut"
                 }
               }
             },
@@ -3842,6 +4979,24 @@
           },
           {
             "in": "query",
+            "name": "studio",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Studio"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -3892,6 +5047,238 @@
         ]
       }
     },
+    "/v1/games/{game_id}/orders": {
+      "post": {
+        "description": "Idempotente por jogo: se já houver uma compra pendente, devolve-a.",
+        "operationId": "createOrder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "game_not_found"
+          },
+          "409": {
+            "description": "already_owned | game_is_free"
+          },
+          "422": {
+            "description": "invalid_mobile"
+          },
+          "429": {
+            "description": "rate_limited"
+          },
+          "502": {
+            "description": "payment_request_rejected | provider_auth_failed"
+          },
+          "503": {
+            "description": "payments_unavailable | provider_unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Order",
+        "tags": [
+          "commerce"
+        ]
+      }
+    },
+    "/v1/games/{game_id}/rating": {
+      "delete": {
+        "description": "Apaga a minha avaliação (se existir).",
+        "operationId": "removeRating",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyRatingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "game_not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Rating",
+        "tags": [
+          "ratings"
+        ]
+      },
+      "get": {
+        "description": "Resumo das avaliações, a minha nota e se posso avaliar (e porquê, se não).",
+        "operationId": "getMyRating",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyRatingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "game_not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get My Rating",
+        "tags": [
+          "ratings"
+        ]
+      },
+      "put": {
+        "description": "Cria ou altera a minha avaliação (1 a 5). Idempotente.",
+        "operationId": "rateGame",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RatingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyRatingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "cannot_rate (not_played | own_game)"
+          },
+          "404": {
+            "description": "game_not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rate Game",
+        "tags": [
+          "ratings"
+        ]
+      }
+    },
     "/v1/games/{slug}": {
       "get": {
         "operationId": "getGame",
@@ -3936,6 +5323,84 @@
         "summary": "Get Game",
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/v1/games/{slug}/play": {
+      "get": {
+        "description": "URL para jogar a versão Web. Jogos pagos: só para quem os tem (URL assinado e\ntemporário, na origem do jogo); jogos grátis: o URL público do CDN.",
+        "operationId": "getPlayAccess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 63,
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayAccessOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "402": {
+            "description": "payment_required"
+          },
+          "404": {
+            "description": "game_not_found | not_playable"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Play Access",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/v1/hub": {
+      "get": {
+        "description": "Página inicial: destaque, jogos em alta (agregados) e atividade pública do catálogo.",
+        "operationId": "getHub",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Hub",
+        "tags": [
+          "hub"
         ]
       }
     },
@@ -4010,7 +5475,7 @@
         ]
       },
       "put": {
-        "description": "Idempotente: adicionar um jogo que já está na biblioteca não faz nada.",
+        "description": "Idempotente: adicionar um jogo que já está na biblioteca não faz nada.\n\nJogos pagos só entram pela compra (POST /v1/games/{id}/orders); o dono do estúdio\nrecebe-os sem pagar (source=dev).",
         "operationId": "addToLibrary",
         "parameters": [
           {
@@ -4027,6 +5492,9 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "402": {
+            "description": "payment_required"
           },
           "404": {
             "description": "game_not_found"
@@ -4131,6 +5599,659 @@
         "summary": "Me",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/v1/me/playtime": {
+      "get": {
+        "description": "Tempo de jogo do utilizador autenticado: total, por dia e por jogo. Só o próprio o vê.",
+        "operationId": "getMyPlaytime",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "maximum": 90,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tz",
+            "required": false,
+            "schema": {
+              "default": "Africa/Luanda",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z_]+(?:/[A-Za-z0-9_+\\-]+){0,2}$",
+              "title": "Tz",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "game_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Game Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaytimeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "invalid_timezone"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get My Playtime",
+        "tags": [
+          "playtime"
+        ]
+      }
+    },
+    "/v1/oauth/authorize": {
+      "post": {
+        "description": "O jogador autoriza o jogo: cria a autorização e um código de uso único (5 min).",
+        "operationId": "authorizeGameLogin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthorizeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "invalid_redirect_uri"
+          },
+          "403": {
+            "description": "login_suspended"
+          },
+          "404": {
+            "description": "client_not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Authorize",
+        "tags": [
+          "game-login"
+        ]
+      }
+    },
+    "/v1/oauth/clients/{client_id}": {
+      "get": {
+        "description": "Dados para o ecrã \"Entrar com Loengo\" (valida o jogo e o redirect).",
+        "operationId": "getLoginClient",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "redirect_uri",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "title": "Redirect Uri",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginClientOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "invalid_redirect_uri"
+          },
+          "403": {
+            "description": "login_suspended"
+          },
+          "404": {
+            "description": "client_not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Login Client",
+        "tags": [
+          "game-login"
+        ]
+      }
+    },
+    "/v1/oauth/game-token": {
+      "post": {
+        "description": "Token para jogos alojados no Loengo (pedido pela página que aloja o jogo).",
+        "operationId": "issueGameToken",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameTokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerTokenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "consent_required | login_suspended"
+          },
+          "404": {
+            "description": "client_not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Game Token",
+        "tags": [
+          "game-login"
+        ]
+      }
+    },
+    "/v1/oauth/grants": {
+      "get": {
+        "description": "Jogos a que o jogador deu acesso com \"Entrar com Loengo\".",
+        "operationId": "listGameLogins",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GrantOut"
+                  },
+                  "title": "Response Listgamelogins",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Grants",
+        "tags": [
+          "game-login"
+        ]
+      }
+    },
+    "/v1/oauth/grants/{game_id}": {
+      "delete": {
+        "description": "O jogador retira o acesso de um jogo: os tokens desse jogo deixam de valer.",
+        "operationId": "revokeGameLogin",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revoke",
+        "tags": [
+          "game-login"
+        ]
+      }
+    },
+    "/v1/oauth/me": {
+      "get": {
+        "description": "Quem é o jogador deste token (para o servidor do jogo confirmar).",
+        "operationId": "getLoginPlayer",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "invalid_token"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Me",
+        "tags": [
+          "game-login"
+        ]
+      }
+    },
+    "/v1/oauth/sessions": {
+      "post": {
+        "description": "Começa a contar o tempo de jogo deste jogador neste jogo.",
+        "operationId": "startStudioSession",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioSessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "invalid_token"
+          },
+          "409": {
+            "description": "no_release"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Studio Session",
+        "tags": [
+          "game-login"
+        ]
+      }
+    },
+    "/v1/oauth/sessions/{session_id}/end": {
+      "post": {
+        "description": "O jogador saiu do jogo.",
+        "operationId": "endStudioSession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "session_not_found"
+          },
+          "409": {
+            "description": "session_ended"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Studio Session",
+        "tags": [
+          "game-login"
+        ]
+      }
+    },
+    "/v1/oauth/sessions/{session_id}/heartbeat": {
+      "post": {
+        "description": "O jogador continua a jogar.",
+        "operationId": "heartbeatStudioSession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "session_not_found"
+          },
+          "409": {
+            "description": "session_ended"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Heartbeat Studio Session",
+        "tags": [
+          "game-login"
+        ]
+      }
+    },
+    "/v1/oauth/token": {
+      "post": {
+        "description": "Troca o código (com o code_verifier do PKCE) por um token de jogador (1 h).",
+        "operationId": "exchangeLoginCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "client_id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "code_verifier": {
+                    "type": "string"
+                  },
+                  "grant_type": {
+                    "enum": [
+                      "authorization_code"
+                    ],
+                    "type": "string"
+                  },
+                  "redirect_uri": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "grant_type",
+                  "code",
+                  "redirect_uri",
+                  "client_id",
+                  "code_verifier"
+                ],
+                "type": "object"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "properties": {
+                  "client_id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "code_verifier": {
+                    "type": "string"
+                  },
+                  "grant_type": {
+                    "enum": [
+                      "authorization_code"
+                    ],
+                    "type": "string"
+                  },
+                  "redirect_uri": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "grant_type",
+                  "code",
+                  "redirect_uri",
+                  "client_id",
+                  "code_verifier"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerTokenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "invalid_request | invalid_grant"
+          },
+          "403": {
+            "description": "login_suspended"
+          }
+        },
+        "summary": "Token",
+        "tags": [
+          "game-login"
+        ]
+      }
+    },
+    "/v1/orders": {
+      "get": {
+        "operationId": "listMyOrders",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrderOut"
+                  },
+                  "title": "Response Listmyorders",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Orders",
+        "tags": [
+          "commerce"
+        ]
+      }
+    },
+    "/v1/orders/{order_id}": {
+      "get": {
+        "description": "Estado da compra; enquanto pendente, consulta o fornecedor (a UI faz polling).",
+        "operationId": "getOrder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "order_not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Order",
+        "tags": [
+          "commerce"
         ]
       }
     },
@@ -4382,6 +6503,32 @@
         "summary": "Heartbeat",
         "tags": [
           "sessions"
+        ]
+      }
+    },
+    "/v1/studios": {
+      "get": {
+        "description": "Estúdios com pelo menos um jogo publicado.",
+        "operationId": "listStudios",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/app__modules__hub__schemas__StudioOut"
+                  },
+                  "title": "Response Liststudios",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Studios",
+        "tags": [
+          "hub"
         ]
       }
     }

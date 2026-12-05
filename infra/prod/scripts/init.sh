@@ -13,8 +13,8 @@ if [[ ! -f .env ]]; then
   cp .env.example .env
   sed -i \
     -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(rand 32)|" \
-    -e "s|^ANHARA_JWT_SECRET=.*|ANHARA_JWT_SECRET=$(rand 64)|" \
-    -e "s|^S3_ACCESS_KEY=.*|S3_ACCESS_KEY=anhara$(rand 12)|" \
+    -e "s|^LOENGO_JWT_SECRET=.*|LOENGO_JWT_SECRET=$(rand 64)|" \
+    -e "s|^S3_ACCESS_KEY=.*|S3_ACCESS_KEY=loengo$(rand 12)|" \
     -e "s|^S3_SECRET_KEY=.*|S3_SECRET_KEY=$(rand 40)|" \
     -e "s|^APP_UID=.*|APP_UID=$(id -u)|" \
     -e "s|^APP_GID=.*|APP_GID=$(id -g)|" \
@@ -36,11 +36,11 @@ cat > secrets/s3.json <<JSON
 {
   "identities": [
     {
-      "name": "anhara-app",
+      "name": "loengo-app",
       "credentials": [{ "accessKey": "${S3_ACCESS_KEY}", "secretKey": "${S3_SECRET_KEY}" }],
       "actions": ["Admin", "Read", "Write", "List", "Tagging"]
     },
-    { "name": "anonymous", "actions": ["Read:anhara-play"] }
+    { "name": "anonymous", "actions": ["Read:loengo-play"] }
   ]
 }
 JSON

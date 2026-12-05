@@ -1,172 +1,523 @@
-/* Estilos mínimos de legibilidade. Sem design nesta fase. */
-:root {
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
-  color-scheme: light dark;
-}
+/* Estilos específicos da app web, por cima do Baga System (@loengo/ui/baga.css). */
 
-body {
+/* Página de jogo: palco com a cor da capa (baga.css) e o resto numa coluna de leitura. */
+.game-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 720px;
+}
+.game-body > * {
   margin: 0;
 }
-
-.app {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 0 16px;
+/* Dentro de cada secção (Web, Desktop, Mobile): título, texto e ações com ar entre si. */
+.game-body section > * + * {
+  margin-top: 0.75rem;
+}
+.game-body section > h2 {
+  margin: 0;
+}
+.game-description {
+  max-width: 62ch; /* linhas legíveis */
+  font-size: 16px;
+  line-height: 1.6;
 }
 
-.topbar {
+.store-links {
   display: flex;
-  gap: 24px;
-  align-items: center;
-  padding: 12px 0;
-  border-bottom: 1px solid #8884;
-}
-
-.topbar nav,
-.account {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-
-.account {
-  margin-left: auto;
-}
-
-.brand {
-  font-weight: 700;
-}
-
-.filters {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.game-list {
-  list-style: none;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
   padding: 0;
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  list-style: none;
 }
 
-.game-list li {
-  border: 1px solid #8884;
-  padding: 12px;
-}
-
-.badges {
-  display: inline-flex;
-  gap: 4px;
-}
-
-.badge {
-  font-size: 12px;
-  border: 1px solid #8888;
-  padding: 0 6px;
-}
-
-.muted {
-  opacity: 0.7;
-}
-
-.auth form {
-  display: grid;
-  gap: 12px;
-  max-width: 360px;
-}
-
-.auth label {
-  display: grid;
-  gap: 4px;
-}
-
+/* Jogar no browser */
 .play-bar {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 8px;
+  align-items: center;
+  margin-bottom: 0.75rem;
 }
-
 .game-frame {
   width: 100%;
   height: min(75vh, 800px);
-  border: 1px solid #8884;
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius);
   background: #000;
 }
 
-.requirements div {
-  display: flex;
-  gap: 8px;
-}
-
-.requirements dd {
-  margin: 0;
-}
-
-footer {
-  margin-top: 32px;
-  border-top: 1px solid #8884;
-  font-size: 12px;
-}
-
+/* Formulários do portal */
 .inline-form {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 0.5rem;
   align-items: center;
-  margin: 8px 0;
+  margin: 0.5rem 0;
 }
-
 .stack-form {
   display: grid;
-  gap: 8px;
-  max-width: 520px;
+  gap: 0.75rem;
+  max-width: 560px;
 }
-
 .stack-form label {
   display: grid;
-  gap: 4px;
+  gap: 0.3rem;
 }
-
 .stack-form fieldset {
   display: grid;
-  gap: 8px;
-  border: none;
-  padding: 0;
+  gap: 0.75rem;
 }
 
 .card {
-  border: 1px solid #8884;
-  padding: 8px 12px;
-  margin: 12px 0;
-}
-
-table {
-  border-collapse: collapse;
-}
-
-th,
-td {
-  text-align: left;
-  padding: 4px 8px;
-  border-bottom: 1px solid #8882;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius);
+  padding: 0.75rem 1rem;
+  margin: 0.75rem 0;
 }
 
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 8px;
+  gap: 0.6rem;
 }
-
 .stats div {
-  border: 1px solid #8884;
-  padding: 8px;
+  display: block;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius);
+  padding: 0.75rem;
 }
-
 .stats dd {
-  margin: 0;
   font-size: 1.4em;
   font-weight: 600;
+}
+
+/* Compra */
+.price {
+  font-weight: 600;
+  color: var(--baga-text);
+}
+.buy {
+  max-width: 34rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border-strong);
+  border-radius: var(--baga-radius-lg);
+}
+.buy-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: end;
+}
+.buy-form label {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.footer-status {
+  font-size: var(--t-small);
+  color: var(--baga-text-3);
+}
+.footer-status p {
+  margin: 0;
+}
+
+/* Entrar / Criar conta: modal por cima da página, com o fundo desfocado */
+.auth-modal {
+  width: min(420px, calc(100vw - 2rem));
+  padding: 0;
+  margin: auto;
+  color: inherit;
+  background: transparent;
+  border: none;
+  overflow: visible;
+}
+.auth-modal::backdrop {
+  background: rgb(10 10 14 / 55%);
+  backdrop-filter: blur(10px) saturate(120%);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+}
+.auth-modal[open] {
+  animation: auth-in 160ms ease-out;
+}
+@keyframes auth-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-modal[open] {
+    animation: none;
+  }
+}
+.auth-card {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+  padding: 1.75rem;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-lg);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 50%);
+}
+.auth-card h1 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+.auth-card form {
+  display: grid;
+  gap: 0.85rem;
+}
+.auth-card label {
+  display: grid;
+  gap: 0.3rem;
+}
+.auth-switch {
+  margin: 0;
+  color: var(--baga-text-2);
+}
+.auth-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  font-size: 1.3rem;
+  line-height: 1;
+  background: none;
+  border: none;
+  border-radius: var(--baga-radius-sm);
+  color: var(--baga-text-2);
+}
+.auth-close:hover:not(:disabled) {
+  background: var(--baga-surface-2);
+  color: var(--baga-text);
+}
+.login-required {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 4rem 1rem;
+}
+
+/* Portal de criadores */
+.dev-steps {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 62ch;
+  margin: 0 0 1.5rem;
+  padding: 1rem 1rem 1rem 2.25rem;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-lg);
+  color: var(--baga-text-2);
+}
+.dev-steps strong {
+  color: var(--baga-text);
+}
+.dev-studio-form {
+  max-width: 420px;
+}
+.dev-studio-form button {
+  justify-self: start;
+}
+.login-required h1 {
+  margin: 0;
+  font-size: var(--t-h2);
+  color: var(--baga-text);
+}
+.login-required p {
+  margin: 0;
+}
+
+/* Entrar com Loengo: ecrã de autorização */
+.authorize {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  max-width: 460px;
+  margin: 3rem auto;
+}
+.authorize h1 {
+  margin: 1.25rem 0 0;
+  font-size: var(--t-h1);
+}
+.authorize p {
+  margin: 0;
+}
+.authorize-scope {
+  margin: 0;
+  padding-left: 1.2rem;
+  line-height: 1.7;
+}
+.authorize .actions {
+  margin-top: 0.75rem;
+}
+
+/* Pedido de autorização na barra do jogo (jogos alojados no Loengo) */
+.play-consent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius);
+  background: var(--baga-surface);
+}
+.play-consent p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+
+/* Biblioteca: jogos com acesso à conta */
+.game-access {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.game-access li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--baga-border);
+}
+.game-access li .subtle {
+  margin-right: auto;
+}
+
+/* Portal de criadores: Entrar com Loengo */
+.dev-login textarea {
+  width: 100%;
+  font-family: var(--baga-font-mono, ui-monospace, monospace);
+}
+
+/* Documentação para estúdios */
+.docs {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: start;
+}
+.docs-nav {
+  position: sticky;
+  top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.docs-nav a:not(.baga-eyebrow) {
+  color: var(--baga-text-2);
+}
+.docs-nav a.active {
+  color: var(--baga-text);
+  font-weight: 500;
+}
+.docs-body {
+  max-width: 760px;
+  line-height: 1.65;
+}
+.docs-body h1 {
+  margin-top: 0;
+}
+.docs-body h2 {
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--baga-border);
+}
+.docs-body h3 {
+  margin-top: 1.75rem;
+}
+/* Blocos de código: cabeçalho (linguagem + Copiar) e cores de sintaxe */
+.docs-code {
+  margin: 1.25rem 0;
+  overflow: hidden;
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-lg);
+  background: #0e0b0d;
+}
+.docs-code figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.35rem 0.5rem 0.35rem 1rem;
+  border-bottom: 1px solid var(--baga-border);
+  background: var(--baga-surface);
+  color: var(--baga-text-3);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.docs-copy {
+  min-height: 0;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: var(--baga-radius-sm);
+  background: transparent;
+  color: var(--baga-text-2);
+  font: inherit;
+  cursor: pointer;
+}
+.docs-copy:hover {
+  border-color: var(--baga-border-strong);
+  color: var(--baga-text);
+}
+.docs-body pre {
+  margin: 0;
+  overflow-x: auto;
+  padding: 1rem 1.1rem;
+  font-family: var(--baga-font-mono, ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace);
+  font-size: 13px;
+  line-height: 1.65;
+  tab-size: 2;
+}
+.docs-body pre code {
+  color: #e6e1da;
+  font-variant-ligatures: none;
+}
+.hljs-comment,
+.hljs-quote {
+  color: #857e76;
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-literal,
+.hljs-selector-tag,
+.hljs-meta .hljs-keyword {
+  color: #e48bb8;
+}
+.hljs-string,
+.hljs-template-string,
+.hljs-regexp,
+.hljs-addition {
+  color: #9fd39a;
+}
+.hljs-number,
+.hljs-symbol,
+.hljs-variable.constant_ {
+  color: #f0b77c;
+}
+.hljs-title,
+.hljs-title.function_,
+.hljs-section {
+  color: #8fc3f2;
+}
+.hljs-built_in,
+.hljs-type,
+.hljs-title.class_ {
+  color: #e8cf7d;
+}
+.hljs-attr,
+.hljs-property,
+.hljs-params,
+.hljs-variable {
+  color: #d9b8f0;
+}
+.hljs-subst,
+.hljs-template-variable {
+  color: #e6e1da;
+}
+.hljs-meta,
+.hljs-doctag {
+  color: #a39b92;
+}
+.hljs-deletion {
+  color: #ec7a68;
+}
+.docs-body :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--baga-surface-2);
+  font-size: 0.9em;
+}
+.docs-body table {
+  width: 100%;
+  margin: 1rem 0;
+}
+/* Texto corrido: os algarismos tabulares das tabelas alargavam também "." "," e ":". */
+.docs-body td {
+  font-variant-numeric: normal;
+  vertical-align: top;
+}
+@media (max-width: 760px) {
+  .docs {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  .docs-nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+}
+
+/* Admin */
+.admin-tabs a.baga-tab {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.admin-tabs a.baga-tab[aria-current="page"] {
+  background: var(--baga-text);
+  border-color: var(--baga-text);
+  color: var(--baga-bg);
+}
+.admin-login > p.muted {
+  max-width: 72ch;
+}
+.admin-login table {
+  width: 100%;
+}
+.admin-login td {
+  vertical-align: top;
+}
+.admin-login .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.admin-login-id {
+  display: inline-block;
+  margin-top: 0.25rem;
+  color: var(--baga-text-3);
+  font-size: 12px;
+}
+.admin-login-uris {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-login-uris code {
+  font-size: 12px;
+  word-break: break-all;
+}
+.admin-login-badge {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--baga-red-soft);
+  color: var(--baga-red);
+  font-size: 12px;
+  font-weight: 600;
+}
+.admin-login tr.is-suspended td:first-child a {
+  color: var(--baga-text-2);
+}
+.dev-login-suspended {
+  padding: 0.75rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--baga-red) 40%, transparent);
+  border-radius: var(--baga-radius);
+  background: var(--baga-red-soft);
 }

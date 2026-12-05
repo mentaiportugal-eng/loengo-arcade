@@ -8,7 +8,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import type { SignedManifest } from "@anhara/core";
+import type { SignedManifest } from "@loengo/core";
 
 export interface InstallRecord {
   gameId: string;

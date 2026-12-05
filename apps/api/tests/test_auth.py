@@ -9,7 +9,7 @@ from tests.factories import PASSWORD, auth_header, register, run_db
 
 
 def _cookie(api: TestClient) -> str | None:
-    return api.cookies.get("anhara_rt", domain="testserver.local") or api.cookies.get("anhara_rt")
+    return api.cookies.get("loengo_rt", domain="testserver.local") or api.cookies.get("loengo_rt")
 
 
 def test_register_returns_access_token_and_httponly_cookie(api: TestClient) -> None:
@@ -25,7 +25,7 @@ def test_register_returns_access_token_and_httponly_cookie(api: TestClient) -> N
     assert body["user"]["role"] == "player"
 
     set_cookie = response.headers["set-cookie"].lower()
-    assert "anhara_rt=" in set_cookie
+    assert "loengo_rt=" in set_cookie
     assert "httponly" in set_cookie
     assert "path=/v1/auth" in set_cookie
     assert "samesite=strict" in set_cookie
@@ -133,11 +133,11 @@ def test_expired_refresh_token_is_rejected(api: TestClient) -> None:
 
 
 def test_refresh_without_token_fails_and_clears_cookie(api: TestClient) -> None:
-    api.cookies.set("anhara_rt", "garbage", path="/v1/auth")
+    api.cookies.set("loengo_rt", "garbage", path="/v1/auth")
     response = api.post("/v1/auth/refresh")
     assert response.status_code == 401
     assert response.json() == {"detail": "invalid_refresh_token"}
-    assert 'anhara_rt=""' in response.headers.get("set-cookie", "")
+    assert 'loengo_rt=""' in response.headers.get("set-cookie", "")
 
 
 def test_logout_revokes_refresh_token(api: TestClient) -> None:
@@ -160,15 +160,15 @@ def test_me_requires_valid_bearer(api: TestClient) -> None:
 
 
 def test_login_accepts_accounts_with_special_use_domains(api: TestClient) -> None:
-    """Contas criadas por seed/admin (ex.: dev@anhara.local) têm de conseguir entrar."""
+    """Contas criadas por seed/admin (ex.: dev@loengo.local) têm de conseguir entrar."""
     from tests.factories import create_user
 
-    create_user("dev@anhara.local")
-    response = api.post("/v1/auth/login", json={"email": "Dev@Anhara.local", "password": PASSWORD})
+    create_user("dev@loengo.local")
+    response = api.post("/v1/auth/login", json={"email": "Dev@Loengo.local", "password": PASSWORD})
     assert response.status_code == 200, response.text
     # O registo continua a validar o formato.
     bad = api.post(
         "/v1/auth/register",
-        json={"email": "x@anhara.local", "password": PASSWORD, "display_name": "X"},
+        json={"email": "x@loengo.local", "password": PASSWORD, "display_name": "X"},
     )
     assert bad.status_code == 422

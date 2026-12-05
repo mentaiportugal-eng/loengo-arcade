@@ -64,7 +64,7 @@ def test_anonymous_web_session_lifecycle(api: TestClient) -> None:
     assert api.post(f"/v1/sessions/{session_id}/heartbeat").status_code == 409
 
 
-def test_session_end_accumulates_library_playtime(api: TestClient) -> None:
+def test_session_end_counts_in_library_playtime(api: TestClient) -> None:
     ids = create_game("tempo", web=True)
     headers = auth_header(register(api)["access_token"])
     api.put(f"/v1/library/{ids['game']}", headers=headers)

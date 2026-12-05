@@ -17,6 +17,7 @@ from app.db.enums import (
     UploadStatus,
 )
 from app.modules.catalog.schemas import SLUG_PATTERN
+from app.modules.gamelogin.service import is_valid_redirect_uri
 
 Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN, max_length=63)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True)]
@@ -78,6 +79,17 @@ class GameUpdateIn(BaseModel):
     description: Annotated[Text, Field(max_length=10_000)] | None = None
     genres: Annotated[list[ShortTag], Field(max_length=10)] | None = None
     tags: Annotated[list[ShortTag], Field(max_length=20)] | None = None
+    # Cêntimos de Kwanza: 0 = grátis; pago = entre 50 Kz e 1 000 000 Kz.
+    price_minor: Annotated[int, Field(ge=0, le=100_000_000)] | None = None
+
+    @model_validator(mode="after")
+    def _price(self) -> Self:
+        if self.price_minor is not None and 0 < self.price_minor < MIN_PRICE_MINOR:
+            raise ValueError("a paid game must cost at least 50 Kz")
+        return self
+
+
+MIN_PRICE_MINOR = 5_000
 
 
 # --- Releases -------------------------------------------------------------------
@@ -176,8 +188,29 @@ class DevGameOut(BaseModel):
     status: GameStatus
     review_note: str | None
     published_at: datetime | None
+    price_minor: int
+    currency: str
     studio: StudioOut
     releases: list[DevReleaseOut]
+    # Entrar com Loengo: o client_id é o id do jogo; estes são os redirects autorizados.
+    login_redirect_uris: list[str]
+    # Suspenso pela equipa Loengo (com o motivo, para o estúdio saber o que corrigir).
+    login_suspended: bool = False
+    login_suspended_reason: str | None = None
+
+
+class LoginSettingsIn(BaseModel):
+    """Entrar com Loengo: para onde o jogo pode receber o código (correspondência exata)."""
+
+    redirect_uris: Annotated[list[Annotated[str, Field(max_length=2048)]], Field(max_length=10)]
+
+    @model_validator(mode="after")
+    def _uris(self) -> Self:
+        for uri in self.redirect_uris:
+            if not is_valid_redirect_uri(uri):
+                raise ValueError(f"redirect_uri must be https (or http on localhost): {uri!r}")
+        self.redirect_uris = list(dict.fromkeys(self.redirect_uris))
+        return self
 
 
 # --- Uploads --------------------------------------------------------------------

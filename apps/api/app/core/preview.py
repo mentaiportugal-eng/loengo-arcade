@@ -14,7 +14,7 @@ from app.core.config import Settings
 
 
 def _key(settings: Settings) -> bytes:
-    return hmac.new(settings.jwt_secret.encode(), b"anhara:preview:v1", hashlib.sha256).digest()
+    return hmac.new(settings.jwt_secret.encode(), b"loengo:preview:v1", hashlib.sha256).digest()
 
 
 def _sign(settings: Settings, payload: str) -> str:

@@ -16,7 +16,7 @@ _hasher = PasswordHasher()  # argon2id com parâmetros recomendados (RFC 9106)
 
 # Hash fixo usado quando o utilizador não existe, para igualar o tempo de resposta
 # e não revelar se um email está registado.
-_DUMMY_HASH = _hasher.hash("anhara-dummy-password-for-timing")
+_DUMMY_HASH = _hasher.hash("loengo-dummy-password-for-timing")
 
 
 def hash_password(password: str) -> str:

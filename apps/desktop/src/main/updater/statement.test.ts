@@ -21,11 +21,11 @@ function envelope(statement: object, privateKey: ReturnType<typeof keypair>["pri
 
 const STATEMENT: UpdateStatement = {
   schema: 1,
-  product: "anhara-launcher",
+  product: "loengo-launcher",
   version: "0.2.0",
   files: [
-    { name: "AnharaArcade-0.2.0.AppImage", sha512: "aaa" },
-    { name: "AnharaArcade Setup 0.2.0.exe", sha512: "bbb" },
+    { name: "Loengo-0.2.0.AppImage", sha512: "aaa" },
+    { name: "Loengo Setup 0.2.0.exe", sha512: "bbb" },
   ],
 };
 
@@ -50,26 +50,26 @@ describe("declaração de atualização", () => {
   });
 
   it("exige que todos os ficheiros anunciados constem com o mesmo sha512", () => {
-    assertDeclared({ version: "0.2.0", files: [{ url: "AnharaArcade-0.2.0.AppImage", sha512: "aaa" }] }, STATEMENT);
+    assertDeclared({ version: "0.2.0", files: [{ url: "Loengo-0.2.0.AppImage", sha512: "aaa" }] }, STATEMENT);
     // URL absoluto e espaços codificados (Windows).
     assertDeclared(
-      { version: "0.2.0", files: [{ url: "https://x.test/d/AnharaArcade%20Setup%200.2.0.exe", sha512: "bbb" }] },
+      { version: "0.2.0", files: [{ url: "https://x.test/d/Loengo%20Setup%200.2.0.exe", sha512: "bbb" }] },
       STATEMENT,
     );
     expect(() =>
-      assertDeclared({ version: "0.2.0", files: [{ url: "AnharaArcade-0.2.0.AppImage", sha512: "zzz" }] }, STATEMENT),
+      assertDeclared({ version: "0.2.0", files: [{ url: "Loengo-0.2.0.AppImage", sha512: "zzz" }] }, STATEMENT),
     ).toThrow("update_not_declared");
     expect(() =>
-      assertDeclared({ version: "0.3.0", files: [{ url: "AnharaArcade-0.2.0.AppImage", sha512: "aaa" }] }, STATEMENT),
+      assertDeclared({ version: "0.3.0", files: [{ url: "Loengo-0.2.0.AppImage", sha512: "aaa" }] }, STATEMENT),
     ).toThrow("update_not_declared");
     expect(() => assertDeclared({ version: "0.2.0", files: [] }, STATEMENT)).toThrow("update_not_declared");
   });
 
   it("feeds: github e https; http só em localhost", () => {
-    expect(parseFeed("github:anhara/arcade")).toEqual({ provider: "github", owner: "anhara", repo: "arcade" });
-    expect(parseFeed("https://updates.anhara.ao/launcher/")).toEqual({ provider: "generic", url: "https://updates.anhara.ao/launcher" });
+    expect(parseFeed("github:loengo/arcade")).toEqual({ provider: "github", owner: "loengo", repo: "arcade" });
+    expect(parseFeed("https://updates.loengo.ao/launcher/")).toEqual({ provider: "generic", url: "https://updates.loengo.ao/launcher" });
     expect(parseFeed("http://127.0.0.1:9000")).toEqual({ provider: "generic", url: "http://127.0.0.1:9000" });
-    expect(parseFeed("http://updates.anhara.ao")).toBeNull();
+    expect(parseFeed("http://updates.loengo.ao")).toBeNull();
     expect(parseFeed("github:a/b/c")).toBeNull();
     expect(parseFeed(undefined)).toBeNull();
     expect(statementUrl({ provider: "github", owner: "o", repo: "r" }, "0.2.0-beta.1")).toBe(
@@ -81,8 +81,8 @@ describe("declaração de atualização", () => {
 
   it("o script de release produz uma declaração que o launcher aceita", () => {
     const { privateKey, keys } = keypair();
-    const dir = mkdtempSync(path.join(tmpdir(), "anhara-sign-"));
-    const installer = path.join(dir, "AnharaArcade-0.2.0.AppImage");
+    const dir = mkdtempSync(path.join(tmpdir(), "loengo-sign-"));
+    const installer = path.join(dir, "Loengo-0.2.0.AppImage");
     writeFileSync(installer, "conteúdo do instalador");
     const out = path.join(dir, "update-signature.json");
     execFileSync(
@@ -97,6 +97,6 @@ describe("declaração de atualização", () => {
       "-e",
       `process.stdout.write(require("crypto").createHash("sha512").update(require("fs").readFileSync(${JSON.stringify(installer)})).digest("base64"))`,
     ]).toString();
-    assertDeclared({ version: "0.2.0", files: [{ url: "AnharaArcade-0.2.0.AppImage", sha512: expected }] }, statement);
+    assertDeclared({ version: "0.2.0", files: [{ url: "Loengo-0.2.0.AppImage", sha512: expected }] }, statement);
   });
 });

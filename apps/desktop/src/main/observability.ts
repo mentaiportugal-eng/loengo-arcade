@@ -17,7 +17,7 @@ export function initObservability(): void {
   if (!DSN || !app.isPackaged) return;
   Sentry.init({
     dsn: DSN,
-    release: `anhara-launcher@${app.getVersion()}`,
+    release: `loengo-launcher@${app.getVersion()}`,
     dataCollection: {
       userInfo: false,
       cookies: false,

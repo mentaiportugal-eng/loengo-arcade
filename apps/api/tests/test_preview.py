@@ -92,7 +92,7 @@ def test_rejected_builds_are_not_previewable(
     )
     path = info["preview_url"].removeprefix("http://preview.play.localhost:8081")
     assert preview.get(path).status_code == 404
-    assert store.keys("anhara-play") == []  # nunca chegou a ser pública
+    assert store.keys("loengo-play") == []  # nunca chegou a ser pública
 
 
 def test_reserved_slugs(portal: TestClient) -> None:

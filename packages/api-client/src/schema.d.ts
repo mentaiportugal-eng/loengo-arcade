@@ -53,7 +53,8 @@ export interface paths {
         };
         /**
          * Redirect To Store
-         * @description Regista o clique e redireciona para a loja (Play Store / App Store / URL externo).
+         * @description Regista o clique e redireciona para a loja (Play Store / App Store / URL externo)
+         *     ou para o site do estúdio (jogos web alojados fora).
          */
         get: operations["redirectToStore"];
         put?: never;
@@ -92,6 +93,66 @@ export interface paths {
         put?: never;
         /** Review Build */
         post: operations["reviewBuild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/game-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Game Login
+         * @description Jogos que usam "Entrar com Loengo": redirects, jogadores e tempo reportado.
+         */
+        get: operations["listGameLoginClients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/games/{game_id}/login/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Game Login
+         * @description Volta a permitir o login. Os jogadores que já tinham autorizado não têm de o repetir.
+         */
+        post: operations["restoreGameLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/games/{game_id}/login/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend Game Login
+         * @description Corta o login do jogo: sem login novo, tokens emitidos inválidos, sessões fechadas.
+         */
+        post: operations["suspendGameLogin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -290,6 +351,26 @@ export interface paths {
         patch: operations["updateMyGame"];
         trace?: never;
     };
+    "/v1/dev/games/{game_id}/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Game Login
+         * @description Entrar com Loengo: redirects autorizados (pode mudar-se a qualquer momento).
+         */
+        put: operations["updateGameLogin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dev/games/{game_id}/releases": {
         parameters: {
             query?: never;
@@ -469,6 +550,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/games/{game_id}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Order
+         * @description Idempotente por jogo: se já houver uma compra pendente, devolve-a.
+         */
+        post: operations["createOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/games/{game_id}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Rating
+         * @description Resumo das avaliações, a minha nota e se posso avaliar (e porquê, se não).
+         */
+        get: operations["getMyRating"];
+        /**
+         * Rate Game
+         * @description Cria ou altera a minha avaliação (1 a 5). Idempotente.
+         */
+        put: operations["rateGame"];
+        post?: never;
+        /**
+         * Remove Rating
+         * @description Apaga a minha avaliação (se existir).
+         */
+        delete: operations["removeRating"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/games/{slug}": {
         parameters: {
             query?: never;
@@ -478,6 +607,47 @@ export interface paths {
         };
         /** Get Game */
         get: operations["getGame"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/games/{slug}/play": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Play Access
+         * @description URL para jogar a versão Web. Jogos pagos: só para quem os tem (URL assinado e
+         *     temporário, na origem do jogo); jogos grátis: o URL público do CDN.
+         */
+        get: operations["getPlayAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/hub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Hub
+         * @description Página inicial: destaque, jogos em alta (agregados) e atividade pública do catálogo.
+         */
+        get: operations["getHub"];
         put?: never;
         post?: never;
         delete?: never;
@@ -514,6 +684,9 @@ export interface paths {
         /**
          * Add To Library
          * @description Idempotente: adicionar um jogo que já está na biblioteca não faz nada.
+         *
+         *     Jogos pagos só entram pela compra (POST /v1/games/{id}/orders); o dono do estúdio
+         *     recebe-os sem pagar (source=dev).
          */
         put: operations["addToLibrary"];
         post?: never;
@@ -553,6 +726,263 @@ export interface paths {
         };
         /** Me */
         get: operations["getMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/playtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get My Playtime
+         * @description Tempo de jogo do utilizador autenticado: total, por dia e por jogo. Só o próprio o vê.
+         */
+        get: operations["getMyPlaytime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/oauth/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Authorize
+         * @description O jogador autoriza o jogo: cria a autorização e um código de uso único (5 min).
+         */
+        post: operations["authorizeGameLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/oauth/clients/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Login Client
+         * @description Dados para o ecrã "Entrar com Loengo" (valida o jogo e o redirect).
+         */
+        get: operations["getLoginClient"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/oauth/game-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Game Token
+         * @description Token para jogos alojados no Loengo (pedido pela página que aloja o jogo).
+         */
+        post: operations["issueGameToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/oauth/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Grants
+         * @description Jogos a que o jogador deu acesso com "Entrar com Loengo".
+         */
+        get: operations["listGameLogins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/oauth/grants/{game_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke
+         * @description O jogador retira o acesso de um jogo: os tokens desse jogo deixam de valer.
+         */
+        delete: operations["revokeGameLogin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/oauth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Me
+         * @description Quem é o jogador deste token (para o servidor do jogo confirmar).
+         */
+        get: operations["getLoginPlayer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/oauth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Studio Session
+         * @description Começa a contar o tempo de jogo deste jogador neste jogo.
+         */
+        post: operations["startStudioSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/oauth/sessions/{session_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Studio Session
+         * @description O jogador saiu do jogo.
+         */
+        post: operations["endStudioSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/oauth/sessions/{session_id}/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Heartbeat Studio Session
+         * @description O jogador continua a jogar.
+         */
+        post: operations["heartbeatStudioSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/oauth/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Token
+         * @description Troca o código (com o code_verifier do PKCE) por um token de jogador (1 h).
+         */
+        post: operations["exchangeLoginCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Orders */
+        get: operations["listMyOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{order_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Order
+         * @description Estado da compra; enquanto pendente, consulta o fornecedor (a UI faz polling).
+         */
+        get: operations["getOrder"];
         put?: never;
         post?: never;
         delete?: never;
@@ -646,10 +1076,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Studios
+         * @description Estúdios com pelo menos um jogo publicado.
+         */
+        get: operations["listStudios"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivityItem */
+        ActivityItem: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Game Slug */
+            game_slug: string;
+            /** Game Title */
+            game_title: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "game_published" | "build_released";
+            platform?: components["schemas"]["Platform"] | null;
+            studio: components["schemas"]["StudioRef"];
+            /** Version */
+            version?: string | null;
+        };
         /** AuditEventOut */
         AuditEventOut: {
             /** Action */
@@ -678,6 +1149,31 @@ export interface components {
             target_id: string | null;
             /** Target Type */
             target_type: string;
+        };
+        /** AuthorizeIn */
+        AuthorizeIn: {
+            /**
+             * Client Id
+             * Format: uuid
+             */
+            client_id: string;
+            /** Code Challenge */
+            code_challenge: string;
+            /**
+             * Code Challenge Method
+             * @default S256
+             * @constant
+             */
+            code_challenge_method?: "S256";
+            /** Redirect Uri */
+            redirect_uri: string;
+            /** State */
+            state?: string | null;
+        };
+        /** AuthorizeOut */
+        AuthorizeOut: {
+            /** Redirect To */
+            redirect_to: string;
         };
         /** BetaOptInIn */
         BetaOptInIn: {
@@ -737,6 +1233,16 @@ export interface components {
             /** Sessions */
             sessions: number;
         };
+        /** DayPlaytime */
+        DayPlaytime: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Seconds */
+            seconds: number;
+        };
         /** DesktopReleaseOut */
         DesktopReleaseOut: {
             arch: components["schemas"]["CpuArch"] | null;
@@ -764,6 +1270,8 @@ export interface components {
         };
         /** DevGameOut */
         DevGameOut: {
+            /** Currency */
+            currency: string;
             /** Description */
             description: string;
             /** Genres */
@@ -773,6 +1281,17 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Login Redirect Uris */
+            login_redirect_uris: string[];
+            /**
+             * Login Suspended
+             * @default false
+             */
+            login_suspended?: boolean;
+            /** Login Suspended Reason */
+            login_suspended_reason?: string | null;
+            /** Price Minor */
+            price_minor: number;
             /** Published At */
             published_at: string | null;
             /** Releases */
@@ -784,7 +1303,7 @@ export interface components {
             /** Slug */
             slug: string;
             status: components["schemas"]["GameStatus"];
-            studio: components["schemas"]["StudioOut"];
+            studio: components["schemas"]["app__modules__creator__schemas__StudioOut"];
             /** Tags */
             tags: string[];
             /** Title */
@@ -802,7 +1321,7 @@ export interface components {
             /** Slug */
             slug: string;
             status: components["schemas"]["GameStatus"];
-            studio: components["schemas"]["StudioOut"];
+            studio: components["schemas"]["app__modules__creator__schemas__StudioOut"];
             /** Title */
             title: string;
         };
@@ -883,6 +1402,8 @@ export interface components {
             age_rating: string | null;
             /** Cover Url */
             cover_url: string | null;
+            /** Currency */
+            currency: string;
             /** Description */
             description: string;
             /** Genres */
@@ -892,6 +1413,9 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Price Minor */
+            price_minor: number;
+            rating: components["schemas"]["RatingSummary"];
             /** Releases */
             releases: (components["schemas"]["WebReleaseOut"] | components["schemas"]["DesktopReleaseOut"] | components["schemas"]["MobileReleaseOut"])[];
             /** Screenshots */
@@ -908,6 +1432,42 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** GameLoginAdminOut */
+        GameLoginAdminOut: {
+            /**
+             * Game Id
+             * Format: uuid
+             */
+            game_id: string;
+            /** Game Slug */
+            game_slug: string;
+            game_status: components["schemas"]["GameStatus"];
+            /** Game Title */
+            game_title: string;
+            /**
+             * Players
+             * @description Jogadores que autorizaram o jogo
+             */
+            players: number;
+            /** Redirect Uris */
+            redirect_uris: string[];
+            /** Studio Name */
+            studio_name: string;
+            /**
+             * Studio Playtime S 30D
+             * @description Tempo dessas sessões, em segundos
+             */
+            studio_playtime_s_30d: number;
+            /**
+             * Studio Sessions 30D
+             * @description Sessões reportadas pelo estúdio (30 dias)
+             */
+            studio_sessions_30d: number;
+            /** Suspended At */
+            suspended_at: string | null;
+            /** Suspended Reason */
+            suspended_reason: string | null;
+        };
         /** GamePage */
         GamePage: {
             /** Items */
@@ -918,6 +1478,26 @@ export interface components {
             offset: number;
             /** Total */
             total: number;
+        };
+        /** GamePlaytime */
+        GamePlaytime: {
+            /**
+             * First Played At
+             * Format: date-time
+             */
+            first_played_at: string;
+            game: components["schemas"]["GameSummary"];
+            /**
+             * Last Played At
+             * Format: date-time
+             */
+            last_played_at: string;
+            /** Playing Now */
+            playing_now: boolean;
+            /** Sessions */
+            sessions: number;
+            /** Total S */
+            total_s: number;
         };
         /** GameStatsOut */
         GameStatsOut: {
@@ -959,6 +1539,13 @@ export interface components {
         GameSummary: {
             /** Cover Url */
             cover_url: string | null;
+            /** Currency */
+            currency: string;
+            /**
+             * External Web
+             * @default false
+             */
+            external_web?: boolean;
             /** Genres */
             genres: string[];
             /**
@@ -968,12 +1555,29 @@ export interface components {
             id: string;
             /** Platforms */
             platforms: components["schemas"]["Platform"][];
+            /** Price Minor */
+            price_minor: number;
+            rating: components["schemas"]["RatingSummary"];
             /** Short Description */
             short_description: string;
             /** Slug */
             slug: string;
+            studio: components["schemas"]["StudioRef"];
             /** Title */
             title: string;
+        };
+        /** GameTokenIn */
+        GameTokenIn: {
+            /**
+             * Consent
+             * @default false
+             */
+            consent?: boolean;
+            /**
+             * Game Id
+             * Format: uuid
+             */
+            game_id: string;
         };
         /** GameUpdateIn */
         GameUpdateIn: {
@@ -981,12 +1585,34 @@ export interface components {
             description?: string | null;
             /** Genres */
             genres?: string[] | null;
+            /** Price Minor */
+            price_minor?: number | null;
             /** Short Description */
             short_description?: string | null;
             /** Tags */
             tags?: string[] | null;
             /** Title */
             title?: string | null;
+        };
+        /**
+         * GrantOut
+         * @description Um jogo a que o jogador deu acesso (para o poder retirar).
+         */
+        GrantOut: {
+            /**
+             * Game Id
+             * Format: uuid
+             */
+            game_id: string;
+            /** Game Slug */
+            game_slug: string;
+            /** Game Title */
+            game_title: string;
+            /**
+             * Granted At
+             * Format: date-time
+             */
+            granted_at: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1002,6 +1628,16 @@ export interface components {
             status: "ok";
             /** Version */
             version: string;
+        };
+        /** HubOut */
+        HubOut: {
+            /** Activity */
+            activity: components["schemas"]["ActivityItem"][];
+            featured: components["schemas"]["GameSummary"] | null;
+            /** Trending */
+            trending: components["schemas"]["TrendingGame"][];
+            /** Window Days */
+            window_days: number;
         };
         /** LibraryEntryOut */
         LibraryEntryOut: {
@@ -1024,6 +1660,27 @@ export interface components {
          * @enum {string}
          */
         LibrarySource: "free_claim" | "purchase" | "gift" | "dev";
+        /**
+         * LoginClientOut
+         * @description O que o ecrã de autorização mostra ao jogador (e confirma que o redirect é válido).
+         */
+        LoginClientOut: {
+            /**
+             * Client Id
+             * Format: uuid
+             */
+            client_id: string;
+            /** Game Slug */
+            game_slug: string;
+            /** Game Title */
+            game_title: string;
+            /** Granted */
+            granted: boolean;
+            /** Redirect Host */
+            redirect_host: string;
+            /** Studio Name */
+            studio_name: string;
+        };
         /** LoginIn */
         LoginIn: {
             /**
@@ -1038,6 +1695,14 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /**
+         * LoginSettingsIn
+         * @description Entrar com Loengo: para onde o jogo pode receber o código (correspondência exata).
+         */
+        LoginSettingsIn: {
+            /** Redirect Uris */
+            redirect_uris: string[];
         };
         /** MobileReleaseOut */
         MobileReleaseOut: {
@@ -1060,11 +1725,64 @@ export interface components {
              */
             store: "google_play" | "app_store" | "external";
         };
+        /** MyRatingOut */
+        MyRatingOut: {
+            /** Can Rate */
+            can_rate: boolean;
+            /** Reason */
+            reason: ("not_played" | "own_game") | null;
+            /** Score */
+            score: number | null;
+            summary: components["schemas"]["RatingSummary"];
+        };
         /**
          * OperatingSystem
          * @enum {string}
          */
         OperatingSystem: "any" | "windows" | "linux" | "macos" | "android" | "ios";
+        /** OrderIn */
+        OrderIn: {
+            /** Mobile */
+            mobile: string;
+        };
+        /** OrderOut */
+        OrderOut: {
+            /** Amount Minor */
+            amount_minor: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /** Failure Reason */
+            failure_reason: string | null;
+            /**
+             * Game Id
+             * Format: uuid
+             */
+            game_id: string;
+            /** Game Slug */
+            game_slug: string;
+            /** Game Title */
+            game_title: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Mobile Masked */
+            mobile_masked: string;
+            /** Paid At */
+            paid_at: string | null;
+            status: components["schemas"]["OrderStatus"];
+        };
+        /**
+         * OrderStatus
+         * @enum {string}
+         */
+        OrderStatus: "pending" | "paid" | "failed" | "expired";
         /** PartsIn */
         PartsIn: {
             /** Part Numbers */
@@ -1084,6 +1802,75 @@ export interface components {
          * @enum {string}
          */
         Platform: "web" | "desktop" | "mobile";
+        /** PlayAccessOut */
+        PlayAccessOut: {
+            /** Expires In */
+            expires_in: number | null;
+            /** Play Url */
+            play_url: string;
+        };
+        /** PlayerOut */
+        PlayerOut: {
+            /** Display Name */
+            display_name: string;
+            /**
+             * Game Id
+             * Format: uuid
+             */
+            game_id: string;
+            /**
+             * Player Id
+             * Format: uuid
+             */
+            player_id: string;
+        };
+        /** PlayerTokenOut */
+        PlayerTokenOut: {
+            /** Access Token */
+            access_token: string;
+            /** Display Name */
+            display_name: string;
+            /** Expires In */
+            expires_in: number;
+            /**
+             * Player Id
+             * Format: uuid
+             */
+            player_id: string;
+            /**
+             * Token Type
+             * @default Bearer
+             * @constant
+             */
+            token_type?: "Bearer";
+        };
+        /** PlaytimeOut */
+        PlaytimeOut: {
+            /** Daily */
+            daily: components["schemas"]["DayPlaytime"][];
+            /** Days */
+            days: number;
+            /** Games */
+            games: components["schemas"]["GamePlaytime"][];
+            /** Period S */
+            period_s: number;
+            /** Timezone */
+            timezone: string;
+            /** Total S */
+            total_s: number;
+        };
+        /** RatingIn */
+        RatingIn: {
+            /** Score */
+            score: number;
+        };
+        /** RatingSummary */
+        RatingSummary: {
+            /** Average */
+            average: number | null;
+            /** Count */
+            count: number;
+        };
         /** ReadinessOut */
         ReadinessOut: {
             /**
@@ -1200,7 +1987,7 @@ export interface components {
             platforms: components["schemas"]["Platform"][];
             /** Slug */
             slug: string;
-            studio: components["schemas"]["StudioOut"];
+            studio: components["schemas"]["app__modules__creator__schemas__StudioOut"];
             /** Title */
             title: string;
             /**
@@ -1245,7 +2032,7 @@ export interface components {
          * SessionClient
          * @enum {string}
          */
-        SessionClient: "web" | "desktop_webview" | "desktop_native";
+        SessionClient: "web" | "desktop_webview" | "desktop_native" | "studio";
         /** SessionEndIn */
         SessionEndIn: {
             /** Exit Code */
@@ -1299,26 +2086,35 @@ export interface components {
             /** Slug */
             slug: string;
         };
-        /** StudioOut */
-        StudioOut: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-            /** Slug */
-            slug: string;
-            /** Verified */
-            verified: boolean;
-        };
         /** StudioRef */
         StudioRef: {
             /** Name */
             name: string;
             /** Slug */
             slug: string;
+            /**
+             * Verified
+             * @default false
+             */
+            verified?: boolean;
+        };
+        /**
+         * StudioSessionOut
+         * @description Sessão de jogo aberta por um jogo fora do Loengo (o id é também a chave da sessão).
+         */
+        StudioSessionOut: {
+            /** Heartbeat Interval S */
+            heartbeat_interval_s: number;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+        };
+        /** SuspendLoginIn */
+        SuspendLoginIn: {
+            /** Reason */
+            reason: string;
         };
         /** TokenOut */
         TokenOut: {
@@ -1335,6 +2131,14 @@ export interface components {
              */
             token_type?: "bearer";
             user: components["schemas"]["UserOut"];
+        };
+        /** TrendingGame */
+        TrendingGame: {
+            game: components["schemas"]["GameSummary"];
+            /** Players */
+            players: number;
+            /** Sessions */
+            sessions: number;
         };
         /** UploadCreateIn */
         UploadCreateIn: {
@@ -1472,6 +2276,10 @@ export interface components {
         };
         /** WebReleaseOut */
         WebReleaseOut: {
+            /** External Host */
+            external_host?: string | null;
+            /** External Url */
+            external_url?: string | null;
             /**
              * Id
              * Format: uuid
@@ -1486,8 +2294,35 @@ export interface components {
             play_url: string | null;
             /** Requires Cross Origin Isolation */
             requires_cross_origin_isolation: boolean;
+            /** Site Url */
+            site_url?: string | null;
             /** Version */
             version: string | null;
+        };
+        /** StudioOut */
+        app__modules__creator__schemas__StudioOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Verified */
+            verified: boolean;
+        };
+        /** StudioOut */
+        app__modules__hub__schemas__StudioOut: {
+            /** Game Count */
+            game_count: number;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Verified */
+            verified: boolean;
         };
     };
     responses: never;
@@ -1664,6 +2499,106 @@ export interface operations {
             };
         };
     };
+    listGameLoginClients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameLoginAdminOut"][];
+                };
+            };
+        };
+    };
+    restoreGameLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameLoginAdminOut"];
+                };
+            };
+            /** @description game_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suspendGameLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspendLoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameLoginAdminOut"];
+                };
+            };
+            /** @description game_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     reviewGame: {
         parameters: {
             query?: never;
@@ -1786,7 +2721,7 @@ export interface operations {
             header?: never;
             path?: never;
             cookie?: {
-                anhara_rt?: string | null;
+                loengo_rt?: string | null;
             };
         };
         requestBody?: {
@@ -1819,7 +2754,7 @@ export interface operations {
             header?: never;
             path?: never;
             cookie?: {
-                anhara_rt?: string | null;
+                loengo_rt?: string | null;
             };
         };
         requestBody?: {
@@ -2172,6 +3107,41 @@ export interface operations {
             };
         };
     };
+    updateGameLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevGameOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     createRelease: {
         parameters: {
             query?: never;
@@ -2396,7 +3366,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StudioOut"][];
+                    "application/json": components["schemas"]["app__modules__creator__schemas__StudioOut"][];
                 };
             };
         };
@@ -2420,7 +3390,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StudioOut"];
+                    "application/json": components["schemas"]["app__modules__creator__schemas__StudioOut"];
                 };
             };
             /** @description slug_taken */
@@ -2631,6 +3601,7 @@ export interface operations {
             query?: {
                 q?: string | null;
                 platform?: components["schemas"]["Platform"] | null;
+                studio?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -2648,6 +3619,199 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GamePage"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description game_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description already_owned | game_is_free */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_mobile */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description payment_request_rejected | provider_auth_failed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description payments_unavailable | provider_unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMyRating: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyRatingOut"];
+                };
+            };
+            /** @description game_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rateGame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyRatingOut"];
+                };
+            };
+            /** @description cannot_rate (not_played | own_game) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description game_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeRating: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyRatingOut"];
+                };
+            };
+            /** @description game_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -2698,6 +3862,71 @@ export interface operations {
             };
         };
     };
+    getPlayAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayAccessOut"];
+                };
+            };
+            /** @description payment_required */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description game_not_found | not_playable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getHub: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubOut"];
+                };
+            };
+        };
+    };
     listLibrary: {
         parameters: {
             query?: never;
@@ -2731,6 +3960,13 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description payment_required */
+            402: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2839,6 +4075,501 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+        };
+    };
+    getMyPlaytime: {
+        parameters: {
+            query?: {
+                days?: number;
+                tz?: string;
+                game_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaytimeOut"];
+                };
+            };
+            /** @description invalid_timezone */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    authorizeGameLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthorizeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorizeOut"];
+                };
+            };
+            /** @description invalid_redirect_uri */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description login_suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description client_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getLoginClient: {
+        parameters: {
+            query: {
+                redirect_uri: string;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginClientOut"];
+                };
+            };
+            /** @description invalid_redirect_uri */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description login_suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description client_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    issueGameToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GameTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerTokenOut"];
+                };
+            };
+            /** @description consent_required | login_suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description client_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listGameLogins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrantOut"][];
+                };
+            };
+        };
+    };
+    revokeGameLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getLoginPlayer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerOut"];
+                };
+            };
+            /** @description invalid_token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    startStudioSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioSessionOut"];
+                };
+            };
+            /** @description invalid_token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description no_release */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    endStudioSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description session_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description session_ended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    heartbeatStudioSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description session_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description session_ended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exchangeLoginCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    client_id: string;
+                    code: string;
+                    code_verifier: string;
+                    /** @enum {string} */
+                    grant_type: "authorization_code";
+                    redirect_uri: string;
+                };
+                "application/x-www-form-urlencoded": {
+                    /** Format: uuid */
+                    client_id: string;
+                    code: string;
+                    code_verifier: string;
+                    /** @enum {string} */
+                    grant_type: "authorization_code";
+                    redirect_uri: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerTokenOut"];
+                };
+            };
+            /** @description invalid_request | invalid_grant */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description login_suspended */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listMyOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"][];
+                };
+            };
+        };
+    };
+    getOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description order_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3057,6 +4788,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listStudios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__modules__hub__schemas__StudioOut"][];
                 };
             };
         };

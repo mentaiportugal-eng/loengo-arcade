@@ -83,3 +83,33 @@ def test_prod_requires_strong_secret_and_secure_cookie() -> None:
     with pytest.raises(ValueError, match="COOKIE_SECURE"):
         Settings(env="prod", jwt_secret="z" * 48, refresh_cookie_secure=False)
     Settings(env="prod", jwt_secret="z" * 48, refresh_cookie_secure=True)
+
+
+def test_payments_default_to_simulated_in_dev_and_disabled_in_prod() -> None:
+    assert Settings(env="dev").payments_provider == "simulated"
+    prod = Settings(env="prod", jwt_secret="z" * 48, refresh_cookie_secure=True)
+    assert prod.payments_provider == "disabled"
+    with pytest.raises(ValueError, match="simulated"):
+        Settings(
+            env="prod",
+            jwt_secret="z" * 48,
+            refresh_cookie_secure=True,
+            payments_provider="simulated",
+        )
+    with pytest.raises(ValueError, match="PROXYPAY"):
+        Settings(
+            env="prod",
+            jwt_secret="z" * 48,
+            refresh_cookie_secure=True,
+            payments_provider="proxypay",
+        )
+
+
+def test_empty_payment_env_vars_count_as_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    # O compose de produção passa "${VAR:-}" vazio quando os pagamentos não estão configurados.
+    monkeypatch.setenv("LOENGO_PAYMENTS_PROVIDER", "")
+    monkeypatch.setenv("LOENGO_PROXYPAY_API_KEY", "")
+    monkeypatch.setenv("LOENGO_PROXYPAY_POS_ID", "")
+    prod = Settings(env="prod", jwt_secret="z" * 48, refresh_cookie_secure=True)
+    assert prod.payments_provider == "disabled"
+    assert prod.proxypay_pos_id is None

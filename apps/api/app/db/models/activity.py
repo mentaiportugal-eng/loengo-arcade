@@ -2,7 +2,6 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
-    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -33,8 +32,6 @@ class LibraryEntry(UUIDPkMixin, Base):
         server_default=LibrarySource.FREE_CLAIM,
     )
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    last_played_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    total_playtime_s: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     # Recebe builds do canal beta (quando mais recentes do que a estável).
     beta_opt_in: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
@@ -79,6 +76,8 @@ class PlaySession(UUIDPkMixin, Base):
 
     __table_args__ = (
         Index("ix_play_sessions_user_started", "user_id", "started_at"),
+        # Tempo de jogo por jogador e jogo (GET /v1/me/playtime, biblioteca).
+        Index("ix_play_sessions_user_game", "user_id", "game_id"),
         Index(
             "ix_play_sessions_open",
             "last_heartbeat_at",

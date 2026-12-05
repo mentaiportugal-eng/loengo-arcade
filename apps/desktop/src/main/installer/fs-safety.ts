@@ -1,7 +1,7 @@
 import { realpath } from "node:fs/promises";
 import path from "node:path";
 
-import { isSafeRelativePath } from "@anhara/core";
+import { isSafeRelativePath } from "@loengo/core";
 
 export class UnsafePathError extends Error {
   override name = "UnsafePathError";

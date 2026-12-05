@@ -19,7 +19,7 @@ from redis.exceptions import RedisError
 
 from app.core.config import get_settings
 
-log = logging.getLogger("anhara.ratelimit")
+log = logging.getLogger("loengo.ratelimit")
 
 
 class Limiter(Protocol):

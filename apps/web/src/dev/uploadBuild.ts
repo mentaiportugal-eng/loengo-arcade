@@ -2,7 +2,7 @@
  * Upload de uma build diretamente do browser para o object storage (multipart S3):
  * a API só cria o upload e assina URLs; os bytes nunca passam pela API.
  */
-import type { Schemas } from "@anhara/api-client";
+import type { Schemas } from "@loengo/api-client";
 
 import { api } from "../api";
 
@@ -37,7 +37,7 @@ async function putPart(url: string, body: Blob, signal?: AbortSignal): Promise<v
 // um novo envio do MESMO ficheiro (mesma release, versão, nome, tamanho e data) continua
 // a partir das partes que o storage já recebeu.
 
-const RESUME_KEY = "anhara.pending-uploads.v1";
+const RESUME_KEY = "loengo.pending-uploads.v1";
 
 function fingerprint(releaseId: string, version: string, file: File): string {
   return [releaseId, version, file.name, file.size, file.lastModified].join("|");

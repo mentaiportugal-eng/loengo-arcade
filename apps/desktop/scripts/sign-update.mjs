@@ -49,7 +49,7 @@ const canonical = (v) =>
       : JSON.stringify(v);
 
 const statement = Buffer.from(
-  canonical({ schema: 1, product: "anhara-launcher", version: values.version.replace(/^v/, ""), files }),
+  canonical({ schema: 1, product: "loengo-launcher", version: values.version.replace(/^v/, ""), files }),
 );
 const key = createPrivateKey(pem);
 if (key.asymmetricKeyType !== "ed25519") throw new Error("a chave tem de ser Ed25519");

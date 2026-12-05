@@ -1,4 +1,4 @@
-# AnharaArcade
+# Loengo
 
 Plataforma de jogos online para criadores angolanos: jogos **Web** (jogáveis no
 browser e no launcher), **Desktop** (instaláveis via launcher) e **Mobile**
@@ -15,6 +15,7 @@ browser e no launcher), **Desktop** (instaláveis via launcher) e **Mobile**
 | 4a | Rate limiting, auditoria, builds web públicas só após aprovação (+ preview assinado), uploads retomáveis, métricas para criadores, logs com request id | ✅ |
 | Deploy | Docker Compose de produção (Caddy + HTTPS automático, TLS on-demand por jogo), imagens, backups, workflow de release | ✅ |
 | 4b | Auto-update do launcher com declaração assinada e canais estável/beta, canais beta de jogos, Job Objects (Windows), Sentry/OpenTelemetry opcionais | ✅ |
+| Preços | Jogos grátis ou pagos (Kwanza), compra por Multicaixa Express (ProxyPay OPG), acesso protegido a jogos Web pagos | ✅ |
 
 ## Produção
 
@@ -27,7 +28,7 @@ Ver **[docs/deployment.md](docs/deployment.md)**: arquitetura, DNS, primeira ins
 ```
 apps/
   api/        FastAPI + SQLAlchemy 2 + Alembic (Python, gerido com uv)
-    app/modules/   auth · catalog · library · sessions · builds · launcher · creator · admin
+    app/modules/   auth · catalog · hub · library · commerce · sessions · builds · launcher · creator · admin
     app/worker/    processamento de uploads (fila em Postgres, ClamAV, publicação)
     scripts/       seed_dev · publish_web_build · publish_desktop_build · gen_signing_key · export_openapi
     samples/       jogo web (Kianda Catch) e build Linux de teste (Kalunga Quest)
@@ -36,11 +37,12 @@ apps/
 packages/
   core/       Domínio partilhado: manifesto de builds, caminhos seguros, deteção de SO, IPC
   api-client/ Cliente TS tipado, GERADO a partir do OpenAPI da API
-  ui/         Componentes React partilhados entre web e desktop
+  ui/         Baga System: tokens/CSS, layout de 3 colunas, cartões, badges e páginas partilhadas
+              (hub, estúdios, comunidade) + abstração de runtime web/desktop
 infra/
   prod/                compose de produção, Caddyfile, edge.Dockerfile, scripts (init, backup)
   docker-compose.yml   Postgres 18 · Redis 8 · SeaweedFS (S3) · Caddy (CDN de jogos) · ClamAV
-  caddy/Caddyfile      <slug>.play.localhost:8080 → bucket anhara-play
+  caddy/Caddyfile      <slug>.play.localhost:8080 → bucket loengo-play
   keys/                Chave Ed25519 de dev que assina manifestos (gerada, nunca versionada)
 ```
 
@@ -68,7 +70,7 @@ pnpm dev:web        # http://localhost:5173
 pnpm dev:desktop    # launcher Electron
 ```
 
-Login de desenvolvimento: `dev@anhara.local` / `anhara-dev-password`.
+Login de desenvolvimento: `dev@loengo.local` / `loengo-dev-password`.
 
 Jogos de exemplo:
 - **Kianda Catch** (Web): jogável em `/play/kianda-catch`, servido em `http://kianda-catch.play.localhost:8080/<build_id>/`
@@ -81,7 +83,7 @@ Fluxo: **estúdio → jogo (rascunho) → plataformas → builds → submeter �
 
 | Passo | Como |
 |---|---|
-| Upload | O browser envia o `.zip` **diretamente** para o bucket privado `anhara-uploads` em partes de 16 MB (multipart S3, URLs pré-assinados pedidos por lote, nova tentativa por parte). A API nunca recebe os bytes. |
+| Upload | O browser envia o `.zip` **diretamente** para o bucket privado `loengo-uploads` em partes de 16 MB (multipart S3, URLs pré-assinados pedidos por lote, nova tentativa por parte). A API nunca recebe os bytes. |
 | Conclusão | A API conclui o multipart com as partes que o storage recebeu e confirma o tamanho declarado. Se não coincidir, o upload é rejeitado e apagado. |
 | Worker | `pnpm dev:worker`. A fila é a própria tabela `build_uploads` (`FOR UPDATE SKIP LOCKED`), pelo que pode haver vários workers. Jobs de um worker que morreu são retomados após timeout; até 3 tentativas. |
 | Antivírus | O zip inteiro passa pelo ClamAV (`clamd`, protocolo INSTREAM). Com malware, o upload é rejeitado com a assinatura detetada e não se publica nada. |
@@ -94,7 +96,7 @@ Regras:
 - Cada versão é única por plataforma.
 - Uploads não concluídos expiram ao fim de 48 h.
 
-Com `ANHARA_SCANNER=none` (dev sem ClamAV), as builds ficam com `scan_status=pending`, marcadas como "não verificado" na revisão.
+Com `LOENGO_SCANNER=none` (dev sem ClamAV), as builds ficam com `scan_status=pending`, marcadas como "não verificado" na revisão.
 
 ## Produção: proteções da Fase 4a
 
@@ -105,7 +107,52 @@ Com `ANHARA_SCANNER=none` (dev sem ClamAV), as builds ficam com `scan_status=pen
 | Builds web por aprovar | Ficam no bucket **privado**; só a aprovação as copia para o CDN público. Criador e admin testam-nas no serviço `app.preview`: outra origem, sem rotas da API, com token HMAC de 1 h e acesso apenas aos ficheiros do inventário da build. |
 | Uploads retomáveis | O browser guarda o upload em curso por ficheiro. Ao reenviar o mesmo ficheiro (mesmo depois de recarregar a página), pergunta à API que partes o storage já tem e envia só as que faltam. Uploads abandonados podem ser cancelados, o que liberta a versão. |
 | Métricas | `GET /v1/dev/games/{id}/stats?days=30`: sessões, jogadores, tempo, clientes, bibliotecas, cliques para lojas e evolução diária. Só agregados, nunca dados pessoais dos jogadores. |
-| Logs | `X-Request-ID` em todas as respostas (aceita o do proxy, se válido), log de acesso com duração e `ANHARA_LOG_FORMAT=json` para agregadores. |
+| Logs | `X-Request-ID` em todas as respostas (aceita o do proxy, se válido), log de acesso com duração e `LOENGO_LOG_FORMAT=json` para agregadores. |
+
+## Interface: Baga System
+
+Design system partilhado (`@loengo/ui`, `import "@loengo/ui/baga.css"`): tema escuro `#141418`/`#1A1A20`,
+roxo `#9333EA`, ciano `#22D3EE`, dourado `#FBBF24`, verde `#10B981`, Inter (incluída no bundle, sem CDN,
+compatível com a CSP `font-src 'self'`). Layout de 3 colunas: navegação (240px) · conteúdo · atividade.
+
+- **Mesmo React na web e no launcher.** As páginas partilhadas pedem ações a um `LoengoRuntime`
+  (`playWeb`, `install`, `launch`, jogos instalados, downloads). Na web, jogar abre `/play/<slug>`
+  (iframe sandbox) e não há instalação; no launcher, tudo passa pelo IPC validado do processo main.
+  O renderer só envia slugs/ids: URLs de download, caminhos e tokens nunca chegam à UI.
+- **Navegação** por caminhos comuns (`/`, `/library`, `/studios`, `/games/<slug>`): react-router na
+  web, histórico em memória no launcher (`LinkProvider`).
+- **Badges**: `Instalado`, `SHA-256 Verificado` (todos os ficheiros conferidos contra o manifesto
+  assinado na instalação), `Pronto para Web`, `Na Nuvem` (Desktop por instalar), `Lojas Mobile`, preço.
+- **Hub** (`GET /v1/hub`): destaque da semana (mais jogado, ou o mais recente), "Em Alta" e feed de
+  atividade. Só eventos públicos do catálogo e contagens agregadas: nenhum dado de jogadores.
+  `GET /v1/studios` lista estúdios com jogos publicados; `GET /v1/games?studio=<slug>` filtra.
+- `VITE_LAUNCHER_DOWNLOAD_URL` (web, opcional): link "Obter o Launcher".
+
+## Tempo de jogo
+
+Como numa consola, cada jogador vê quanto jogou: total, por jogo (sessões, última vez, "a jogar
+agora") e por dia (`GET /v1/me/playtime?days=7&tz=Africa/Luanda`, privado). Página "Tempo de Jogo"
+na web e no launcher, linha "Jogaste X" na página de cada jogo e horas no cartão de perfil.
+
+- **Fonte única: `play_sessions`.** Conta qualquer jogo aberto (browser, janela do launcher, jogo
+  instalado), esteja ou não na biblioteca, e não se perde ao remover/readicionar o jogo.
+- **Sem tempos declarados pelo cliente:** a duração vem do servidor (início → fim, ou → último
+  heartbeat se a sessão cair). Um crash não infla o tempo.
+- **Resiliente:** se a rede falhar ou o PC suspender mais do que o timeout (180 s), o cliente abre
+  uma sessão nova assim que volta e continua a contar; só o tempo offline fica de fora.
+- Dias calculados no fuso do jogador (uma sessão que passa a meia-noite conta nos dois dias).
+
+## Jogos grátis e pagos
+
+| Tema | Como |
+|---|---|
+| Preço | `games.price_minor` em cêntimos de Kwanza (0 = grátis; pago: mín. 50 Kz). O criador define-o no portal enquanto o jogo está em rascunho. |
+| Compra | `POST /v1/games/{id}/orders` com o número Multicaixa Express → o jogador confirma na app → a web/launcher consulta `GET /v1/orders/{id}`. Pago = entrada na biblioteca (`source=purchase`) e evento de auditoria `order.paid`. |
+| Confirmação | O backend nunca confia no cliente nem no corpo do callback (não autenticado): cada callback e cada consulta perguntam o estado à ProxyPay com a chave da API e verificam o valor. Uma encomenda pendente por jogador e jogo; o id da encomenda é a `Idempotency-Key`. |
+| Dados | Só se guarda o número mascarado (`9•••••789`). |
+| Posse | Instalar (manifesto/downloads) exige o jogo na biblioteca; jogos pagos só lá entram por compra (402 `payment_required`). O dono do estúdio tem acesso sem pagar. |
+| Web pagos | As builds ficam no bucket privado. `GET /v1/games/{slug}/play` dá a quem tem o jogo um URL assinado `https://<slug>.<PLAY_DOMAIN>/~p/<token>/…` (6 h, por jogador e build), servido pelo `app.preview` só com ficheiros do inventário. Mudar o preço move as builds entre os buckets. |
+| Dev | `LOENGO_PAYMENTS_PROVIDER=simulated` (omissão fora de produção) imita o sandbox: `900000000` aceita após ~3 s, `900003000` recusa, `900002004` expira; qualquer outro número é recusado. |
 
 ## Publicar uma build Web (CLI de admin)
 
@@ -115,7 +162,7 @@ uv --directory apps/api run python -m scripts.publish_web_build \
 ```
 
 A build é validada (caminhos, symlinks, zip bombs, tamanhos), enviada para
-`anhara-play/<slug>/<build_id>/` e ativada. Opções: `--entry`, `--no-activate`, `--coi`.
+`loengo-play/<slug>/<build_id>/` e ativada. Opções: `--entry`, `--no-activate`, `--coi`.
 
 ## Publicar uma build Desktop (CLI de admin)
 
@@ -125,7 +172,7 @@ uv --directory apps/api run python -m scripts.publish_desktop_build \
   --exe bin/kalunga-quest --arg=--launcher path/para/build      # zip ou diretório
 ```
 
-Os ficheiros vão para o bucket privado `anhara-builds`. O manifesto (ficheiros, tamanhos,
+Os ficheiros vão para o bucket privado `loengo-builds`. O manifesto (ficheiros, tamanhos,
 SHA-256, executável, argumentos) é assinado com Ed25519 e o launcher só instala manifestos
 assinados por uma chave embutida no seu build.
 
@@ -196,8 +243,8 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build   # TypeScript
 pnpm api:lint && pnpm api:test                            # Python
 ```
 
-Os testes da API que precisam de base de dados correm quando `ANHARA_TEST_DATABASE_URL`
-está definido (`pnpm api:test` usa a BD `anhara_test` do docker-compose).
+Os testes da API que precisam de base de dados correm quando `LOENGO_TEST_DATABASE_URL`
+está definido (`pnpm api:test` usa a BD `loengo_test` do docker-compose).
 
 ## Fluxo de contrato API → TypeScript
 
@@ -208,5 +255,5 @@ está definido (`pnpm api:test` usa a BD `anhara_test` do docker-compose).
 ## Empacotar o launcher
 
 ```bash
-pnpm --filter @anhara/desktop package     # instaladores em apps/desktop/release/
+pnpm --filter @loengo/desktop package     # instaladores em apps/desktop/release/
 ```

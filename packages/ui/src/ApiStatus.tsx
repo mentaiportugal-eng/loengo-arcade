@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import type { ApiClient } from "@anhara/api-client";
+import type { ApiClient } from "@loengo/api-client";
 
 type State =
   | { kind: "loading" }

@@ -1,10 +1,12 @@
 import { hostname } from "node:os";
 import path from "node:path";
 
-import { IPC_CHANNELS, type LauncherEvent } from "@anhara/core/ipc";
+import { IPC_CHANNELS, type LauncherEvent } from "@loengo/core/ipc";
 import { app, BrowserWindow } from "electron";
 
 import { AuthService } from "./auth/auth-service";
+import { createOsAuthenticator } from "./auth/os-auth";
+import { SavedLoginService } from "./auth/saved-login";
 import { TokenStore } from "./auth/token-store";
 import { dataDirOverride, isE2E, TRUSTED_MANIFEST_KEYS, UPDATE_FEED, UPDATE_KEYS } from "./env";
 import { applyGlobalHardening } from "./hardening";
@@ -13,7 +15,7 @@ import workerPath from "./installer/worker?modulePath";
 import { registerIpcHandlers } from "./ipc";
 import { initObservability } from "./observability";
 import { InstallsStore } from "./library/installs-store";
-import { createMainWindow } from "./main-window";
+import { createMainWindow, forwardWindowState } from "./main-window";
 import { registerAppProtocol, registerAppSchemePrivileges } from "./protocol";
 import { GameRunner } from "./runner/game-runner";
 import { LaunchService } from "./runner/launch-service";
@@ -48,8 +50,16 @@ if (!app.requestSingleInstanceLock()) {
     await store.load();
     const auth = new AuthService(
       new TokenStore(path.join(dataDir, "session.bin"), !isE2E()),
-      `AnharaArcade @ ${hostname()}`.slice(0, 120),
+      `Loengo @ ${hostname()}`.slice(0, 120),
     );
+    const settings = new SettingsStore(path.join(dataDir, "settings.json"));
+    await settings.load();
+    const savedLogin = new SavedLoginService({
+      auth,
+      settings,
+      secrets: new TokenStore(path.join(dataDir, "saved-login.bin"), !isE2E()),
+      osAuth: createOsAuthenticator(),
+    });
     const runner = new GameRunner();
     const installs = new InstallManager({
       store,
@@ -70,8 +80,6 @@ if (!app.requestSingleInstanceLock()) {
       emit,
     });
 
-    const settings = new SettingsStore(path.join(dataDir, "settings.json"));
-    await settings.load();
     const updater = new LauncherUpdater({
       feed: UPDATE_FEED,
       keys: UPDATE_KEYS,
@@ -81,12 +89,19 @@ if (!app.requestSingleInstanceLock()) {
 
     registerAppProtocol(path.join(__dirname, "../renderer"));
     applyGlobalHardening();
-    registerIpcHandlers({ auth, installs, store, runner, launcher, updater });
-    mainWindow = createMainWindow();
-    mainWindow.on("closed", () => (mainWindow = null));
+    registerIpcHandlers({ auth, savedLogin, installs, store, runner, launcher, updater });
+    const openMainWindow = () => {
+      const win = createMainWindow();
+      forwardWindowState(win, emit);
+      win.on("closed", () => {
+        if (mainWindow === win) mainWindow = null;
+      });
+      return win;
+    };
+    mainWindow = openMainWindow();
 
     app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) mainWindow = createMainWindow();
+      if (BrowserWindow.getAllWindows().length === 0) mainWindow = openMainWindow();
     });
     // Os jogos continuam a correr se o launcher fechar (como noutros launchers);
     // as sessões sem heartbeat são fechadas pela API por timeout.

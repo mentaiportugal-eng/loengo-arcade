@@ -24,7 +24,7 @@ const record = (gameId: string, title: string): InstallRecord => ({
 
 describe("InstallsStore", () => {
   it("persiste e recarrega", async () => {
-    const file = path.join(mkdtempSync(path.join(tmpdir(), "anhara-store-")), "installs.json");
+    const file = path.join(mkdtempSync(path.join(tmpdir(), "loengo-store-")), "installs.json");
     const store = new InstallsStore(file);
     await store.load();
     await Promise.all([store.put(record("b", "Zeta")), store.put(record("a", "Alfa"))]);
@@ -38,7 +38,7 @@ describe("InstallsStore", () => {
   });
 
   it("começa vazio se o ficheiro estiver corrompido", async () => {
-    const file = path.join(mkdtempSync(path.join(tmpdir(), "anhara-store-")), "installs.json");
+    const file = path.join(mkdtempSync(path.join(tmpdir(), "loengo-store-")), "installs.json");
     writeFileSync(file, "{ not json");
     const store = new InstallsStore(file);
     await store.load();

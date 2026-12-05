@@ -1,17 +1,16 @@
 import { useState } from "react";
-import { Navigate } from "react-router";
 
 import { api } from "../api";
-import { useAuth } from "../auth/AuthProvider";
 import { useAsync } from "../hooks/useAsync";
+import { AdminGate } from "./AdminGate";
 import { apiDetail, errorText, label } from "./labels";
 
 export function AdminReviewPage() {
-  const { user, ready } = useAuth();
-  if (!ready) return <p>A carregar…</p>;
-  if (!user) return <Navigate to="/login?next=%2Fadmin%2Freview" replace />;
-  if (user.role !== "admin") return <p role="alert">Acesso reservado a administradores.</p>;
-  return <ReviewQueue />;
+  return (
+    <AdminGate>
+      <ReviewQueue />
+    </AdminGate>
+  );
 }
 
 function ReviewQueue() {

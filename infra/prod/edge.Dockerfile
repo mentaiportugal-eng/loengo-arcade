@@ -13,7 +13,7 @@ COPY apps/desktop/package.json apps/desktop/
 COPY packages/core/package.json packages/core/
 COPY packages/api-client/package.json packages/api-client/
 COPY packages/ui/package.json packages/ui/
-RUN pnpm install --frozen-lockfile --filter "@anhara/web..."
+RUN pnpm install --frozen-lockfile --filter "@loengo/web..."
 COPY packages ./packages
 COPY apps/web ./apps/web
 ARG VITE_API_URL
@@ -21,7 +21,7 @@ ARG VITE_API_URL
 ARG VITE_SENTRY_DSN=
 ARG VITE_APP_VERSION=
 RUN test -n "$VITE_API_URL" || (echo "VITE_API_URL build arg is required" && exit 1)
-RUN pnpm --filter @anhara/web build
+RUN pnpm --filter @loengo/web build
 
 FROM caddy:2.11.9-alpine
 COPY infra/prod/Caddyfile /etc/caddy/Caddyfile

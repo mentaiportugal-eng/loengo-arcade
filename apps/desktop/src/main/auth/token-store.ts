@@ -1,11 +1,11 @@
 /**
- * Persistência do refresh token cifrada pelo SO (safeStorage):
- * DPAPI no Windows, Keychain no macOS, libsecret/kwallet no Linux.
+ * Segredos cifrados pelo SO (safeStorage): DPAPI no Windows, Keychain no macOS,
+ * libsecret/kwallet no Linux. Usado para o refresh token e para a palavra-passe guardada.
  *
- * Se o SO não oferecer cifra real (Linux com backend "basic_text"), o token NÃO é
- * guardado em disco: o utilizador volta a entrar quando reabrir o launcher.
+ * Se o SO não oferecer cifra real (Linux com backend "basic_text"), NADA é guardado em
+ * disco: o utilizador volta a entrar quando reabrir o launcher.
  */
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { access, readFile, rm, writeFile } from "node:fs/promises";
 
 import { safeStorage } from "electron";
 
@@ -18,6 +18,15 @@ export class TokenStore {
   canPersist(): boolean {
     if (!this.enabled || !safeStorage.isEncryptionAvailable()) return false;
     return process.platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text";
+  }
+
+  /** Há um segredo guardado (sem o decifrar). */
+  async exists(): Promise<boolean> {
+    if (!this.canPersist()) return false;
+    return access(this.file).then(
+      () => true,
+      () => false,
+    );
   }
 
   async load(): Promise<string | null> {

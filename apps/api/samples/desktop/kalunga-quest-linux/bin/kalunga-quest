@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
-# Kalunga Quest (build de teste Linux) — exercita o launcher:
+# Kalunga Quest (build de exemplo Linux para o launcher Loengo).
+#
+# Com sessão gráfica e Python 3 + GTK 4 do sistema: abre a janela do jogo (data/kalunga.py).
+# Sem isso, ou com --headless (testes/CI): corre sem janela, a escrever "tick N" no log.
+#
+# Também exercita o launcher:
 # - escreve no stdout/stderr (capturados para o log da sessão);
-# - lê um ficheiro de dados relativo ao executável;
+# - lê ficheiros de dados relativos ao executável;
 # - cria um processo FILHO (o launcher tem de terminar a árvore inteira);
-# - sai com 0 ao receber SIGTERM; `--crash` sai com código 3 (simula um crash).
+# - sai com 0 ao receber SIGTERM ou ao fechar a janela; `--crash` sai com código 3.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 echo "Kalunga Quest $(cat "$here/../data/version.txt") a arrancar (pid $$)"
@@ -16,9 +21,34 @@ if [[ " $* " == *" --crash "* ]]; then
 fi
 
 sleep 3600 &
-echo "processo filho: $!"
-trap 'echo "SIGTERM recebido, a sair"; exit 0' TERM
+child=$!
+echo "processo filho: $child"
 
+game=""
+trap 'echo "SIGTERM recebido, a sair"; [[ -n "$game" ]] && kill "$game" 2>/dev/null; kill "$child" 2>/dev/null; exit 0' TERM
+
+# Python do sistema primeiro: um venv/pyenv no PATH pode não ter o GTK (PyGObject).
+python=""
+if [[ " $* " != *" --headless "* && ( -n "${DISPLAY:-}" || -n "${WAYLAND_DISPLAY:-}" ) ]]; then
+  for candidate in /usr/bin/python3 python3; do
+    if "$candidate" -c 'import gi; gi.require_version("Gtk", "4.0")' 2>/dev/null; then
+      python="$candidate"
+      break
+    fi
+  done
+fi
+
+if [[ -n "$python" ]]; then
+  "$python" "$here/../data/kalunga.py" &
+  game=$!
+  wait "$game"
+  status=$?
+  echo "jogo terminou (código $status)"
+  kill "$child" 2>/dev/null
+  exit "$status"
+fi
+
+echo "sem janela (headless): sem sessão gráfica, sem GTK, ou --headless"
 i=0
 while true; do
   i=$((i + 1))

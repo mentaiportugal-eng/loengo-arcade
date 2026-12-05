@@ -8,13 +8,13 @@
  * ficheiros de um release não consegue, sem essa chave, pôr launchers a instalar outra coisa.
  *
  *   update-signature.json = { statement: base64(JSON canónico), sig, key_id }
- *   statement = { schema: 1, product: "anhara-launcher", version, files: [{ name, sha512 }] }
+ *   statement = { schema: 1, product: "loengo-launcher", version, files: [{ name, sha512 }] }
  */
 import { z } from "zod";
 
 import { ManifestError, verifySignedBytes, type TrustedKeys } from "../installer/manifest";
 
-export const PRODUCT = "anhara-launcher";
+export const PRODUCT = "loengo-launcher";
 
 const EnvelopeSchema = z.object({
   statement: z.string().min(1).max(1_000_000),

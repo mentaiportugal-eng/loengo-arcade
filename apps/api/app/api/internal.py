@@ -20,7 +20,7 @@ router = APIRouter(prefix="/internal", include_in_schema=False)
 
 
 def play_domain_suffix(template: str) -> str:
-    """'https://{slug}.play.anhara.ao' → '.play.anhara.ao'."""
+    """'https://{slug}.play.loengo.ao' → '.play.loengo.ao'."""
     host = urlsplit(template.replace("{slug}", "x")).hostname or ""
     return host[2:] if host.startswith("x.") else ""
 

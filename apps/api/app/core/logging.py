@@ -2,7 +2,7 @@
 
 - RequestIdMiddleware: aceita um X-Request-ID válido vindo do proxy ou gera um novo,
   devolve-o na resposta e torna-o disponível a todos os logs do pedido.
-- ANHARA_LOG_FORMAT=json → uma linha JSON por evento (para agregadores de logs).
+- LOENGO_LOG_FORMAT=json → uma linha JSON por evento (para agregadores de logs).
 """
 
 import json
@@ -19,7 +19,7 @@ from app.core.observability import current_trace_id
 
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 _VALID_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
-access_log = logging.getLogger("anhara.access")
+access_log = logging.getLogger("loengo.access")
 
 
 class RequestIdFilter(logging.Filter):

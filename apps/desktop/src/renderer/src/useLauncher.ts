@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import type { GameRunState, InstalledGame, LauncherEvent } from "@anhara/core";
+import type { GameRunState, InstalledGame, LauncherEvent } from "@loengo/core";
 
 export interface InstallProgress {
   phase: "preparing" | "downloading" | "finalizing";
@@ -30,11 +30,11 @@ export function useLauncher() {
     });
   }, []);
 
-  const refresh = useCallback(() => window.anhara.games.installed().then(apply), [apply]);
+  const refresh = useCallback(() => window.loengo.games.installed().then(apply), [apply]);
 
   useEffect(() => {
-    void window.anhara.games.installed().then(apply);
-    return window.anhara.onEvent((event: LauncherEvent) => {
+    void window.loengo.games.installed().then(apply);
+    return window.loengo.onEvent((event: LauncherEvent) => {
       switch (event.type) {
         case "install-progress":
           setProgress((p) => ({ ...p, [event.slug]: event }));
@@ -49,7 +49,7 @@ export function useLauncher() {
           setRunState((s) => ({ ...s, [event.gameId]: event.state }));
           break;
         case "installs-changed":
-          void window.anhara.games.installed().then(apply);
+          void window.loengo.games.installed().then(apply);
           break;
       }
     });

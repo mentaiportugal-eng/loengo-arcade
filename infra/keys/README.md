@@ -20,7 +20,7 @@ O comando:
 ## Produção
 
 - A chave privada vive num gestor de segredos/KMS. A API recebe o caminho em
-  `ANHARA_MANIFEST_SIGNING_KEY_PATH` e o id em `ANHARA_MANIFEST_SIGNING_KEY_ID`.
+  `LOENGO_MANIFEST_SIGNING_KEY_PATH` e o id em `LOENGO_MANIFEST_SIGNING_KEY_ID`.
 - O CI de release do launcher define `MAIN_VITE_TRUSTED_MANIFEST_KEYS` com as chaves públicas
   de produção. A chave de dev nunca entra num build de produção.
 - Para rodar a chave:

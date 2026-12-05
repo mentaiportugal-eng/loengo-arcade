@@ -22,12 +22,12 @@ jobs:
       postgres:
         image: postgres:18.7-alpine
         env:
-          POSTGRES_USER: anhara
-          POSTGRES_PASSWORD: anhara
-          POSTGRES_DB: anhara_test
+          POSTGRES_USER: loengo
+          POSTGRES_PASSWORD: loengo
+          POSTGRES_DB: loengo_test
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U anhara -d anhara_test"
+          --health-cmd "pg_isready -U loengo -d loengo_test"
           --health-interval 5s --health-timeout 3s --health-retries 10
       redis:
         image: redis:8.8-alpine
@@ -36,9 +36,9 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 3s --health-retries 10
     env:
-      ANHARA_ENV: test
-      ANHARA_TEST_REDIS_URL: redis://localhost:6379/15
-      ANHARA_TEST_DATABASE_URL: postgresql+asyncpg://anhara:anhara@localhost:5432/anhara_test
+      LOENGO_ENV: test
+      LOENGO_TEST_REDIS_URL: redis://localhost:6379/15
+      LOENGO_TEST_DATABASE_URL: postgresql+asyncpg://loengo:loengo@localhost:5432/loengo_test
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v7
@@ -77,15 +77,15 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @anhara/desktop... typecheck
-      - run: pnpm --filter @anhara/desktop test
+      - run: pnpm --filter @loengo/desktop... typecheck
+      - run: pnpm --filter @loengo/desktop test
 
   images:
     name: Imagens de produção (build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: docker build -f apps/api/Dockerfile -t anhara-api:ci .
-      - run: docker build -f infra/prod/edge.Dockerfile --build-arg VITE_API_URL=https://api.example.ao -t anhara-edge:ci .
+      - run: docker build -f apps/api/Dockerfile -t loengo-api:ci .
+      - run: docker build -f infra/prod/edge.Dockerfile --build-arg VITE_API_URL=https://api.example.ao -t loengo-edge:ci .
       - name: A imagem da API arranca e importa a app
-        run: docker run --rm -e ANHARA_ENV=test anhara-api:ci python -c "import app.main, app.preview, app.worker.jobs"
+        run: docker run --rm -e LOENGO_ENV=test loengo-api:ci python -c "import app.main, app.preview, app.worker.jobs"

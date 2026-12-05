@@ -42,7 +42,7 @@ def main() -> None:
     parser.add_argument("--force", action="store_true", help="substituir a chave existente")
     args = parser.parse_args()
     if get_settings().env == "prod":
-        sys.exit("refusing to generate keys with ANHARA_ENV=prod (use a KMS/secret manager)")
+        sys.exit("refusing to generate keys with LOENGO_ENV=prod (use a KMS/secret manager)")
     public = ensure_dev_signing_key(force=args.force)
     print(f"key_id={get_settings().manifest_signing_key_id} public={public}")
     print(f"launcher config written to {DESKTOP_ENV}")

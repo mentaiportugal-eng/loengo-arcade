@@ -1,6 +1,6 @@
 import { createPublicKey, verify, type KeyObject } from "node:crypto";
 
-import { GameManifestSchema, SignedManifestSchema, type GameManifest, type SignedManifest } from "@anhara/core";
+import { GameManifestSchema, SignedManifestSchema, type GameManifest, type SignedManifest } from "@loengo/core";
 
 /** key_id → chave pública Ed25519 crua (32 bytes) em base64. */
 export type TrustedKeys = Readonly<Record<string, string>>;

@@ -1,4 +1,4 @@
-import type { GameManifest } from "@anhara/core";
+import type { GameManifest } from "@loengo/core";
 
 import { resolveInside } from "./fs-safety";
 

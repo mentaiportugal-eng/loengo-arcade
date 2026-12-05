@@ -1,7 +1,7 @@
 [project]
-name = "anhara-api"
+name = "loengo-api"
 version = "0.1.0"
-description = "AnharaArcade backend API"
+description = "Loengo backend API"
 requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.20.1",

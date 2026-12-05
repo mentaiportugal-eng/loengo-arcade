@@ -12,7 +12,7 @@ export function initObservability(): void {
   void import("@sentry/react").then((Sentry) => {
     Sentry.init({
       dsn: DSN,
-      release: import.meta.env.VITE_APP_VERSION ? `anhara@${import.meta.env.VITE_APP_VERSION}` : undefined,
+      release: import.meta.env.VITE_APP_VERSION ? `loengo@${import.meta.env.VITE_APP_VERSION}` : undefined,
       environment: import.meta.env.MODE,
       // Tudo o que pode identificar o jogador ou conter tokens fica de fora.
       dataCollection: {

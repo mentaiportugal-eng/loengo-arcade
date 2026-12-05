@@ -5,7 +5,7 @@
  * - Refresh token: cookie httpOnly (Path=/v1/auth) gerido pelo browser.
  * - Refresh "single-flight": pedidos concorrentes partilham o mesmo refresh.
  */
-import type { ApiClient, Schemas } from "@anhara/api-client";
+import type { ApiClient, Schemas } from "@loengo/api-client";
 
 export type User = Schemas["UserOut"];
 type TokenOut = Schemas["TokenOut"];

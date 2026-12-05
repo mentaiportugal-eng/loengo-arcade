@@ -18,14 +18,15 @@ function waitExit(runner: GameRunner): Promise<ExitInfo> {
 describe.runIf(unix)("GameRunner (Linux/macOS)", () => {
   it("lança, captura logs e termina a árvore de processos inteira", async () => {
     const runner = new GameRunner();
-    const logDir = mkdtempSync(path.join(tmpdir(), "anhara-logs-"));
+    const logDir = mkdtempSync(path.join(tmpdir(), "loengo-logs-"));
     const states: string[] = [];
     runner.on("state", (_id, s) => states.push(s));
 
     await runner.launch({
       gameId: "g1",
       executable: path.join(SAMPLE, "bin/kalunga-quest"),
-      args: ["--launcher"],
+      // --headless: sem janela, mesmo que a máquina de testes tenha sessão gráfica.
+      args: ["--launcher", "--headless"],
       cwd: SAMPLE,
       logDir,
     });
@@ -39,8 +40,8 @@ describe.runIf(unix)("GameRunner (Linux/macOS)", () => {
     expect(states).toEqual(["starting", "running", "stopped"]);
 
     const log = readFileSync(info.logFile, "utf8");
-    expect(log).toContain("Kalunga Quest 1.0.0 a arrancar");
-    expect(log).toContain("args: --launcher");
+    expect(log).toMatch(/Kalunga Quest \d+\.\d+\.\d+ a arrancar/);
+    expect(log).toContain("args: --launcher --headless");
     const childPid = Number(/processo filho: (\d+)/.exec(log)?.[1]);
     expect(childPid).toBeGreaterThan(0);
     await new Promise((r) => setTimeout(r, 200));
@@ -57,7 +58,7 @@ describe.runIf(unix)("GameRunner (Linux/macOS)", () => {
       executable: path.join(SAMPLE, "bin/kalunga-quest"),
       args: ["--crash"],
       cwd: SAMPLE,
-      logDir: mkdtempSync(path.join(tmpdir(), "anhara-logs-")),
+      logDir: mkdtempSync(path.join(tmpdir(), "loengo-logs-")),
     });
     const info = await exited;
     expect(info.state).toBe("crashed");
@@ -66,7 +67,7 @@ describe.runIf(unix)("GameRunner (Linux/macOS)", () => {
 
   it("recusa lançar o mesmo jogo duas vezes e falha em executáveis inexistentes", async () => {
     const runner = new GameRunner();
-    const logDir = mkdtempSync(path.join(tmpdir(), "anhara-logs-"));
+    const logDir = mkdtempSync(path.join(tmpdir(), "loengo-logs-"));
     await expect(
       runner.launch({ gameId: "g3", executable: "/nao/existe", args: [], cwd: SAMPLE, logDir }),
     ).rejects.toThrow();
@@ -86,7 +87,7 @@ describe("gameEnvironment", () => {
       ELECTRON_RUN_AS_NODE: "1",
       NODE_OPTIONS: "--require evil.js",
       MAIN_VITE_TRUSTED_MANIFEST_KEYS: "{}",
-      ANHARA_DATA_DIR: "/tmp",
+      LOENGO_DATA_DIR: "/tmp",
     });
     expect(env).toEqual({ PATH: "/usr/bin", HOME: "/home/x" });
   });

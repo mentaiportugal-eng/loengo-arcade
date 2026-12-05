@@ -1,21 +1,18 @@
-import { Link, Navigate } from "react-router";
+import { Link } from "react-router";
 
 import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
+import { LoginRequired } from "./AuthPages";
+import { GameAccessList } from "./GameAccess";
 import { useAsync } from "../hooks/useAsync";
-import { PlatformBadges } from "./PlatformBadges";
+import { formatPlaytime } from "@loengo/core";
+import { EmptyState, GameGrid, GameGridSkeleton } from "@loengo/ui";
 
-function formatPlaytime(seconds: number): string {
-  if (seconds < 60) return seconds > 0 ? "< 1 min" : "—";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} min`;
-  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-}
 
 export function LibraryPage() {
   const { user, ready } = useAuth();
   if (!ready) return <p>A carregar…</p>;
-  if (!user) return <Navigate to="/login?next=%2Flibrary" replace />;
+  if (!user) return <LoginRequired message="Entra para veres a tua biblioteca." />;
   return <LibraryList />;
 }
 
@@ -26,22 +23,34 @@ function LibraryList() {
     return data;
   }, []);
 
-  if (state.status === "loading") return <p>A carregar…</p>;
+  if (state.status === "loading") return <GameGridSkeleton count={4} />;
   if (state.status === "error") return <p role="alert">Não foi possível carregar a biblioteca.</p>;
 
   return (
     <section>
-      <h1>Biblioteca</h1>
+      <div className="page-head">
+        <h1>Biblioteca</h1>
+        <span className="subtle">{state.data.length === 1 ? "1 jogo" : `${state.data.length} jogos`}</span>
+      </div>
       {state.data.length === 0 ? (
-        <p>
-          A tua biblioteca está vazia. <Link to="/">Explora o catálogo</Link>.
-        </p>
+        <EmptyState
+          title="Ainda não guardaste jogos"
+          action={
+            <Link to="/" className="btn btn-primary">
+              Explorar jogos
+            </Link>
+          }
+        >
+          Os jogos que adicionas, compras ou jogas aparecem aqui, com o teu tempo de jogo.
+        </EmptyState>
       ) : (
+        <>
+        <GameGrid games={state.data.map((e) => e.game)} />
+        <h2 className="baga-section">Tempo de jogo</h2>
         <table>
           <thead>
             <tr>
               <th>Jogo</th>
-              <th>Plataformas</th>
               <th>Tempo de jogo</th>
               <th>Última vez</th>
             </tr>
@@ -52,16 +61,15 @@ function LibraryList() {
                 <td>
                   <Link to={`/games/${entry.game.slug}`}>{entry.game.title}</Link>
                 </td>
-                <td>
-                  <PlatformBadges platforms={entry.game.platforms} />
-                </td>
                 <td>{formatPlaytime(entry.total_playtime_s)}</td>
                 <td>{entry.last_played_at ? new Date(entry.last_played_at).toLocaleString("pt-AO") : "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        </>
       )}
+      <GameAccessList />
     </section>
   );
 }

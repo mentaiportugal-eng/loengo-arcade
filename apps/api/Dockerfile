@@ -1,6 +1,6 @@
 # Imagem única para API, worker e preview (muda só o comando).
 # Build (a partir da raiz do repositório):
-#   docker build -f apps/api/Dockerfile -t anhara-api .
+#   docker build -f apps/api/Dockerfile -t loengo-api .
 
 FROM python:3.14.4-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /bin/uv
@@ -15,15 +15,15 @@ COPY apps/api/app ./app
 COPY apps/api/scripts ./scripts
 
 FROM python:3.14.4-slim
-RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin anhara
+RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin loengo
 WORKDIR /app
 COPY --from=build --chown=root:root /app /app
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    ANHARA_ENV=prod \
-    ANHARA_LOG_FORMAT=json
-USER anhara
+    LOENGO_ENV=prod \
+    LOENGO_LOG_FORMAT=json
+USER loengo
 EXPOSE 8000
 # --proxy-headers: o IP real do cliente vem do proxy de borda (rate limiting, auditoria).
 # Só o proxy alcança este contentor (rede interna), por isso confia-se nos seus headers.

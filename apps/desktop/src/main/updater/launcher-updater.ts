@@ -5,7 +5,7 @@
  * Só corre em apps empacotadas, com feed e chaves de atualização definidos no build
  * (MAIN_VITE_UPDATE_FEED / MAIN_VITE_UPDATE_KEYS). Caso contrário fica "disabled".
  */
-import type { UpdateChannel, UpdaterState } from "@anhara/core/ipc";
+import type { UpdateChannel, UpdaterState } from "@loengo/core/ipc";
 import { app, net } from "electron";
 import { autoUpdater } from "electron-updater";
 

@@ -1,9 +1,10 @@
-import { app, ipcMain, shell, type IpcMainInvokeEvent } from "electron";
+import { app, BrowserWindow, ipcMain, shell, type IpcMainInvokeEvent } from "electron";
 import { z } from "zod";
 
-import { IPC_CHANNELS, type AppInfo, type InstalledGame } from "@anhara/core/ipc";
+import { IPC_CHANNELS, type AppInfo, type InstalledGame } from "@loengo/core/ipc";
 
 import type { AuthService } from "./auth/auth-service";
+import type { SavedLoginService } from "./auth/saved-login";
 import { API_URL, currentOs, devServerUrl } from "./env";
 import { openWebGame } from "./game-window";
 import type { InstallManager } from "./installer/install-manager";
@@ -11,6 +12,7 @@ import type { InstallsStore } from "./library/installs-store";
 import type { GameRunner } from "./runner/game-runner";
 import type { LaunchService } from "./runner/launch-service";
 import type { LauncherUpdater } from "./updater/launcher-updater";
+import { windowState } from "./main-window";
 import { isAllowedExternalUrl, isTrustedRendererUrl } from "./security";
 
 /** Só o frame principal da nossa UI pode invocar comandos. */
@@ -26,6 +28,7 @@ const GameId = z.uuid();
 const Email = z.string().min(3).max(320);
 const Password = z.string().min(1).max(128);
 const DisplayName = z.string().min(1).max(64);
+const LoginOptions = z.object({ rememberEmail: z.boolean(), savePassword: z.boolean() }).strict().optional();
 
 /** Links externos: https, ou o redirect de lojas da própria API (/r/{id}, http em dev). */
 function isAllowedOpenTarget(raw: string): boolean {
@@ -48,15 +51,27 @@ function handle<A extends z.ZodTuple>(channel: string, schema: A, fn: (...args: 
   });
 }
 
+/** Controlo de janela, sem argumentos: atua só sobre a janela de quem pediu. */
+function handleWindow(channel: string, fn: (win: BrowserWindow) => unknown): void {
+  ipcMain.handle(channel, (event, ...raw: unknown[]) => {
+    assertTrustedSender(event);
+    if (raw.length) throw new Error("invalid IPC arguments");
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win) throw new Error("no window");
+    return fn(win);
+  });
+}
+
 export function registerIpcHandlers(deps: {
   auth: AuthService;
+  savedLogin: SavedLoginService;
   installs: InstallManager;
   store: InstallsStore;
   runner: GameRunner;
   launcher: LaunchService;
   updater: LauncherUpdater;
 }): void {
-  const { auth, installs, store, runner, launcher, updater } = deps;
+  const { auth, savedLogin, installs, store, runner, launcher, updater } = deps;
 
   handle(IPC_CHANNELS.getAppInfo, z.tuple([]), (): AppInfo => ({
     appVersion: app.getVersion(),
@@ -73,10 +88,15 @@ export function registerIpcHandlers(deps: {
   });
 
   handle(IPC_CHANNELS.authRestore, z.tuple([]), () => auth.restore());
-  handle(IPC_CHANNELS.authLogin, z.tuple([Email, Password]), (email, password) => auth.login(email, password));
-  handle(IPC_CHANNELS.authRegister, z.tuple([Email, Password, DisplayName]), (email, password, name) =>
-    auth.register(email, password, name),
+  handle(IPC_CHANNELS.authLogin, z.tuple([Email, Password, LoginOptions]), (email, password, options) =>
+    savedLogin.login(email, password, options),
   );
+  handle(IPC_CHANNELS.authRegister, z.tuple([Email, Password, DisplayName, LoginOptions]), (email, password, name, options) =>
+    savedLogin.register(email, password, name, options),
+  );
+  handle(IPC_CHANNELS.authSavedLogin, z.tuple([]), () => savedLogin.info());
+  handle(IPC_CHANNELS.authLoginSaved, z.tuple([]), () => savedLogin.loginSaved());
+  handle(IPC_CHANNELS.authForgetSaved, z.tuple([]), () => savedLogin.forget());
   handle(IPC_CHANNELS.authLogout, z.tuple([]), async () => {
     runner.stopAll();
     await auth.logout();
@@ -112,4 +132,13 @@ export function registerIpcHandlers(deps: {
   });
   handle(IPC_CHANNELS.updaterSetChannel, z.tuple([z.enum(["stable", "beta"])]), (channel) => updater.setChannel(channel));
   handle(IPC_CHANNELS.updaterInstall, z.tuple([]), () => updater.install());
+
+  handleWindow(IPC_CHANNELS.windowState, (win) => windowState(win));
+  handleWindow(IPC_CHANNELS.windowMinimize, (win) => win.minimize());
+  handleWindow(IPC_CHANNELS.windowToggleMaximize, (win) => {
+    if (win.isFullScreen()) win.setFullScreen(false);
+    else if (win.isMaximized()) win.unmaximize();
+    else win.maximize();
+  });
+  handleWindow(IPC_CHANNELS.windowClose, (win) => win.close());
 }

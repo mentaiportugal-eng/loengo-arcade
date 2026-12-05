@@ -1,14 +1,14 @@
 # Dependências locais de desenvolvimento. A API corre fora do Docker (uv run …).
 #   pnpm infra:up   |   pnpm infra:down
-name: anhara
+name: loengo
 
 services:
   postgres:
     image: postgres:18.7-alpine
     environment:
-      POSTGRES_USER: anhara
-      POSTGRES_PASSWORD: anhara
-      POSTGRES_DB: anhara
+      POSTGRES_USER: loengo
+      POSTGRES_PASSWORD: loengo
+      POSTGRES_DB: loengo
     ports:
       - "5432:5432"
     volumes:
@@ -16,7 +16,7 @@ services:
       - postgres-data:/var/lib/postgresql
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U anhara -d anhara"]
+      test: ["CMD-SHELL", "pg_isready -U loengo -d loengo"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -33,7 +33,7 @@ services:
 
   # Object storage S3-compatível (substitui a MinIO, que deixou de publicar imagens).
   # S3 API: http://localhost:8333  ·  Filer UI: http://localhost:8888
-  # Os buckets são criados pelos scripts de publicação. anhara-play tem leitura anónima.
+  # Os buckets são criados pelos scripts de publicação. loengo-play tem leitura anónima.
   storage:
     image: chrislusf/seaweedfs:4.56
     command: >
@@ -54,6 +54,9 @@ services:
       - "8080:8080"
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+    # Jogos pagos: /~p/* vai para o serviço de preview que corre no host (pnpm dev:preview).
+    extra_hosts:
+      - host.docker.internal:host-gateway
     depends_on:
       - storage
 

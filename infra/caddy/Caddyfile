@@ -1,11 +1,11 @@
 # CDN de desenvolvimento para jogos Web.
 #
 #   http://<slug>.play.localhost:8080/<build_id>/index.html
-#     → SeaweedFS  /anhara-play/<slug>/<build_id>/index.html
+#     → SeaweedFS  /loengo-play/<slug>/<build_id>/index.html
 #
 # *.play.localhost resolve para 127.0.0.1 nos browsers modernos e é um SITE diferente de
 # localhost (a plataforma), e cada jogo tem a sua ORIGEM (subdomínio) → storage isolado.
-# Em produção: o mesmo esquema num domínio registável separado (ex.: <slug>.play.anhara-cdn.tld).
+# Em produção: o mesmo esquema num domínio registável separado (ex.: <slug>.play.loengo-cdn.tld).
 {
 	auto_https off
 	admin off
@@ -16,10 +16,17 @@ http://*.play.localhost:8080 {
 	@valid_slug expression `{labels.2}.matches("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")`
 
 	handle @valid_slug {
+		# Jogos pagos: URL assinado servido pelo serviço de preview (dev: no host, porta 8081),
+		# que confirma o token e o Host. O Host original passa sem alterações.
+		handle /~p/* {
+			reverse_proxy host.docker.internal:8081 {
+				header_down -Server
+			}
+		}
 		# Só leitura de objetos; nada de listagens nem outros métodos.
 		@read method GET HEAD
 		handle @read {
-			rewrite * /anhara-play/{labels.2}{path}
+			rewrite * /loengo-play/{labels.2}{path}
 			reverse_proxy storage:8333 {
 				header_up Host storage:8333
 				header_down -Server

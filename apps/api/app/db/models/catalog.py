@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
     BigInteger,
@@ -18,6 +18,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+if TYPE_CHECKING:
+    from app.db.models.users import Studio
 
 from app.db.base import Base, CreatedAtMixin, TimestampMixin, UUIDPkMixin, str_enum
 from app.db.enums import (
@@ -50,6 +53,13 @@ class Game(UUIDPkMixin, TimestampMixin, Base):
     tags: Mapped[list[str]] = mapped_column(
         ARRAY(String(32)), default=list, server_default=text("'{}'")
     )
+    # Entrar com Loengo: URLs para onde o jogo pode receber o código de autorização.
+    login_redirect_uris: Mapped[list[str]] = mapped_column(
+        ARRAY(String(2048)), default=list, server_default=text("'{}'")
+    )
+    # Suspenso por um admin (abuso): sem login novo e os tokens já emitidos deixam de valer.
+    login_suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    login_suspended_reason: Mapped[str | None] = mapped_column(String(500))
     age_rating: Mapped[str | None] = mapped_column(String(16))
     cover_url: Mapped[str | None] = mapped_column(String(2048))
     screenshots: Mapped[list[dict[str, Any]]] = mapped_column(
@@ -64,10 +74,31 @@ class Game(UUIDPkMixin, TimestampMixin, Base):
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Nota da última revisão (ex.: motivo de rejeição), visível ao criador.
     review_note: Mapped[str | None] = mapped_column(Text)
+    # Preço em unidades mínimas da moeda (cêntimos de Kwanza). 0 = grátis.
+    price_minor: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    currency: Mapped[str] = mapped_column(String(3), default="AOA", server_default="AOA")
+    # Avaliações (1 a 5): contagem e soma, mantidas pelo módulo ratings (média = total/contagem).
+    rating_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    rating_total: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     releases: Mapped[list[PlatformRelease]] = relationship(
         back_populates="game", cascade="all, delete-orphan", passive_deletes=True
     )
+    # Muitos-para-um, sempre necessário nos cartões do catálogo: carregado com JOIN.
+    studio: Mapped[Studio] = relationship(lazy="joined", innerjoin=True)
+
+    __table_args__ = (
+        CheckConstraint("price_minor >= 0", name="non_negative_price"),
+        CheckConstraint("currency = 'AOA'", name="currency_aoa"),
+        CheckConstraint(
+            "rating_count >= 0 AND rating_total BETWEEN rating_count AND 5 * rating_count",
+            name="rating_totals",
+        ),
+    )
+
+    @property
+    def is_paid(self) -> bool:
+        return self.price_minor > 0
 
 
 class PlatformRelease(UUIDPkMixin, TimestampMixin, Base):

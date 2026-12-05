@@ -1,7 +1,7 @@
 /** Liga o GameRunner ao instalador (o que executar) e às sessões de jogo (analytics). */
 import path from "node:path";
 
-import type { LauncherEvent, Outcome } from "@anhara/core";
+import type { LauncherEvent, Outcome } from "@loengo/core";
 
 import { errorCode } from "../api";
 import type { AuthService } from "../auth/auth-service";

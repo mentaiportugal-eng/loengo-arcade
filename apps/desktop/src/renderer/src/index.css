@@ -1,78 +1,245 @@
-/* Estilos mínimos de legibilidade. Sem design nesta fase. */
-:root {
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
-  color-scheme: light dark;
+/* Estilos específicos do launcher, por cima do Baga System (@loengo/ui/baga.css). */
+
+.notice {
+  padding: 0.6rem 0.9rem;
+  margin-bottom: 1rem;
+  background: var(--baga-red-soft);
+  border: 1px solid var(--baga-red);
+  border-radius: var(--baga-radius);
 }
 
-body {
+/* Página de jogo: palco com a cor da capa (baga.css) e o resto numa coluna de leitura. */
+.game-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 720px;
+}
+.game-body > * {
   margin: 0;
-  padding: 0 16px;
 }
-
-.topbar {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  padding: 8px 0;
-  border-bottom: 1px solid #8884;
+/* Dentro de cada secção (Web, Desktop, Mobile): título, texto e ações com ar entre si. */
+.game-body section > * + * {
+  margin-top: 0.75rem;
 }
-
-.topbar nav {
-  display: flex;
-  gap: 8px;
+.game-body section > h2 {
+  margin: 0;
 }
-
-.account {
-  margin-left: auto;
-}
-
-.auth form {
-  display: grid;
-  gap: 12px;
-  max-width: 360px;
-}
-
-.auth label {
-  display: grid;
-  gap: 4px;
-}
-
-.game-list {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-}
-
-.game-list li {
-  border: 1px solid #8884;
-  padding: 12px;
-}
-
-button.link {
-  background: none;
-  border: none;
-  padding: 0;
-  color: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-  font: inherit;
+.game-description {
+  max-width: 62ch;
+  font-size: 15px;
+  line-height: 1.6;
 }
 
 .actions {
   display: flex;
-  gap: 8px;
   flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
 }
 
-.muted {
-  opacity: 0.7;
+.auth {
+  max-width: 400px;
+  margin: 4rem auto;
+}
+.auth form {
+  display: grid;
+  gap: 0.85rem;
+}
+.auth label {
+  display: grid;
+  gap: 0.3rem;
 }
 
-footer {
-  margin-top: 32px;
-  border-top: 1px solid #8884;
-  font-size: 12px;
+.price {
+  font-weight: 600;
+  color: var(--baga-text);
+}
+.buy {
+  margin: 1rem 0;
+  padding: 1rem;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border-strong);
+  border-radius: var(--baga-radius-lg);
+}
+
+.telemetry {
+  font-size: var(--t-small);
+  margin: 0 0 0.75rem;
+}
+
+.footer-status {
+  display: grid;
+  gap: 0.5rem;
+  font-size: var(--t-small);
+  color: var(--baga-text-2);
+}
+.footer-status p {
+  margin: 0;
+}
+
+/* ---------- Janela: barra de título própria (janela sem moldura nativa) ---------- */
+
+:root {
+  --titlebar-h: 36px;
+  --baga-viewport: calc(100vh - var(--titlebar-h));
+}
+html,
+body {
+  height: 100%;
+  overflow: hidden; /* o scroll é da .window-body, a barra de título fica sempre visível */
+}
+.window {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+.window-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.titlebar {
+  flex: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: var(--titlebar-h);
+  padding-left: 0.75rem;
+  background: var(--baga-surface);
+  border-bottom: 1px solid var(--baga-border);
+  user-select: none;
+  -webkit-app-region: drag; /* arrastar a janela */
+}
+.titlebar--mac {
+  padding-left: 80px; /* espaço para os semáforos nativos */
+}
+.titlebar button {
+  -webkit-app-region: no-drag;
+}
+.titlebar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.titlebar-wordmark {
+  height: 18px;
+}
+.titlebar-title {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-small);
+  color: var(--baga-text-2);
+  pointer-events: none;
+}
+.titlebar-nav {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  margin-left: 0.25rem;
+  background: none;
+  border: none;
+  border-radius: var(--baga-radius-sm);
+  color: var(--baga-text-2);
+}
+.titlebar-nav:hover:not(:disabled) {
+  background: var(--baga-surface-2);
+  color: var(--baga-text);
+}
+.titlebar-nav:disabled {
+  opacity: 0.35;
+}
+.titlebar-controls {
+  display: flex;
+  margin-left: auto;
+  height: 100%;
+}
+.titlebar-btn {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  color: var(--baga-text-2);
+}
+.titlebar-btn:hover {
+  background: var(--baga-surface-2);
+  color: var(--baga-text);
+}
+.titlebar-close:hover {
+  background: #e81123;
+  color: #fff;
+}
+.titlebar-btn:focus-visible,
+.titlebar-nav:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--baga-accent);
+}
+
+.auth .check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  font-size: 0.9rem;
+}
+.auth .check input {
+  margin-top: 0.2rem;
+}
+.auth .check small {
+  display: block;
+  color: var(--baga-text-3);
+}
+.auth .check:has(input:disabled) {
+  opacity: 0.5;
+}
+.saved-login {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-lg);
+  text-align: center;
+}
+.saved-login .baga-avatar {
+  margin: 0 auto;
+}
+.saved-login-links {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+}
+
+/* Atualizações do launcher: canal, estado e ação, cada um na sua linha. */
+.updater {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+}
+.updater-channel {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.updater-status {
+  margin: 0;
+  color: var(--baga-text-2);
+}
+.updater-status[role="alert"] {
+  color: var(--baga-red);
 }

@@ -1,4 +1,4 @@
-// Kianda Catch — jogo de exemplo da AnharaArcade.
+// Kianda Catch — jogo de exemplo da Loengo.
 // Apanha conchas (+1), evita rochas (-1 vida). Setas, rato ou toque.
 // O recorde fica no localStorage da origem do jogo (isolada da plataforma).
 (() => {

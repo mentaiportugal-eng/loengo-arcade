@@ -1,18 +1,18 @@
 {
   "identities": [
     {
-      "name": "anhara-dev",
+      "name": "loengo-dev",
       "credentials": [
         {
-          "accessKey": "anhara",
-          "secretKey": "anhara-dev-secret"
+          "accessKey": "loengo",
+          "secretKey": "loengo-dev-secret"
         }
       ],
       "actions": ["Admin", "Read", "Write", "List", "Tagging"]
     },
     {
       "name": "anonymous",
-      "actions": ["Read:anhara-play"]
+      "actions": ["Read:loengo-play"]
     }
   ]
 }

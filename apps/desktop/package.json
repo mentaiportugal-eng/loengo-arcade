@@ -1,9 +1,9 @@
 {
-  "name": "@anhara/desktop",
-  "productName": "AnharaArcade",
+  "name": "@loengo/desktop",
+  "productName": "Loengo",
   "version": "0.1.0",
   "private": true,
-  "description": "AnharaArcade desktop launcher",
+  "description": "Loengo desktop launcher",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
@@ -18,9 +18,9 @@
     "koffi": "3.3.8"
   },
   "devDependencies": {
-    "@anhara/api-client": "workspace:*",
-    "@anhara/core": "workspace:*",
-    "@anhara/ui": "workspace:*",
+    "@loengo/api-client": "workspace:*",
+    "@loengo/core": "workspace:*",
+    "@loengo/ui": "workspace:*",
     "@sentry/electron": "8.4.0",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",

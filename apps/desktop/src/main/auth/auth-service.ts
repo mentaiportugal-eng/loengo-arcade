@@ -4,7 +4,7 @@
  * - rodado a cada refresh (a API revoga o anterior);
  * - nunca enviado ao renderer, que só recebe access tokens de 15 min.
  */
-import type { AuthUser, Result } from "@anhara/core";
+import type { AuthUser, Result } from "@loengo/core";
 
 import { ApiError, apiRequest, errorCode, type TokenOut } from "../api";
 import type { TokenStore } from "./token-store";

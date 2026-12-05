@@ -1,5 +1,5 @@
 /** Chamadas à API a partir do main process (sem CORS; tokens nunca passam pelo renderer). */
-import type { Schemas } from "@anhara/api-client";
+import type { Schemas } from "@loengo/api-client";
 
 import { API_URL } from "./env";
 
@@ -8,6 +8,7 @@ export type TokenOut = Schemas["TokenOut"];
 export type SignedManifestOut = Schemas["SignedManifestOut"];
 export type DownloadUrlsOut = Schemas["DownloadUrlsOut"];
 export type ReleaseTargetOut = Schemas["ReleaseTargetOut"];
+export type PlayAccessOut = Schemas["PlayAccessOut"];
 
 export class ApiError extends Error {
   override name = "ApiError";

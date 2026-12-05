@@ -4,6 +4,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, Field
 
 from app.db.enums import CpuArch, OperatingSystem, Platform
+from app.modules.ratings.schemas import RatingSummary
 
 # Slugs são usados como subdomínio dos jogos web: têm de ser labels DNS válidos.
 SLUG_PATTERN = r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
@@ -15,6 +16,7 @@ StoreKind = Literal["google_play", "app_store", "external"]
 class StudioRef(BaseModel):
     name: str
     slug: str
+    verified: bool = False
 
 
 class GameSummary(BaseModel):
@@ -23,8 +25,15 @@ class GameSummary(BaseModel):
     title: str
     short_description: str
     cover_url: str | None
+    studio: StudioRef
     genres: list[str]
     platforms: list[Platform]
+    # Preço em unidades mínimas (cêntimos de Kwanza); 0 = grátis.
+    price_minor: int
+    currency: str
+    rating: RatingSummary
+    # A versão web abre no site do estúdio (sem botão "Jogar no browser" no cartão).
+    external_web: bool = False
 
 
 class GamePage(BaseModel):
@@ -38,9 +47,17 @@ class WebReleaseOut(BaseModel):
     platform: Literal["web"] = "web"
     id: uuid.UUID
     version: str | None
-    # null quando não existe build aprovada e ativa.
+    # null quando não existe build aprovada e ativa, ou se o jogo for pago (nesse caso,
+    # quem o tem pede um URL assinado em GET /v1/games/{slug}/play).
     play_url: str | None
     requires_cross_origin_isolation: bool
+    # Jogo web alojado no site do estúdio (o site não deixa ser embebido num iframe):
+    # - external_url: link /r/{id} da API (conta o clique e redireciona), para o browser;
+    # - site_url: o site em si, que o launcher abre numa janela própria (com sessão de jogo);
+    # - external_host: o domínio, para dizer ao jogador para onde vai.
+    external_url: str | None = None
+    site_url: str | None = None
+    external_host: str | None = None
 
 
 class DesktopReleaseOut(BaseModel):
@@ -83,3 +100,12 @@ class GameDetail(BaseModel):
     screenshots: list[dict[str, Any]]
     studio: StudioRef
     releases: list[ReleaseOut]
+    price_minor: int
+    currency: str
+    rating: RatingSummary
+
+
+class PlayAccessOut(BaseModel):
+    play_url: str
+    # Segundos até o URL expirar (null: URL público de um jogo grátis).
+    expires_in: int | None

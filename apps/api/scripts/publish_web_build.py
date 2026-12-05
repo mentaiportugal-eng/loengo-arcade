@@ -45,13 +45,15 @@ async def publish_web_build(
         await ensure_version_available(session, release, version)
 
         client = get_s3_client()
-        ensure_bucket(client, settings.s3_bucket_play)
+        # Jogos pagos: a build fica no bucket privado (servida só com URL assinado).
+        bucket = settings.s3_bucket_builds if game.is_paid else settings.s3_bucket_play
+        ensure_bucket(client, bucket)
         build_id = uuid.uuid4()
         # Upload primeiro, registo depois: a BD nunca aponta para ficheiros inexistentes.
         with open_build_source(source_path) as source:
             files = upload_web_build(
                 source,
-                uploader=S3Uploader(client, settings.s3_bucket_play),
+                uploader=S3Uploader(client, bucket),
                 slug=game.slug,
                 build_id=build_id,
                 entry_path=entry_path,
@@ -67,6 +69,7 @@ async def publish_web_build(
             files=files,
             activate=activate,
             requires_cross_origin_isolation=requires_cross_origin_isolation,
+            bucket=bucket,
         )
         await session.commit()
         return build

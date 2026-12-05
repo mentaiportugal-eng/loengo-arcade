@@ -1,7 +1,7 @@
 """Fixtures de teste.
 
 Testes que precisam de base de dados usam o fixture `api` (ou `db`) e só correm com
-ANHARA_TEST_DATABASE_URL definido (CI, ou localmente com `pnpm infra:up`).
+LOENGO_TEST_DATABASE_URL definido (CI, ou localmente com `pnpm infra:up`).
 Cada teste começa com as tabelas vazias.
 """
 
@@ -13,19 +13,19 @@ from pathlib import Path
 
 import pytest
 
-TEST_DB_URL = os.environ.get("ANHARA_TEST_DATABASE_URL")
+TEST_DB_URL = os.environ.get("LOENGO_TEST_DATABASE_URL")
 # Chave de assinatura descartável, por execução de testes.
-TEST_SIGNING_KEY = Path(tempfile.mkdtemp(prefix="anhara-test-keys-")) / "signing.pem"
+TEST_SIGNING_KEY = Path(tempfile.mkdtemp(prefix="loengo-test-keys-")) / "signing.pem"
 
 # Tem de acontecer antes de importar a app (get_settings é cached).
-os.environ["ANHARA_ENV"] = "test"
-os.environ["ANHARA_MANIFEST_SIGNING_KEY_PATH"] = str(TEST_SIGNING_KEY)
-os.environ["ANHARA_MANIFEST_SIGNING_KEY_ID"] = "test-1"
-os.environ["ANHARA_REFRESH_COOKIE_SECURE"] = "false"  # TestClient usa http://testserver
-os.environ["ANHARA_SESSION_REAPER_ENABLED"] = "false"
-os.environ["ANHARA_RATE_LIMIT_BACKEND"] = "memory"
+os.environ["LOENGO_ENV"] = "test"
+os.environ["LOENGO_MANIFEST_SIGNING_KEY_PATH"] = str(TEST_SIGNING_KEY)
+os.environ["LOENGO_MANIFEST_SIGNING_KEY_ID"] = "test-1"
+os.environ["LOENGO_REFRESH_COOKIE_SECURE"] = "false"  # TestClient usa http://testserver
+os.environ["LOENGO_SESSION_REAPER_ENABLED"] = "false"
+os.environ["LOENGO_RATE_LIMIT_BACKEND"] = "memory"
 if TEST_DB_URL:
-    os.environ["ANHARA_DATABASE_URL"] = TEST_DB_URL
+    os.environ["LOENGO_DATABASE_URL"] = TEST_DB_URL
 
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
@@ -62,7 +62,7 @@ def client() -> Iterator[TestClient]:
 @pytest.fixture(scope="session")
 def migrated_db() -> None:
     if not TEST_DB_URL:
-        pytest.skip("ANHARA_TEST_DATABASE_URL não definido")
+        pytest.skip("LOENGO_TEST_DATABASE_URL não definido")
     command.upgrade(alembic_config(TEST_DB_URL), "head")
 
 

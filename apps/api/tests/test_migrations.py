@@ -1,7 +1,7 @@
 """Testes de migrações.
 
 - Offline (sempre): gera o SQL de `upgrade head` para Postgres sem ligação à BD.
-- Online (só com ANHARA_TEST_DATABASE_URL, ex.: no CI): upgrade -> check -> downgrade
+- Online (só com LOENGO_TEST_DATABASE_URL, ex.: no CI): upgrade -> check -> downgrade
   numa base de dados real. `alembic check` falha se os modelos divergirem das migrações.
 """
 
@@ -28,7 +28,7 @@ def test_offline_sql_contains_schema() -> None:
     assert "WHERE ended_at IS NULL" in sql
 
 
-@pytest.mark.skipif(not TEST_DB_URL, reason="ANHARA_TEST_DATABASE_URL não definido")
+@pytest.mark.skipif(not TEST_DB_URL, reason="LOENGO_TEST_DATABASE_URL não definido")
 def test_online_upgrade_check_downgrade() -> None:
     assert TEST_DB_URL is not None
     cfg = alembic_config(TEST_DB_URL)

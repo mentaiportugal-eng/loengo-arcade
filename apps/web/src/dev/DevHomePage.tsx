@@ -1,15 +1,16 @@
 import { useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
+import { LoginRequired } from "../pages/AuthPages";
 import { useAsync } from "../hooks/useAsync";
 import { apiDetail, errorText, label } from "./labels";
 
 export function DevHomePage() {
   const { user, ready } = useAuth();
   if (!ready) return <p>A carregar…</p>;
-  if (!user) return <Navigate to="/login?next=%2Fdev" replace />;
+  if (!user) return <LoginRequired message="Entra para publicares os teus jogos." />;
   return <DevHome />;
 }
 
@@ -57,8 +58,25 @@ function DevHome() {
 
   return (
     <section>
-      <h1>Portal de criadores</h1>
+      <div className="page-head">
+        <h1>Portal de criadores</h1>
+        <Link to="/dev/docs">Documentação</Link>
+      </div>
       {error && <p role="alert">{error}</p>}
+
+      {studios.length === 0 && (
+        <ol className="dev-steps">
+          <li>
+            <strong>Cria o teu estúdio</strong> — o nome que os jogadores veem nos teus jogos.
+          </li>
+          <li>
+            <strong>Cria o jogo</strong> e envia a versão Web (.zip com index.html), Desktop ou os links das lojas.
+          </li>
+          <li>
+            <strong>Submete para revisão.</strong> Depois de aprovado, o jogo aparece no Hub.
+          </li>
+        </ol>
+      )}
 
       <h2>Estúdios</h2>
       {studios.length > 0 && (
@@ -70,11 +88,7 @@ function DevHome() {
           ))}
         </ul>
       )}
-      <form className="inline-form" onSubmit={createStudio}>
-        <input name="name" placeholder="Nome do estúdio" required minLength={2} />
-        <input name="slug" placeholder="identificador (ex.: meu-estudio)" required pattern="[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?" />
-        <button type="submit">Criar estúdio</button>
-      </form>
+      <StudioForm onSubmit={createStudio} first={studios.length === 0} />
 
       {studios.length > 0 && (
         <>
@@ -134,5 +148,55 @@ function DevHome() {
         </>
       )}
     </section>
+  );
+}
+
+/** Identificador a partir do nome: "Estúdio Kianda" → "estudio-kianda". */
+function slugify(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 63);
+}
+
+function StudioForm({ onSubmit, first }: { onSubmit: (event: FormEvent<HTMLFormElement>) => void; first: boolean }) {
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [slugEdited, setSlugEdited] = useState(false);
+  return (
+    <form className="stack-form dev-studio-form" onSubmit={onSubmit}>
+      <label>
+        Nome do estúdio
+        <input
+          name="name"
+          required
+          minLength={2}
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (!slugEdited) setSlug(slugify(e.target.value));
+          }}
+        />
+      </label>
+      <label>
+        Identificador <span className="subtle">(usado nos URLs; só minúsculas, números e hífenes)</span>
+        <input
+          name="slug"
+          required
+          pattern="[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?"
+          value={slug}
+          onChange={(e) => {
+            setSlug(e.target.value);
+            setSlugEdited(true);
+          }}
+        />
+      </label>
+      <button type="submit" className={first ? "btn-primary" : ""}>
+        {first ? "Criar o meu estúdio" : "Criar outro estúdio"}
+      </button>
+    </form>
   );
 }

@@ -72,6 +72,8 @@ class SessionClient(StrEnum):
     WEB = "web"
     DESKTOP_WEBVIEW = "desktop_webview"
     DESKTOP_NATIVE = "desktop_native"
+    # Jogo fora do Loengo (site do estúdio) que reporta a sessão com "Entrar com Loengo".
+    STUDIO = "studio"
 
 
 class SessionEndReason(StrEnum):
@@ -91,3 +93,10 @@ class UploadStatus(StrEnum):
     REJECTED = "rejected"  # build inválida ou com malware
     FAILED = "failed"  # erro interno após várias tentativas
     EXPIRED = "expired"  # upload nunca concluído
+
+
+class OrderStatus(StrEnum):
+    PENDING = "pending"  # pedido enviado ao telemóvel; à espera da confirmação
+    PAID = "paid"
+    FAILED = "failed"  # recusado (cliente, saldo, processador…)
+    EXPIRED = "expired"  # sem resposta do fornecedor dentro do prazo

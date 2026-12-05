@@ -121,17 +121,17 @@ def test_web_game_from_upload_to_public_catalog(
 
     upload = upload_build(portal, dev, store, release_id, WEB_ZIP)
     assert upload["status"] == "uploaded"
-    assert store.keys("anhara-uploads") == [f"{release_id}/{upload['id']}.zip"]
+    assert store.keys("loengo-uploads") == [f"{release_id}/{upload['id']}.zip"]
 
     assert run_worker_once(store, scanner) == UploadStatus.READY
     assert scanner.scanned == 1
-    assert store.keys("anhara-uploads") == []  # upload bruto apagado
+    assert store.keys("loengo-uploads") == []  # upload bruto apagado
     upload = portal.get(f"/v1/dev/uploads/{upload['id']}", headers=dev).json()
     assert upload["status"] == "ready"
     assert upload["build_id"]
     # Privada até à aprovação; a pasta de topo do zip ("Jogo/") foi removida.
-    assert store.keys("anhara-play") == []
-    assert store.keys("anhara-builds") == [
+    assert store.keys("loengo-play") == []
+    assert store.keys("loengo-builds") == [
         f"jogo-novo/{upload['build_id']}/game.js",
         f"jogo-novo/{upload['build_id']}/index.html",
     ]
@@ -181,7 +181,7 @@ def test_web_game_from_upload_to_public_catalog(
     assert reviewed.json()["build"]["is_current"] is True
 
     # Aprovada → copiada para o bucket público.
-    assert store.keys("anhara-play") == [
+    assert store.keys("loengo-play") == [
         f"jogo-novo/{build['id']}/game.js",
         f"jogo-novo/{build['id']}/index.html",
     ]
@@ -214,7 +214,7 @@ def test_desktop_upload_produces_signed_manifest(
         "builds"
     ]
     assert build["preview_url"] is None
-    assert len(store.keys("anhara-builds")) == 2
+    assert len(store.keys("loengo-builds")) == 2
 
     # O dono pode ativar só depois de aprovada.
     assert portal.post(f"/v1/dev/builds/{build['id']}/activate", headers=dev).status_code == 409
@@ -232,8 +232,8 @@ def test_malware_is_rejected_and_deleted(
     after = portal.get(f"/v1/dev/uploads/{upload['id']}", headers=dev).json()
     assert after["error"] == "malware_detected"
     assert after["detail"] == "Eicar-Test-Signature"
-    assert store.keys("anhara-uploads") == []
-    assert store.keys("anhara-play") == []  # nada publicado
+    assert store.keys("loengo-uploads") == []
+    assert store.keys("loengo-play") == []  # nada publicado
 
 
 @pytest.mark.parametrize(
@@ -271,7 +271,7 @@ def test_upload_size_must_match_declaration(portal: TestClient, store: FakeObjec
     done = portal.post(f"/v1/dev/uploads/{created['upload']['id']}/complete", headers=dev).json()
     assert done["status"] == "rejected"
     assert done["error"] == "size_mismatch"
-    assert store.keys("anhara-uploads") == []
+    assert store.keys("loengo-uploads") == []
 
 
 def test_versions_are_unique_per_release(

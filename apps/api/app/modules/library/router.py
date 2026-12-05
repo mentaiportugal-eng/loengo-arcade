@@ -12,6 +12,8 @@ from app.db.enums import GameStatus, LibrarySource
 from app.db.models import Game, LibraryEntry
 from app.modules.catalog.schemas import GameSummary
 from app.modules.catalog.service import to_summary
+from app.modules.commerce.service import grant, is_studio_owner, owns_game
+from app.modules.playtime import service as playtime
 
 router = APIRouter(prefix="/v1/library", tags=["library"])
 
@@ -40,34 +42,56 @@ async def list_library(user: CurrentUser, session: DbSession) -> list[LibraryEnt
             Game.status == GameStatus.PUBLISHED,
         )
         .options(selectinload(Game.releases))
-        .order_by(LibraryEntry.last_played_at.desc().nulls_last(), LibraryEntry.added_at.desc())
+        .order_by(LibraryEntry.added_at.desc())
     )
-    return [
-        LibraryEntryOut(
-            game=to_summary(game),
-            source=entry.source,
-            added_at=entry.added_at,
-            last_played_at=entry.last_played_at,
-            total_playtime_s=entry.total_playtime_s,
-            beta_opt_in=entry.beta_opt_in,
+    pairs = rows.all()
+    stats = await playtime.per_game(session, user.id, [game.id for _, game in pairs])
+    out = []
+    for entry, game in pairs:
+        stat = stats.get(game.id)
+        out.append(
+            LibraryEntryOut(
+                game=to_summary(game),
+                source=entry.source,
+                added_at=entry.added_at,
+                last_played_at=stat.last_played_at if stat else None,
+                total_playtime_s=stat.total_s if stat else 0,
+                beta_opt_in=entry.beta_opt_in,
+            )
         )
-        for entry, game in rows
-    ]
+    # Jogados mais recentemente primeiro (como na consola); nunca jogados no fim.
+    out.sort(
+        key=lambda e: (e.last_played_at is not None, e.last_played_at or e.added_at), reverse=True
+    )
+    return out
 
 
 @router.put(
     "/{game_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     operation_id="addToLibrary",
-    responses={404: {"description": "game_not_found"}},
+    responses={
+        402: {"description": "payment_required"},
+        404: {"description": "game_not_found"},
+    },
 )
 async def add_to_library(game_id: uuid.UUID, user: CurrentUser, session: DbSession) -> Response:
-    """Idempotente: adicionar um jogo que já está na biblioteca não faz nada."""
-    published = await session.scalar(
-        select(Game.id).where(Game.id == game_id, Game.status == GameStatus.PUBLISHED)
+    """Idempotente: adicionar um jogo que já está na biblioteca não faz nada.
+
+    Jogos pagos só entram pela compra (POST /v1/games/{id}/orders); o dono do estúdio
+    recebe-os sem pagar (source=dev).
+    """
+    game = await session.scalar(
+        select(Game).where(Game.id == game_id, Game.status == GameStatus.PUBLISHED)
     )
-    if published is None:
+    if game is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="game_not_found")
+    if game.is_paid and not await owns_game(session, user, game):
+        if not await is_studio_owner(session, user, game):
+            raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, detail="payment_required")
+        await grant(session, user.id, game.id, LibrarySource.DEV)
+        await session.commit()
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
     await session.execute(
         insert(LibraryEntry)
         .values(id=uuid.uuid4(), user_id=user.id, game_id=game_id)

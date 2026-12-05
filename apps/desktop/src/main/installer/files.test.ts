@@ -46,7 +46,7 @@ afterAll(() => server.close());
 
 let dir = "";
 beforeEach(() => {
-  dir = mkdtempSync(path.join(tmpdir(), "anhara-files-"));
+  dir = mkdtempSync(path.join(tmpdir(), "loengo-files-"));
   hits.length = 0;
   ignoreRange = false;
   failNext = 0;

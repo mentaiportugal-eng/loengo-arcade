@@ -38,7 +38,7 @@ from app.modules.builds.web_publish import (
     upload_files,
 )
 
-log = logging.getLogger("anhara.worker")
+log = logging.getLogger("loengo.worker")
 
 
 class RejectUpload(Exception):

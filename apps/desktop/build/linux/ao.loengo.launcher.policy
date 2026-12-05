@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  Loengo Launcher: confirmação do utilizador antes de usar a palavra-passe guardada.
+  auth_self = a palavra-passe da PRÓPRIA sessão (não de administrador), pedida sempre (sem cache).
+  Instalada pelo pacote .deb em /usr/share/polkit-1/actions/. Em dev:
+    sudo install -m 644 apps/desktop/build/linux/ao.loengo.launcher.policy /usr/share/polkit-1/actions/
+-->
+<policyconfig>
+  <vendor>Loengo</vendor>
+  <action id="ao.loengo.launcher.use-saved-password">
+    <description>Use the password saved in Loengo Launcher</description>
+    <description xml:lang="pt">Usar a palavra-passe guardada no Loengo Launcher</description>
+    <message>Authenticate to sign in to Loengo with your saved password</message>
+    <message xml:lang="pt">Confirma que és tu para entrares no Loengo com a palavra-passe guardada</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

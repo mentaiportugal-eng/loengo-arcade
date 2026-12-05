@@ -4,18 +4,21 @@
  */
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
 
-import { IPC_CHANNELS as C, type AnharaDesktopApi, type LauncherEvent } from "@anhara/core/ipc";
+import { IPC_CHANNELS as C, type LoengoDesktopApi, type LauncherEvent } from "@loengo/core/ipc";
 
 const invoke = (channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args);
 
-const api: AnharaDesktopApi = {
+const api: LoengoDesktopApi = {
   getAppInfo: () => invoke(C.getAppInfo),
   openExternal: (url) => invoke(C.openExternal, url),
 
   auth: {
     restore: () => invoke(C.authRestore),
-    login: (email, password) => invoke(C.authLogin, email, password),
-    register: (email, password, displayName) => invoke(C.authRegister, email, password, displayName),
+    login: (email, password, options) => invoke(C.authLogin, email, password, options),
+    register: (email, password, displayName, options) => invoke(C.authRegister, email, password, displayName, options),
+    savedLogin: () => invoke(C.authSavedLogin),
+    loginSaved: () => invoke(C.authLoginSaved),
+    forgetSaved: () => invoke(C.authForgetSaved),
     logout: () => invoke(C.authLogout),
     getAccessToken: () => invoke(C.authAccessToken),
   },
@@ -37,6 +40,13 @@ const api: AnharaDesktopApi = {
     install: () => invoke(C.updaterInstall),
   },
 
+  window: {
+    state: () => invoke(C.windowState),
+    minimize: () => invoke(C.windowMinimize),
+    toggleMaximize: () => invoke(C.windowToggleMaximize),
+    close: () => invoke(C.windowClose),
+  },
+
   onEvent(listener) {
     // O evento IPC em bruto (com `sender`) nunca chega à UI; só o payload.
     const wrapped = (_event: IpcRendererEvent, payload: LauncherEvent) => listener(payload);
@@ -45,4 +55,4 @@ const api: AnharaDesktopApi = {
   },
 };
 
-contextBridge.exposeInMainWorld("anhara", api);
+contextBridge.exposeInMainWorld("loengo", api);

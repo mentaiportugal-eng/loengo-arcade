@@ -40,6 +40,7 @@ from app.modules.creator.schemas import (
     DevGameSummary,
     GameCreateIn,
     GameUpdateIn,
+    LoginSettingsIn,
     PartsIn,
     PartsOut,
     ReleaseIn,
@@ -184,11 +185,53 @@ async def update_game(
     user: CurrentUser,
     session: DbSession,
     settings: AppSettings,
+    store: Store,
+    request: Request,
 ) -> DevGameOut:
     game = await service.owned_game(session, user, game_id)
     service.require_draft(game)
+    previous_price = game.price_minor
     for field, value in body.model_dump(exclude_unset=True, exclude_none=True).items():
         setattr(game, field, value)
+    if game.price_minor != previous_price:
+        await service.sync_web_visibility(session, settings, store, game)
+        record(
+            session,
+            "game.price",
+            target_type="game",
+            target_id=game.id,
+            actor_id=user.id,
+            request=request,
+            previous_price_minor=previous_price,
+            price_minor=game.price_minor,
+        )
+    await session.commit()
+    return await service.game_detail(
+        session, settings, await service.owned_game(session, user, game_id)
+    )
+
+
+@router.put("/games/{game_id}/login", operation_id="updateGameLogin")
+async def update_game_login(
+    game_id: uuid.UUID,
+    body: LoginSettingsIn,
+    user: CurrentUser,
+    session: DbSession,
+    settings: AppSettings,
+    request: Request,
+) -> DevGameOut:
+    """Entrar com Loengo: redirects autorizados (pode mudar-se a qualquer momento)."""
+    game = await service.owned_game(session, user, game_id)
+    game.login_redirect_uris = body.redirect_uris
+    record(
+        session,
+        "game.login_redirects",
+        target_type="game",
+        target_id=game.id,
+        actor_id=user.id,
+        request=request,
+        redirect_uris=body.redirect_uris,
+    )
     await session.commit()
     return await service.game_detail(
         session, settings, await service.owned_game(session, user, game_id)

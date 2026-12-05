@@ -2,7 +2,7 @@
 
 Cada processo (api, worker, preview) chama `init_observability` uma vez, ANTES de criar o
 engine da base de dados (a instrumentação do SQLAlchemy envolve a criação de engines).
-Sem ANHARA_SENTRY_DSN / ANHARA_OTEL_ENDPOINT não faz nada.
+Sem LOENGO_SENTRY_DSN / LOENGO_OTEL_ENDPOINT não faz nada.
 
 Privacidade: send_default_pii=False e `scrub_event` retira corpos de pedidos, cookies,
 cabeçalhos de autenticação e query strings (URLs pré-assinados e tokens de preview).
@@ -17,7 +17,7 @@ from fastapi import FastAPI
 from app import __version__
 from app.core.config import Settings
 
-log = logging.getLogger("anhara.observability")
+log = logging.getLogger("loengo.observability")
 
 _SENSITIVE_HEADERS = {"authorization", "cookie", "set-cookie", "x-amz-security-token"}
 _otel_ready = False
@@ -55,7 +55,7 @@ def init_observability(
         sentry_sdk.init(
             dsn=settings.sentry_dsn,
             environment=settings.env,
-            release=f"anhara@{settings.app_version}",
+            release=f"loengo@{settings.app_version}",
             send_default_pii=False,
             traces_sample_rate=settings.sentry_traces_sample_rate,
             before_send=scrub_event,  # type: ignore[arg-type]
@@ -82,10 +82,10 @@ def _init_otel(
         provider = TracerProvider(
             resource=Resource.create(
                 {
-                    "service.name": f"anhara-{service}",
+                    "service.name": f"loengo-{service}",
                     "service.version": settings.app_version,
                     "deployment.environment": settings.env,
-                    "anhara.api_version": __version__,
+                    "loengo.api_version": __version__,
                 }
             ),
             sampler=ParentBased(TraceIdRatioBased(settings.otel_sample_ratio)),

@@ -1,4 +1,4 @@
-import { createApiClient, type Middleware } from "@anhara/api-client";
+import { createApiClient, type Middleware } from "@loengo/api-client";
 
 import { clearSession, getValidAccessToken } from "./auth/session";
 import { API_URL } from "./config";

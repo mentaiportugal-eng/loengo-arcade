@@ -36,6 +36,6 @@ export function isProcessGroupAlive(pid: number): boolean {
  * launcher ou do Node (um jogo nunca deve correr com ELECTRON_RUN_AS_NODE, NODE_OPTIONS…).
  */
 export function gameEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const blocked = /^(ELECTRON_|NODE_OPTIONS$|NODE_PATH$|VITE_|MAIN_VITE_|PRELOAD_VITE_|RENDERER_VITE_|ANHARA_)/;
+  const blocked = /^(ELECTRON_|NODE_OPTIONS$|NODE_PATH$|VITE_|MAIN_VITE_|PRELOAD_VITE_|RENDERER_VITE_|LOENGO_)/;
   return Object.fromEntries(Object.entries(env).filter(([key]) => !blocked.test(key)));
 }

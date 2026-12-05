@@ -1,4 +1,4 @@
-# AnharaArcade — proxy de borda de produção.
+# Loengo — proxy de borda de produção.
 #
 #   https://{$WEB_DOMAIN}              app web (estática)
 #   https://{$API_DOMAIN}              API (FastAPI)
@@ -7,8 +7,8 @@
 #   https://<slug>.{$PLAY_DOMAIN}      jogos web (um subdomínio/origem por jogo)
 #
 # PLAY_DOMAIN deve ser um domínio registável DIFERENTE do da plataforma (outro site:
-# cookies e storage isolados), ex.: plataforma anhara.ao, jogos play.anhara-jogos.ao.
-# PREVIEW_DOMAIN fica nesse domínio mas FORA de *.PLAY_DOMAIN (ex.: preview.anhara-jogos.ao):
+# cookies e storage isolados), ex.: plataforma loengo.ao, jogos play.loengo-jogos.ao.
+# PREVIEW_DOMAIN fica nesse domínio mas FORA de *.PLAY_DOMAIN (ex.: preview.loengo-jogos.ao):
 # um nome coberto pelo wildcard on-demand não recebe certificado próprio no Caddy.
 {
 	email {$ACME_EMAIL}
@@ -92,8 +92,13 @@
 	@slug header_regexp slug Host ^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.
 	@read method GET HEAD
 	handle @slug {
+		# Jogos pagos: URL assinado (/~p/<token>/…) validado pelo serviço de preview, que
+		# confirma o token e o Host do jogo. Ver apps/api/app/core/play_access.py.
+		handle /~p/* {
+			reverse_proxy preview:8081
+		}
 		handle @read {
-			rewrite * /anhara-play/{re.slug.1}{path}
+			rewrite * /loengo-play/{re.slug.1}{path}
 			reverse_proxy seaweedfs:8333 {
 				header_up Host seaweedfs:8333
 				header_down -X-Amz-Request-Id

@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 
-import type { Schemas } from "@anhara/api-client";
-import type { AppInfo, VerifyReport } from "@anhara/core";
+import type { Schemas } from "@loengo/api-client";
+import type { AppInfo, VerifyReport } from "@loengo/core";
+import { CoverArt, coverColors, GameBadges, GamePlaytimeLine, GameRating, RatingScore, IconCheck, IconPlay, IconStop, VerifiedBadge } from "@loengo/ui";
 
 import { api, describeError, formatBytes } from "./api";
+import { BuyPanel } from "./Purchase";
 import type { Launcher } from "./useLauncher";
 
 type Release = Schemas["GameDetail"]["releases"][number];
@@ -15,26 +17,37 @@ export function GameView({
   slug,
   appInfo,
   launcher,
-  onBack,
 }: {
   slug: string;
   appInfo: AppInfo;
   launcher: Launcher;
-  onBack: () => void;
 }) {
   const [game, setGame] = useState<Schemas["GameDetail"] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
+  const [owned, setOwned] = useState<boolean | null>(null);
+  const markOwned = useCallback(() => setOwned(true), []);
 
   useEffect(() => {
     void api.GET("/v1/games/{slug}", { params: { path: { slug } } }).then(({ data }) => setGame(data ?? null));
   }, [slug]);
 
+  const gameId = game?.id;
+  const paid = (game?.price_minor ?? 0) > 0;
+  useEffect(() => {
+    if (!gameId || !paid) return;
+    void api.GET("/v1/library").then(({ data }) => setOwned(data?.some((e) => e.game.id === gameId) ?? false));
+  }, [gameId, paid]);
+
   if (!game) return <p>A carregar…</p>;
+  // Jogos pagos: até a compra estar confirmada, não se instala nem se joga.
+  const locked = paid && owned !== true;
 
   const web = game.releases.find((r) => r.platform === "web");
   const desktop = game.releases.filter((r): r is DesktopRelease => r.platform === "desktop");
   const mobile = game.releases.filter((r) => r.platform === "mobile");
   const ownDesktop = desktop.find((r) => r.os === appInfo.os);
+  const installedRecord = launcher.installed.find((g) => g.gameId === game.id);
 
   async function run(action: () => Promise<{ ok: boolean; error?: string }>) {
     setMessage(null);
@@ -43,28 +56,65 @@ export function GameView({
   }
 
   return (
-    <article>
-      <button type="button" className="link" onClick={onBack}>
-        ← Voltar
-      </button>
-      <h1>{game.title}</h1>
-      <p className="muted">por {game.studio.name}</p>
-      <p>{game.description || game.short_description}</p>
+    <article className="game-view">
+      <header className="baga-stage baga-stage--game" style={{ "--stage-bg": coverColors(game.slug).bg } as CSSProperties}>
+        <div className="baga-stage-art" aria-hidden="true">
+          <CoverArt slug={game.slug} title={game.title} coverUrl={game.cover_url} showTitle={false} />
+        </div>
+        <div className="baga-stage-content">
+          <span className="baga-eyebrow">{game.studio.name}</span>
+          <h1>{game.title}</h1>
+          <div className="baga-stage-facts">
+            <GameBadges
+              game={{ platforms: [...new Set(game.releases.map((r) => r.platform))], price_minor: game.price_minor, currency: game.currency }}
+              runtime="desktop"
+              installed={installedRecord ? { gameId: game.id, version: installedRecord.version, channel: installedRecord.channel, verified: true } : undefined}
+              progress={launcher.progress[game.slug]}
+            />
+            {installedRecord && <VerifiedBadge />}
+            <RatingScore rating={game.rating} />
+            {paid && owned && (
+              <span className="confirm">
+                <IconCheck width={16} height={16} /> Comprado
+              </span>
+            )}
+          </div>
+        </div>
+      </header>
+      <div className="game-body">
+      <GamePlaytimeLine client={api} gameId={game.id} />
+      <p className="game-description">{game.description || game.short_description}</p>
       {message && <p role="alert">{message}</p>}
+      {paid && owned === false && <BuyPanel game={game} onPaid={markOwned} />}
 
-      {web?.platform === "web" && web.play_url && (
+      {web?.platform === "web" && web.external_url && (
         <section>
-          <h2>Web</h2>
-          <button type="button" onClick={() => run(() => window.anhara.games.playWeb(game.slug))}>
-            ▶ Jogar (janela do launcher)
+          <h2>Web (Browser)</h2>
+          <button type="button" className="btn-primary" onClick={() => run(() => window.loengo.games.playWeb(game.slug))}>
+            <IconPlay width={16} height={16} /> Jogar
+          </button>
+          <p className="muted">
+            Abre numa janela do launcher, com o site do estúdio ({web.external_host}), e conta para o teu tempo de jogo. A
+            conta e o progresso do jogo ficam no site.
+          </p>
+        </section>
+      )}
+
+      {web?.platform === "web" && (paid ? web.version : web.play_url) && !locked && (
+        <section>
+          <h2>Web (Sandbox)</h2>
+          <button type="button" className="btn-primary" onClick={() => run(() => window.loengo.games.playWeb(game.slug))}>
+            <IconPlay width={16} height={16} /> Jogar numa janela isolada
           </button>
         </section>
       )}
 
       {desktop.length > 0 && (
         <section>
-          <h2>Desktop</h2>
-          {ownDesktop ? (
+          <h2>Desktop (PC)</h2>
+          {locked && !launcher.installed.some((g) => g.gameId === game.id) ? (
+            <p className="muted">Compra o jogo para o instalar.</p>
+          ) : ownDesktop ? (
             <DesktopActions game={game} release={ownDesktop} launcher={launcher} run={run} setMessage={setMessage} />
           ) : (
             <p>
@@ -83,7 +133,7 @@ export function GameView({
               (r) =>
                 r.platform === "mobile" && (
                   <li key={r.id}>
-                    <button type="button" className="link" onClick={() => void window.anhara.openExternal(r.redirect_url)}>
+                    <button type="button" className="btn" onClick={() => void window.loengo.openExternal(r.redirect_url)}>
                       {r.store === "google_play" ? "Google Play" : r.store === "app_store" ? "App Store" : "Download"} (
                       {OS_LABEL[r.os]})
                     </button>
@@ -93,6 +143,15 @@ export function GameView({
           </ul>
         </section>
       )}
+
+      <GameRating
+        client={api}
+        gameId={game.id}
+        initial={game.rating}
+        signedIn
+        onSummary={(rating) => setGame((g) => (g ? { ...g, rating } : g))}
+      />
+      </div>
     </article>
   );
 }
@@ -148,7 +207,7 @@ function DesktopActions({
 
   async function verify() {
     setMessage("A verificar ficheiros…");
-    const result = await window.anhara.games.verify(game.id);
+    const result = await window.loengo.games.verify(game.id);
     if (!result.ok) return setMessage(describeError(result.error));
     const report: VerifyReport = result.value;
     setMessage(
@@ -177,9 +236,10 @@ function DesktopActions({
         {error && <p role="alert">{describeError(error)}</p>}
         <button
           type="button"
+          className="btn-primary"
           disabled={!release.version}
           // Erros de instalação chegam pelo evento install-finished (lastError).
-          onClick={() => void window.anhara.games.install(game.slug)}
+          onClick={() => void window.loengo.games.install(game.slug)}
         >
           Instalar{release.download_size ? ` (${formatBytes(release.download_size)})` : ""}
         </button>
@@ -198,16 +258,16 @@ function DesktopActions({
       {error && <p role="alert">{describeError(error)}</p>}
       <div className="actions">
         {running ? (
-          <button type="button" onClick={() => run(async () => window.anhara.games.stop(game.id))}>
-            ■ Fechar jogo
+          <button type="button" className="btn-danger" onClick={() => run(async () => window.loengo.games.stop(game.id))}>
+            <IconStop width={16} height={16} /> Fechar jogo
           </button>
         ) : (
-          <button type="button" onClick={() => run(() => window.anhara.games.launch(game.id))}>
-            ▶ Jogar
+          <button type="button" className="btn-primary" onClick={() => run(() => window.loengo.games.launch(game.id))}>
+            <IconPlay width={16} height={16} /> Jogar
           </button>
         )}
         {updateAvailable && (
-          <button type="button" disabled={running} onClick={() => void window.anhara.games.install(game.slug)}>
+          <button type="button" disabled={running} onClick={() => void window.loengo.games.install(game.slug)}>
             {target.channel === "beta"
               ? `Atualizar para a beta v${target.version}`
               : installed.channel === "beta"
@@ -218,7 +278,13 @@ function DesktopActions({
         <button type="button" disabled={running} onClick={() => void verify()}>
           Verificar ficheiros
         </button>
-        <button type="button" disabled={running} onClick={() => run(() => window.anhara.games.uninstall(game.id))}>
+        {/* Destrutivo: discreto, longe da ação principal. */}
+        <button
+          type="button"
+          className="btn-ghost"
+          disabled={running}
+          onClick={() => run(() => window.loengo.games.uninstall(game.id))}
+        >
           Desinstalar
         </button>
       </div>

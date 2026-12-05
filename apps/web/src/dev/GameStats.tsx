@@ -13,6 +13,7 @@ const CLIENT_LABEL: Record<string, string> = {
   web: "Browser",
   desktop_webview: "Launcher (web)",
   desktop_native: "Launcher (desktop)",
+  studio: "Site do estúdio",
 };
 
 export function GameStats({ gameId }: { gameId: string }) {

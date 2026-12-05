@@ -60,7 +60,7 @@ describe("isTrustedRendererUrl", () => {
 });
 
 describe("resolveBundlePath", () => {
-  const root = path.resolve("/opt/anhara/renderer");
+  const root = path.resolve("/opt/loengo/renderer");
 
   it("resolve ficheiros dentro do bundle", () => {
     expect(resolveBundlePath(root, "/assets/index.js")).toBe(path.join(root, "assets/index.js"));

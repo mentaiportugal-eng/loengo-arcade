@@ -7,7 +7,7 @@ name: Release
 #    update-signature.json. Os launchers só veem o release depois de publicado.
 #
 # Variáveis do repositório (Settings → Variables), obrigatórias para o launcher:
-#   ANHARA_API_URL          ex.: https://api.anhara.ao
+#   LOENGO_API_URL          ex.: https://api.loengo.ao
 #   TRUSTED_MANIFEST_KEYS   JSON impresso por infra/prod/scripts/init.sh, ex.: {"prod-1":"…"}
 # Auto-update (sem estes dois, o launcher sai com as atualizações automáticas desligadas):
 #   UPDATE_KEYS             variável: JSON {"rel-1":"<chave pública>"} (ver docs/deployment.md)
@@ -58,7 +58,7 @@ jobs:
             target: --mac
     runs-on: ${{ matrix.os }}
     env:
-      VITE_API_URL: ${{ vars.ANHARA_API_URL }}
+      VITE_API_URL: ${{ vars.LOENGO_API_URL }}
       MAIN_VITE_TRUSTED_MANIFEST_KEYS: ${{ vars.TRUSTED_MANIFEST_KEYS }}
       MAIN_VITE_UPDATE_FEED: github:${{ github.repository }}
       MAIN_VITE_UPDATE_KEYS: ${{ vars.UPDATE_KEYS }}
@@ -76,7 +76,7 @@ jobs:
       - name: Configuração obrigatória
         shell: bash
         run: |
-          [[ "$VITE_API_URL" == https://* ]] || { echo "::error::defina a variável ANHARA_API_URL (https://…)"; exit 1; }
+          [[ "$VITE_API_URL" == https://* ]] || { echo "::error::defina a variável LOENGO_API_URL (https://…)"; exit 1; }
           [[ "$MAIN_VITE_TRUSTED_MANIFEST_KEYS" == "{"* ]] || { echo "::error::defina a variável TRUSTED_MANIFEST_KEYS"; exit 1; }
           [[ "$MAIN_VITE_UPDATE_KEYS" == "{"* ]] || echo "::warning::UPDATE_KEYS não definida: launcher sem auto-update"
       - uses: pnpm/action-setup@v4
@@ -90,11 +90,11 @@ jobs:
         run: |
           cd apps/desktop
           node -e "const f='package.json',p=require('./'+f);p.version=process.argv[1];require('fs').writeFileSync(f,JSON.stringify(p,null,2)+'\n')" "${GITHUB_REF_NAME#v}"
-      - run: pnpm --filter @anhara/desktop build
+      - run: pnpm --filter @loengo/desktop build
       - name: Instaladores e ficheiros de auto-update
         shell: bash
         run: |
-          pnpm --filter @anhara/desktop exec electron-builder --config electron-builder.yml ${{ matrix.target }} --publish never \
+          pnpm --filter @loengo/desktop exec electron-builder --config electron-builder.yml ${{ matrix.target }} --publish never \
             -c.publish.provider=github -c.publish.owner="${GITHUB_REPOSITORY%/*}" -c.publish.repo="${GITHUB_REPOSITORY#*/}"
       - uses: actions/upload-artifact@v4
         with:

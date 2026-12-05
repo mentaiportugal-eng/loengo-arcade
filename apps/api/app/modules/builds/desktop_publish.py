@@ -1,6 +1,6 @@
 """Builds Desktop: manifesto v1 (packages/core/src/manifest.ts), assinatura e registo.
 
-Os ficheiros vão para o bucket PRIVADO (anhara-builds); o launcher descarrega-os por
+Os ficheiros vão para o bucket PRIVADO (loengo-builds); o launcher descarrega-os por
 URLs pré-assinados de curta duração, depois de verificar o manifesto assinado.
 """
 

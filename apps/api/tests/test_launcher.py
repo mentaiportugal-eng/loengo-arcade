@@ -75,7 +75,7 @@ def test_download_urls_are_presigned_for_manifest_paths_only(api: TestClient) ->
     body = response.json()
     assert body["expires_in"] == 3600
     signed = urlsplit(body["urls"]["bin/game"])
-    assert signed.path == f"/anhara-builds/pc/{ids['desktop_build']}/bin/game"
+    assert signed.path == f"/loengo-builds/pc/{ids['desktop_build']}/bin/game"
     query = parse_qs(signed.query)
     assert "X-Amz-Signature" in query and query["X-Amz-Expires"] == ["3600"]
 

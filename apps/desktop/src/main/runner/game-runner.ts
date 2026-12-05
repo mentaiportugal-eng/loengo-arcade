@@ -7,7 +7,7 @@ import { EventEmitter } from "node:events";
 import { closeSync, mkdirSync, openSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 
-import type { GameRunState } from "@anhara/core";
+import type { GameRunState } from "@loengo/core";
 
 import { gameEnvironment, signalProcessTree } from "./process-tree";
 import { ProcessJob } from "./win-job";

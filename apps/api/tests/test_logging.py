@@ -28,9 +28,9 @@ def test_access_log_carries_request_id(
     client: TestClient, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.handler.addFilter(RequestIdFilter())
-    with caplog.at_level(logging.INFO, logger="anhara.access"):
+    with caplog.at_level(logging.INFO, logger="loengo.access"):
         client.get("/health", headers={"X-Request-ID": "trace-1"})
-    record = next(r for r in caplog.records if r.name == "anhara.access")
+    record = next(r for r in caplog.records if r.name == "loengo.access")
     assert record.request_id == "trace-1"  # type: ignore[attr-defined]
     assert record.status == 200  # type: ignore[attr-defined]
     assert record.path == "/health"  # type: ignore[attr-defined]
@@ -40,7 +40,7 @@ def test_json_formatter() -> None:
     token = request_id_var.set("req-42")
     try:
         record = logging.LogRecord(
-            "anhara.test", logging.WARNING, __file__, 1, "olá %s", ("mundo",), None
+            "loengo.test", logging.WARNING, __file__, 1, "olá %s", ("mundo",), None
         )
         RequestIdFilter().filter(record)
         data = json.loads(JsonFormatter().format(record))

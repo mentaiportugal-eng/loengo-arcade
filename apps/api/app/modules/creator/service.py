@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 
 from fastapi import HTTPException, status
@@ -6,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import Settings
+from app.core.object_store import ObjectStore
 from app.core.preview import preview_url, split_storage_prefix
 from app.db.enums import GameStatus, Platform, ReleaseStatus, ReviewStatus
 from app.db.models import BuildUpload, Game, GameBuild, PlatformRelease, Studio, User
@@ -170,6 +172,47 @@ async def game_detail(session: AsyncSession, settings: Settings, game: Game) -> 
         status=game.status,
         review_note=game.review_note,
         published_at=game.published_at,
+        price_minor=game.price_minor,
+        currency=game.currency,
         studio=StudioOut.model_validate(studio),
         releases=releases,
+        login_redirect_uris=game.login_redirect_uris,
+        login_suspended=game.login_suspended_at is not None,
+        login_suspended_reason=game.login_suspended_reason,
     )
+
+
+async def sync_web_visibility(
+    session: AsyncSession, settings: Settings, store: ObjectStore, game: Game
+) -> None:
+    """Builds Web aprovadas: públicas (bucket de jogos) se o jogo for grátis; privadas
+    (servidas só com URL assinado) se for pago. Chamado quando o preço muda."""
+    bucket_play, bucket_private = settings.s3_bucket_play, settings.s3_bucket_builds
+    for release in game.releases:
+        if release.platform != Platform.WEB:
+            continue
+        builds = await session.scalars(
+            select(GameBuild).where(
+                GameBuild.release_id == release.id,
+                GameBuild.review_status == ReviewStatus.APPROVED,
+            )
+        )
+        for build in builds:
+            bucket, key_prefix = split_storage_prefix(build.storage_prefix)
+            files = [f["path"] for f in (build.manifest or {}).get("files", [])]
+            if game.is_paid and bucket == bucket_play:
+                # Copiar SEMPRE antes de apagar: builds publicadas pela CLI de admin só existem
+                # no bucket público. Tudo copiado primeiro; só depois se apagam as cópias públicas.
+                for path in files:
+                    await asyncio.to_thread(
+                        store.copy, bucket_play, f"{key_prefix}{path}", bucket_private
+                    )
+                for path in files:
+                    await asyncio.to_thread(store.delete, bucket_play, f"{key_prefix}{path}")
+                build.storage_prefix = f"s3://{bucket_private}/{key_prefix}"
+            elif not game.is_paid and bucket == bucket_private:
+                for path in files:
+                    await asyncio.to_thread(
+                        store.copy, bucket_private, f"{key_prefix}{path}", bucket_play
+                    )
+                build.storage_prefix = f"s3://{bucket_play}/{key_prefix}"

@@ -18,6 +18,7 @@ from app.modules.catalog.schemas import (
     StudioRef,
     WebReleaseOut,
 )
+from app.modules.ratings.schemas import summarize
 
 MAX_PAGE_SIZE = 50
 # Ordem estável de apresentação das plataformas.
@@ -42,6 +43,7 @@ async def list_games(
     *,
     q: str | None,
     platform: Platform | None,
+    studio: str | None = None,
     limit: int,
     offset: int,
 ) -> tuple[Sequence[Game], int]:
@@ -54,6 +56,8 @@ async def list_games(
                 Game.short_description.ilike(pattern, escape="\\"),
             )
         )
+    if studio:
+        stmt = stmt.where(Game.studio.has(Studio.slug == studio))
     if platform is not None:
         stmt = stmt.where(
             exists().where(
@@ -85,8 +89,17 @@ def to_summary(game: Game) -> GameSummary:
         title=game.title,
         short_description=game.short_description,
         cover_url=game.cover_url,
+        studio=StudioRef(
+            name=game.studio.name, slug=game.studio.slug, verified=game.studio.verified
+        ),
         genres=game.genres,
         platforms=platforms,
+        price_minor=game.price_minor,
+        currency=game.currency,
+        rating=summarize(game.rating_count, game.rating_total),
+        external_web=any(
+            r.platform == Platform.WEB and r.store_url is not None for r in _active_releases(game)
+        ),
     )
 
 
@@ -110,12 +123,17 @@ def store_kind(url: str) -> StoreKind:
     return "external"
 
 
+def outbound_url(settings: Settings, release: PlatformRelease) -> str:
+    """Link para fora (loja ou site do estúdio) através da API, que conta o clique."""
+    return f"{settings.public_api_url.rstrip('/')}/r/{release.id}"
+
+
 def play_url(settings: Settings, game: Game, build: GameBuild) -> str:
     base = settings.play_base_url_template.format(slug=game.slug).rstrip("/")
     return f"{base}/{build.id}/{build.entry_path}"
 
 
-def _playable_build(release: PlatformRelease) -> GameBuild | None:
+def playable_build(release: PlatformRelease) -> GameBuild | None:
     build = release.current_build
     if build is None or build.review_status != ReviewStatus.APPROVED:
         return None
@@ -123,13 +141,24 @@ def _playable_build(release: PlatformRelease) -> GameBuild | None:
 
 
 def to_release_out(settings: Settings, game: Game, release: PlatformRelease) -> ReleaseOut:
-    build = _playable_build(release)
+    build = playable_build(release)
     match release.platform:
+        case Platform.WEB if release.store_url is not None:
+            # Alojado fora (ex.: o site recusa iframes): abre no site do estúdio.
+            return WebReleaseOut(
+                id=release.id,
+                version=None,
+                play_url=None,
+                requires_cross_origin_isolation=False,
+                external_url=outbound_url(settings, release),
+                site_url=release.store_url,
+                external_host=urlsplit(release.store_url).hostname,
+            )
         case Platform.WEB:
             return WebReleaseOut(
                 id=release.id,
                 version=build.version if build else None,
-                play_url=play_url(settings, game, build) if build else None,
+                play_url=play_url(settings, game, build) if build and not game.is_paid else None,
                 requires_cross_origin_isolation=bool(
                     build and build.requires_cross_origin_isolation
                 ),
@@ -155,7 +184,7 @@ def to_release_out(settings: Settings, game: Game, release: PlatformRelease) -> 
                 id=release.id,
                 os=release.os,
                 store=store_kind(release.store_url),
-                redirect_url=f"{settings.public_api_url.rstrip('/')}/r/{release.id}",
+                redirect_url=outbound_url(settings, release),
             )
 
 
@@ -173,6 +202,9 @@ async def to_detail(session: AsyncSession, settings: Settings, game: Game) -> Ga
         tags=game.tags,
         age_rating=game.age_rating,
         screenshots=game.screenshots,
-        studio=StudioRef(name=studio.name, slug=studio.slug),
+        studio=StudioRef(name=studio.name, slug=studio.slug, verified=studio.verified),
         releases=[to_release_out(settings, game, r) for r in _active_releases(game)],
+        price_minor=game.price_minor,
+        currency=game.currency,
+        rating=summarize(game.rating_count, game.rating_total),
     )

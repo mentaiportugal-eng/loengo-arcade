@@ -1,4 +1,5 @@
-import { createApiClient, type Middleware } from "@anhara/api-client";
+import { createApiClient, type Middleware } from "@loengo/api-client";
+import { PAYMENT_ERROR_LABEL } from "@loengo/core";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -7,7 +8,7 @@ export const api = createApiClient(API_URL, { credentials: "omit" });
 
 const bearer: Middleware = {
   async onRequest({ request }) {
-    const token = await window.anhara.auth.getAccessToken();
+    const token = await window.loengo.auth.getAccessToken();
     if (token) request.headers.set("Authorization", `Bearer ${token}`);
     return request;
   },
@@ -15,6 +16,7 @@ const bearer: Middleware = {
 api.use(bearer);
 
 const ERRORS: Record<string, string> = {
+  ...PAYMENT_ERROR_LABEL,
   invalid_credentials: "Email ou palavra-passe incorretos.",
   email_taken: "Já existe uma conta com este email.",
   invalid_input: "Dados inválidos (a palavra-passe precisa de pelo menos 10 caracteres).",
@@ -35,6 +37,10 @@ const ERRORS: Record<string, string> = {
   already_running: "O jogo já está a correr.",
   busy: "Já existe uma operação em curso para este jogo.",
   not_playable: "Este jogo não tem versão web disponível.",
+  no_saved_password: "Não há palavra-passe guardada. Entra com o email e a palavra-passe.",
+  os_auth_cancelled: "Confirmação cancelada.",
+  os_auth_unavailable: "A confirmação do sistema não está disponível neste computador.",
+  saved_password_invalid: "A palavra-passe guardada já não é válida. Entra de novo para a atualizar.",
 };
 
 export function describeError(code: string): string {

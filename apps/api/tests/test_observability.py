@@ -20,17 +20,17 @@ from app.core.observability import init_observability, scrub_event
 def test_scrub_event_removes_bodies_cookies_tokens_and_users() -> None:
     event: dict[str, Any] = {
         "request": {
-            "url": "https://api.anhara.ao/v1/auth/login?token=abc",
+            "url": "https://api.loengo.ao/v1/auth/login?token=abc",
             "query_string": "token=abc",
             "data": {"password": "segredo"},
-            "cookies": {"anhara_rt": "x"},
+            "cookies": {"loengo_rt": "x"},
             "headers": {"Authorization": "Bearer x", "Cookie": "a=b", "User-Agent": "ua"},
         },
         "user": {"email": "a@b.ao"},
     }
     scrubbed = scrub_event(event)
     assert scrubbed["request"] == {
-        "url": "https://api.anhara.ao/v1/auth/login",
+        "url": "https://api.loengo.ao/v1/auth/login",
         "headers": {"User-Agent": "ua"},
     }
     assert "user" not in scrubbed
@@ -57,7 +57,7 @@ def test_sentry_is_configured_without_pii(monkeypatch: pytest.MonkeyPatch) -> No
     assert kwargs["send_default_pii"] is False
     assert kwargs["before_send"] is scrub_event
     assert kwargs["traces_sample_rate"] == 0.0
-    assert kwargs["release"] == "anhara@0.2.0"
+    assert kwargs["release"] == "loengo@0.2.0"
 
 
 @pytest.fixture
@@ -95,7 +95,7 @@ def test_otel_traces_http_requests_and_sql(exporter: InMemorySpanExporter) -> No
     assert any(s.attributes and s.attributes.get("db.statement") == "SELECT 1" for s in spans)
     assert not any("/health" in s.name for s in spans)  # excluído
     assert trace_id and all(format(s.context.trace_id, "032x") == trace_id for s in spans)
-    assert spans[0].resource.attributes["service.name"] == "anhara-api"
+    assert spans[0].resource.attributes["service.name"] == "loengo-api"
 
     # Os logs JSON levam o trace_id do span ativo.
     from opentelemetry import trace

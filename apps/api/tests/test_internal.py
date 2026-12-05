@@ -6,7 +6,7 @@ from tests.factories import create_game
 
 
 def test_play_domain_suffix() -> None:
-    assert play_domain_suffix("https://{slug}.play.anhara.ao") == "play.anhara.ao"
+    assert play_domain_suffix("https://{slug}.play.loengo.ao") == "play.loengo.ao"
     assert play_domain_suffix("http://{slug}.play.localhost:8080") == "play.localhost"
 
 

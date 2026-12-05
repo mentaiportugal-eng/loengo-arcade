@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _DEV_JWT_SECRET = "dev-only-insecure-jwt-secret-change-me-0123456789"  # noqa: S105
@@ -13,12 +13,12 @@ REPO_ROOT = _PARENTS[4] if len(_PARENTS) > 4 else _PARENTS[-1]
 
 
 class Settings(BaseSettings):
-    """Configuração lida de variáveis de ambiente com prefixo ANHARA_ (e de .env)."""
+    """Configuração lida de variáveis de ambiente com prefixo LOENGO_ (e de .env)."""
 
-    model_config = SettingsConfigDict(env_prefix="ANHARA_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="LOENGO_", env_file=".env", extra="ignore")
 
     env: Literal["dev", "test", "prod"] = "dev"
-    database_url: str = "postgresql+asyncpg://anhara:anhara@localhost:5432/anhara"
+    database_url: str = "postgresql+asyncpg://loengo:loengo@localhost:5432/loengo"
     # app://bundle é a origem do renderer do launcher Electron em produção.
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:5174", "app://bundle"]
     # URL público desta API (usado para construir links absolutos, ex.: /r/{release_id}).
@@ -26,8 +26,8 @@ class Settings(BaseSettings):
 
     # --- Auth ---------------------------------------------------------------
     jwt_secret: str = _DEV_JWT_SECRET
-    jwt_issuer: str = "anhara-arcade"
-    jwt_audience: str = "anhara-api"
+    jwt_issuer: str = "loengo"
+    jwt_audience: str = "loengo-api"
     access_token_ttl_s: int = 15 * 60
     refresh_token_ttl_days: int = 30
     # Cookie httpOnly do refresh token (clientes web). Os browsers aceitam cookies Secure
@@ -73,12 +73,12 @@ class Settings(BaseSettings):
     # Endpoint usado nos URLs pré-assinados entregues aos clientes (se diferente do interno).
     s3_public_endpoint_url: str | None = None
     s3_region: str = "us-east-1"
-    s3_access_key: str = "anhara"
-    s3_secret_key: str = "anhara-dev-secret"  # noqa: S105 - valor apenas de desenvolvimento
-    s3_bucket_builds: str = "anhara-builds"
-    s3_bucket_play: str = "anhara-play"
+    s3_access_key: str = "loengo"
+    s3_secret_key: str = "loengo-dev-secret"  # noqa: S105 - valor apenas de desenvolvimento
+    s3_bucket_builds: str = "loengo-builds"
+    s3_bucket_play: str = "loengo-play"
     # Uploads brutos dos criadores (privado; apagados após processamento).
-    s3_bucket_uploads: str = "anhara-uploads"
+    s3_bucket_uploads: str = "loengo-uploads"
 
     redis_url: str = "redis://localhost:6379/0"
     log_format: Literal["text", "json"] = "text"
@@ -86,6 +86,18 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
     # "redis" (partilhado entre instâncias) ou "memory" (testes / instância única).
     rate_limit_backend: Literal["redis", "memory"] = "redis"
+
+    # Pagamentos (jogos pagos). "simulated" imita os números de teste do sandbox da ProxyPay
+    # e só é aceite fora de produção. "proxypay" = Multicaixa Express via ProxyPay OPG.
+    # Sem valor: "simulated" em dev/test, "disabled" em produção.
+    payments_provider: Literal["disabled", "simulated", "proxypay"] | None = None
+    proxypay_api_url: str = "https://api.sandbox.proxypay.co.ao"
+    proxypay_api_key: str | None = None
+    proxypay_pos_id: int | None = None
+    # Sem resposta do fornecedor ao fim deste tempo, a encomenda expira.
+    order_expiry_s: int = 600
+    # Acesso assinado aos ficheiros de jogos Web pagos (por jogador e build).
+    play_token_ttl_s: int = 6 * 3600
 
     # Observabilidade (tudo desligado por omissão; nada sai do servidor sem configuração).
     # Sentry: erros (e traces, se a taxa > 0). Sem PII: sem corpos, cookies nem query strings.
@@ -97,13 +109,27 @@ class Settings(BaseSettings):
     # Versão reportada (imagem/tag), ex.: 0.2.0
     app_version: str = "dev"
 
+    @field_validator("payments_provider", "proxypay_api_key", "proxypay_pos_id", mode="before")
+    @classmethod
+    def _empty_as_unset(cls, value: object) -> object:
+        # O compose passa variáveis opcionais vazias ("${VAR:-}"): contam como não definidas.
+        return None if value == "" else value
+
     @model_validator(mode="after")
     def _check_production_secrets(self) -> Self:
+        if self.payments_provider is None:
+            self.payments_provider = "disabled" if self.env == "prod" else "simulated"
         if self.env == "prod":
             if self.jwt_secret == _DEV_JWT_SECRET or len(self.jwt_secret) < 32:
-                raise ValueError("ANHARA_JWT_SECRET must be set to a strong value in prod")
+                raise ValueError("LOENGO_JWT_SECRET must be set to a strong value in prod")
             if not self.refresh_cookie_secure:
-                raise ValueError("ANHARA_REFRESH_COOKIE_SECURE must be true in prod")
+                raise ValueError("LOENGO_REFRESH_COOKIE_SECURE must be true in prod")
+            if self.payments_provider == "simulated":
+                raise ValueError("LOENGO_PAYMENTS_PROVIDER=simulated is not allowed in prod")
+            if self.payments_provider == "proxypay" and not (
+                self.proxypay_api_key and self.proxypay_pos_id
+            ):
+                raise ValueError("LOENGO_PROXYPAY_API_KEY and LOENGO_PROXYPAY_POS_ID are required")
         return self
 
 

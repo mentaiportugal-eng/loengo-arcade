@@ -1,11 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { Link, Navigate, useLocation, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 
-import type { Schemas } from "@anhara/api-client";
+import type { Schemas } from "@loengo/api-client";
+import { formatPrice, parseKwanza } from "@loengo/core";
+import { IconBack, IconCheck } from "@loengo/ui";
 
 import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
+import { LoginRequired } from "../pages/AuthPages";
 import { useAsync } from "../hooks/useAsync";
+import { GameLoginSettings } from "./GameLoginSettings";
 import { GameStats } from "./GameStats";
 import { apiDetail, errorText, label } from "./labels";
 import { uploadBuild, waitForProcessing } from "./uploadBuild";
@@ -13,11 +17,14 @@ import { uploadBuild, waitForProcessing } from "./uploadBuild";
 type Game = Schemas["DevGameOut"];
 type Release = Game["releases"][number];
 
+/** Iguais às validações do backend (MIN_PRICE_MINOR / limite em GameUpdateIn). */
+const MIN_PRICE_MINOR = 5_000;
+const MAX_PRICE_MINOR = 100_000_000;
+
 export function DevGamePage() {
   const { user, ready } = useAuth();
-  const location = useLocation();
   if (!ready) return <p>A carregar…</p>;
-  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
+  if (!user) return <LoginRequired />;
   return <DevGame />;
 }
 
@@ -48,6 +55,11 @@ function GameEditor({ game, reload }: { game: Game; reload: () => void }) {
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
+    const price = parseKwanza(String(form.get("price") ?? ""));
+    if (price === null || price > MAX_PRICE_MINOR || (price > 0 && price < MIN_PRICE_MINOR)) {
+      setMessage(`Preço inválido: 0 (grátis) ou entre ${formatPrice(MIN_PRICE_MINOR)} e ${formatPrice(MAX_PRICE_MINOR)}.`);
+      return;
+    }
     const { error } = await api.PATCH("/v1/dev/games/{game_id}", {
       params: { path: { game_id: game.id } },
       body: {
@@ -56,6 +68,7 @@ function GameEditor({ game, reload }: { game: Game; reload: () => void }) {
         description: String(form.get("description")),
         genres: csv("genres"),
         tags: csv("tags"),
+        price_minor: price,
       },
     });
     setMessage(error ? errorText(apiDetail(error)) : "Guardado.");
@@ -71,11 +84,14 @@ function GameEditor({ game, reload }: { game: Game; reload: () => void }) {
   return (
     <article>
       <p>
-        <Link to="/dev">← Portal</Link>
+        <Link to="/dev" className="back-link">
+          <IconBack width={16} height={16} /> Portal
+        </Link>
       </p>
       <h1>{game.title}</h1>
       <p>
-        Estado: <strong data-testid="game-status">{label(game.status)}</strong>
+        Preço: <strong data-testid="game-price">{formatPrice(game.price_minor, game.currency)}</strong> · Estado:{" "}
+        <strong data-testid="game-status">{label(game.status)}</strong>
         {game.status === "published" && (
           <>
             {" "}
@@ -110,6 +126,18 @@ function GameEditor({ game, reload }: { game: Game; reload: () => void }) {
               Etiquetas (separadas por vírgulas)
               <input name="tags" defaultValue={game.tags.join(", ")} />
             </label>
+            <label>
+              Preço em Kwanza (0 = grátis)
+              <input
+                name="price"
+                inputMode="decimal"
+                defaultValue={game.price_minor > 0 ? String(game.price_minor / 100).replace(".", ",") : "0"}
+              />
+              <span className="muted">
+                Jogos pagos são vendidos por Multicaixa Express. A versão web deixa de ser pública: só quem compra
+                recebe acesso.
+              </span>
+            </label>
             <button type="submit">Guardar</button>
           </fieldset>
         </form>
@@ -129,6 +157,8 @@ function GameEditor({ game, reload }: { game: Game; reload: () => void }) {
           </button>
         </p>
       )}
+
+      <GameLoginSettings game={game} onSaved={reload} />
 
       {game.status === "published" && <GameStats gameId={game.id} />}
     </article>
@@ -249,7 +279,7 @@ function BuildsTable({ release, onChange }: { release: Release; onChange: () => 
                   {label(b.review_status)}
                   {b.review_note && <span className="muted"> — {b.review_note}</span>}
                 </td>
-                <td>{b.is_current ? "✓" : ""}</td>
+                <td>{b.is_current ? <IconCheck width={16} height={16} aria-label="versão atual" /> : ""}</td>
                 <td>
                   {b.preview_url && (
                     <a href={b.preview_url} target="_blank" rel="noopener noreferrer">

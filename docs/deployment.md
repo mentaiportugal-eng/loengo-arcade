@@ -1,6 +1,6 @@
 # Deployment em produção
 
-Guia para pôr a AnharaArcade a correr num servidor próprio com Docker Compose. Tudo o que é
+Guia para pôr a Loengo a correr num servidor próprio com Docker Compose. Tudo o que é
 preciso está em `infra/prod/`.
 
 ## Arquitetura
@@ -37,8 +37,8 @@ preciso está em `infra/prod/`.
 - **4 GB de RAM** no mínimo (o ClamAV usa ~1–1,5 GB) e disco para builds dos jogos e backups.
 - Portas 80 e 443 abertas (443 também em UDP, para HTTP/3).
 - Dois domínios registáveis diferentes:
-  - um para a plataforma, ex.: `anhara.ao`;
-  - outro para os jogos, ex.: `anhara-jogos.ao`.
+  - um para a plataforma, ex.: `loengo.ao`;
+  - outro para os jogos, ex.: `loengo-jogos.ao`.
 
   Os jogos têm de ficar noutro *site*: assim o código de um jogo nunca partilha cookies nem
   storage com a plataforma.
@@ -49,11 +49,11 @@ Todos os registos apontam (A/AAAA) para o IP do servidor:
 
 | Registo | Exemplo | Uso |
 |---|---|---|
-| `WEB_DOMAIN` | `anhara.ao` | app web |
-| `API_DOMAIN` | `api.anhara.ao` | API |
-| `STORAGE_DOMAIN` | `storage.anhara.ao` | uploads/downloads por URLs pré-assinados |
-| `*.PLAY_DOMAIN` (wildcard) | `*.play.anhara-jogos.ao` | um subdomínio por jogo |
-| `PREVIEW_DOMAIN` | `preview.anhara-jogos.ao` | pré-visualização |
+| `WEB_DOMAIN` | `loengo.ao` | app web |
+| `API_DOMAIN` | `api.loengo.ao` | API |
+| `STORAGE_DOMAIN` | `storage.loengo.ao` | uploads/downloads por URLs pré-assinados |
+| `*.PLAY_DOMAIN` (wildcard) | `*.play.loengo-jogos.ao` | um subdomínio por jogo |
+| `PREVIEW_DOMAIN` | `preview.loengo-jogos.ao` | pré-visualização |
 
 > `PREVIEW_DOMAIN` tem de ficar **fora** de `*.PLAY_DOMAIN`. O Caddy não emite certificado
 > próprio para um nome que o wildcard on-demand já cobre.
@@ -61,7 +61,7 @@ Todos os registos apontam (A/AAAA) para o IP do servidor:
 ## Primeira instalação
 
 ```bash
-git clone <repositório> anhara-arcade && cd anhara-arcade/infra/prod
+git clone <repositório> loengo && cd loengo/infra/prod
 
 ./scripts/init.sh        # cria .env (segredos aleatórios), chave de assinatura e config do storage
 nano .env                # domínios e ACME_EMAIL
@@ -70,7 +70,7 @@ docker compose up -d --build
 docker compose ps        # o clamav demora alguns minutos no primeiro arranque (assinaturas)
 
 # Primeiro administrador (a palavra-passe é pedida no terminal):
-docker compose run --rm api python -m scripts.create_admin --email ops@anhara.ao --name "Ops"
+docker compose run --rm api python -m scripts.create_admin --email ops@loengo.ao --name "Ops"
 ```
 
 O `init.sh`:
@@ -89,7 +89,7 @@ O `init.sh`:
 Os instaladores são gerados pelo workflow `Release` ao publicar uma tag `vX.Y.Z`.
 
 1. Em *Settings → Secrets and variables → Actions → Variables*, define:
-   - `ANHARA_API_URL` = `https://api.anhara.ao`
+   - `LOENGO_API_URL` = `https://api.loengo.ao`
    - `TRUSTED_MANIFEST_KEYS` = o JSON impresso pelo `init.sh`, ex.: `{"prod-1":"…"}`
 2. Opcional, mas recomendado (sem isto o Windows SmartScreen e o macOS Gatekeeper avisam):
    - `CSC_LINK` e `CSC_KEY_PASSWORD`: certificado de assinatura de código;
@@ -150,10 +150,30 @@ e publica um release ainda assinado com a antiga. Só depois muda `UPDATE_SIGNIN
 - O criador pode promover uma beta aprovada a estável sem nova revisão.
 - Os jogos Web não têm canal beta.
 
+## Mudança de nome: AnharaArcade → Loengo
+
+Só interessa a servidores instalados antes da mudança de nome. Mudaram: o projeto Compose
+(`anhara-prod` → `loengo-prod`, logo volumes novos e vazios), o utilizador e a base de dados
+Postgres (`loengo`), os buckets (`loengo-play`, `loengo-builds`, `loengo-uploads`), o prefixo das
+variáveis da API (`LOENGO_*`) e os contextos HMAC (tokens de preview/jogo e sessões em curso
+deixam de ser válidos; os jogadores voltam a entrar).
+
+1. **Antes** de atualizar o código: `./scripts/backup.sh /srv/backups` com a versão antiga.
+2. Atualiza o código, arranca só o `postgres` e repõe o dump na base `loengo`
+   (`pg_restore --no-owner --role=loengo`).
+3. Copia os objetos de cada bucket antigo para o novo (ex.: `aws s3 sync s3://anhara-play
+   s3://loengo-play` contra o SeaweedFS) e corrige os prefixos guardados:
+   `UPDATE game_builds SET storage_prefix = replace(storage_prefix, 's3://anhara-', 's3://loengo-');`
+4. Só depois de verificares, apaga os volumes `anhara-prod_*`.
+
+Launchers já distribuídos com o nome antigo **não** se atualizam sozinhos para o Loengo: a
+declaração de atualização assinada passou a ter `product: "loengo-launcher"`. Distribui o novo
+instalador manualmente.
+
 ## Atualizar
 
 ```bash
-cd anhara-arcade && git pull
+cd loengo && git pull
 cd infra/prod && docker compose up -d --build
 ```
 
@@ -165,7 +185,7 @@ versão anterior da API continua a servir pedidos e o erro aparece em `docker co
 ```bash
 ./scripts/backup.sh /caminho/para/backups
 # Agendar diariamente, ex. com cron:
-#   15 3 * * *  cd /opt/anhara-arcade/infra/prod && ./scripts/backup.sh /srv/backups >> /var/log/anhara-backup.log 2>&1
+#   15 3 * * *  cd /opt/loengo/infra/prod && ./scripts/backup.sh /srv/backups >> /var/log/loengo-backup.log 2>&1
 ```
 
 O script:
@@ -179,8 +199,8 @@ Para repor a base de dados:
 
 ```bash
 docker compose stop api worker preview
-docker compose exec -T postgres sh -c 'dropdb -U anhara anhara && createdb -U anhara anhara'
-docker compose exec -T postgres pg_restore -U anhara -d anhara --no-owner < anhara-db-<data>.dump
+docker compose exec -T postgres sh -c 'dropdb -U loengo loengo && createdb -U loengo loengo'
+docker compose exec -T postgres pg_restore -U loengo -d loengo --no-owner < loengo-db-<data>.dump
 docker compose up -d
 ```
 
@@ -188,10 +208,34 @@ Para repor o storage:
 
 ```bash
 docker compose stop seaweedfs
-docker run --rm -v anhara-prod_seaweedfs-data:/data -v "$PWD":/backup alpine:3.22 \
-  sh -c 'rm -rf /data/* && tar xzf /backup/anhara-storage-<data>.tar.gz -C /data'
+docker run --rm -v loengo-prod_seaweedfs-data:/data -v "$PWD":/backup alpine:3.22 \
+  sh -c 'rm -rf /data/* && tar xzf /backup/loengo-storage-<data>.tar.gz -C /data'
 docker compose start seaweedfs
 ```
+
+## Pagamentos (Multicaixa Express)
+
+Os jogos pagos são cobrados por Multicaixa Express através da **ProxyPay OPG**. Sem configuração
+(`PAYMENTS_PROVIDER` vazio), a API arranca com os pagamentos desligados: jogos grátis funcionam
+normalmente e as compras respondem `503 payments_unavailable`.
+
+1. Pede à ProxyPay a chave da API e o `pos_id` do teu ponto de venda (primeiro no sandbox).
+2. No `.env`:
+   ```sh
+   PAYMENTS_PROVIDER=proxypay
+   PROXYPAY_API_URL=https://api.proxypay.co.ao      # sandbox: https://api.sandbox.proxypay.co.ao
+   PROXYPAY_API_KEY=<chave>
+   PROXYPAY_POS_ID=<pos id>
+   ```
+3. `docker compose up -d api` e testa uma compra (no sandbox, o número `900000000` aceita).
+
+A API envia à ProxyPay um `callback_url` em `https://${API_DOMAIN}/v1/payments/proxypay/callback/…`
+com uma assinatura HMAC no caminho. O callback só serve para acelerar a confirmação: o corpo é
+ignorado e a API volta a consultar a transação com a sua chave. Sem callback (ex.: bloqueado por
+firewall) as compras confirmam-se na mesma, pelas consultas da web e do launcher.
+
+Encomendas sem resposta ao fim de 10 min expiram. Cada compra paga fica no
+log de auditoria (`order.paid`), com o id da transação da ProxyPay para reconciliação.
 
 ## Observabilidade (opcional)
 
@@ -226,24 +270,25 @@ O que cada um faz:
 
 ## Segurança: checklist
 
-- [ ] `ANHARA_JWT_SECRET` forte; a API recusa arrancar em `prod` com o valor de dev.
+- [ ] `LOENGO_JWT_SECRET` forte; a API recusa arrancar em `prod` com o valor de dev.
 - [ ] `PLAY_DOMAIN` num domínio registável diferente do `WEB_DOMAIN`.
 - [ ] `.env` e `secrets/` com permissões 600 e fora do controlo de versões. O `.gitignore` já os exclui.
 - [ ] Chave de assinatura e backups copiados para um cofre e para fora do servidor.
 - [ ] Só as portas 80/443 expostas: `docker compose ps` não mostra outras portas publicadas.
 - [ ] Firewall do servidor com SSH limitado (chaves, sem password).
 - [ ] Instaladores do launcher assinados antes de uma distribuição pública.
+- [ ] `PROXYPAY_API_KEY` só no `.env` do servidor; `PAYMENTS_PROVIDER=simulated` é recusado em `prod`.
 
 ## Crescer para além de um servidor
 
-A configuração é toda por variáveis de ambiente (`ANHARA_*` no `compose.yml`), por isso cada
+A configuração é toda por variáveis de ambiente (`LOENGO_*` no `compose.yml`), por isso cada
 peça pode ser substituída por um serviço gerido sem alterar código:
 
 | Componente | Alternativa gerida | Variáveis |
 |---|---|---|
-| Postgres | Postgres gerido | `ANHARA_DATABASE_URL` |
-| SeaweedFS | S3 / Cloudflare R2 / Backblaze B2 | `ANHARA_S3_ENDPOINT_URL`, `ANHARA_S3_PUBLIC_ENDPOINT_URL` e chaves; CORS do bucket = `https://WEB_DOMAIN`; o bucket de jogos com leitura pública através de um CDN |
-| Redis | Redis gerido | `ANHARA_REDIS_URL` |
+| Postgres | Postgres gerido | `LOENGO_DATABASE_URL` |
+| SeaweedFS | S3 / Cloudflare R2 / Backblaze B2 | `LOENGO_S3_ENDPOINT_URL`, `LOENGO_S3_PUBLIC_ENDPOINT_URL` e chaves; CORS do bucket = `https://WEB_DOMAIN`; o bucket de jogos com leitura pública através de um CDN |
+| Redis | Redis gerido | `LOENGO_REDIS_URL` |
 | API | Várias réplicas atrás de um balanceador | o estado partilhado já está na BD/Redis |
 | Worker | Várias réplicas | a fila usa `SKIP LOCKED`, por isso um upload nunca é processado duas vezes |
 
@@ -253,13 +298,13 @@ Com domínios `*.localhost` e a CA interna do Caddy:
 
 ```bash
 cd infra/prod && ./scripts/init.sh
-sed -i -e 's/^WEB_DOMAIN=.*/WEB_DOMAIN=anhara.localhost/' \
-       -e 's/^API_DOMAIN=.*/API_DOMAIN=api.anhara.localhost/' \
-       -e 's/^STORAGE_DOMAIN=.*/STORAGE_DOMAIN=storage.anhara.localhost/' \
+sed -i -e 's/^WEB_DOMAIN=.*/WEB_DOMAIN=loengo.localhost/' \
+       -e 's/^API_DOMAIN=.*/API_DOMAIN=api.loengo.localhost/' \
+       -e 's/^STORAGE_DOMAIN=.*/STORAGE_DOMAIN=storage.loengo.localhost/' \
        -e 's/^PLAY_DOMAIN=.*/PLAY_DOMAIN=play.localhost/' \
        -e 's/^PREVIEW_DOMAIN=.*/PREVIEW_DOMAIN=preview.localhost/' \
        -e 's/^CADDY_EXTRA_GLOBAL=.*/CADDY_EXTRA_GLOBAL=local_certs/' \
        -e 's/^CADDY_PLAY_TLS_ISSUER=.*/CADDY_PLAY_TLS_ISSUER=internal/' .env
-docker compose up -d --build     # abrir https://anhara.localhost (aceitar a CA local)
+docker compose up -d --build     # abrir https://loengo.localhost (aceitar a CA local)
 docker compose down -v           # no fim (o -v apaga também os dados)
 ```

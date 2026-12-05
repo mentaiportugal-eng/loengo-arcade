@@ -117,3 +117,21 @@ def test_store_redirect_only_for_published_mobile_releases(api: TestClient) -> N
     for release_id in (web["web_release"], draft["android_release"]):
         response = api.get(f"/r/{release_id}", follow_redirects=False)
         assert response.status_code == 404
+
+
+def test_external_web_game_opens_on_studio_site(api: TestClient) -> None:
+    site = "https://www.exemplo.ao/"
+    ids = create_game("externo", web_external_url=site)
+    (summary,) = api.get("/v1/games").json()["items"]
+    assert summary["platforms"] == ["web"]
+    assert summary["external_web"] is True
+
+    (web,) = api.get("/v1/games/externo").json()["releases"]
+    assert web["play_url"] is None
+    assert web["external_url"] == f"http://localhost:8000/r/{ids['web_release']}"
+    assert web["external_host"] == "www.exemplo.ao"
+    assert web["site_url"] == site
+
+    response = api.get(f"/r/{ids['web_release']}", follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["location"] == site

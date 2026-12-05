@@ -20,8 +20,8 @@ from app.core.signing import SigningKeyMissingError, get_signer
 from app.db.session import get_engine, get_sessionmaker
 from app.worker.jobs import WorkerDeps, claim_next, expire_stale_uploads, process_upload
 
-log = logging.getLogger("anhara.worker")
-tracer = trace.get_tracer("anhara.worker")
+log = logging.getLogger("loengo.worker")
+tracer = trace.get_tracer("loengo.worker")
 HOUSEKEEPING_EVERY_S = 600
 
 
@@ -34,7 +34,7 @@ def build_deps() -> WorkerDeps:
         signer = None
     scanner = scanner_from_settings(settings)
     if scanner is None:
-        log.warning("antivirus disabled (ANHARA_SCANNER=none): builds stay scan_status=pending")
+        log.warning("antivirus disabled (LOENGO_SCANNER=none): builds stay scan_status=pending")
     elif isinstance(scanner, ClamdScanner) and not scanner.ping():
         log.warning("clamd not reachable at %s:%s yet", settings.clamd_host, settings.clamd_port)
     return WorkerDeps(settings, get_sessionmaker(), get_object_store(), scanner, signer)
@@ -66,9 +66,9 @@ async def run(stop: asyncio.Event) -> None:
         if upload_id is not None:
             log.info("processing upload %s", upload_id)
             with tracer.start_as_current_span("worker.process_upload") as span:
-                span.set_attribute("anhara.upload_id", str(upload_id))
+                span.set_attribute("loengo.upload_id", str(upload_id))
                 status = await process_upload(deps, upload_id)
-                span.set_attribute("anhara.upload_status", str(status))
+                span.set_attribute("loengo.upload_status", str(status))
             continue
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=deps.settings.worker_poll_interval_s)

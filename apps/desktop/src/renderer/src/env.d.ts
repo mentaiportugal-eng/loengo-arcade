@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import type { AnharaDesktopApi } from "@anhara/core/ipc";
+import type { LoengoDesktopApi } from "@loengo/core/ipc";
 
 declare global {
   interface ImportMetaEnv {
@@ -7,6 +7,6 @@ declare global {
   }
 
   interface Window {
-    readonly anhara: AnharaDesktopApi;
+    readonly loengo: LoengoDesktopApi;
   }
 }
