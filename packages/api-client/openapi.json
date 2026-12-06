@@ -1607,6 +1607,13 @@
               }
             ]
           },
+          "latest": {
+            "items": {
+              "$ref": "#/components/schemas/GameSummary"
+            },
+            "title": "Latest",
+            "type": "array"
+          },
           "trending": {
             "items": {
               "$ref": "#/components/schemas/TrendingGame"
@@ -1621,6 +1628,7 @@
         },
         "required": [
           "featured",
+          "latest",
           "trending",
           "activity",
           "window_days"

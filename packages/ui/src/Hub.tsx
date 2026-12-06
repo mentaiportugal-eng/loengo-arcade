@@ -1,36 +1,115 @@
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 import type { Schemas } from "@loengo/api-client";
 
 import { GameBadges } from "./Badge";
 import { CoverArt, coverColors, safeImage } from "./Cover";
-import { IconPlay } from "./icons";
+import { IconChevronLeft, IconChevronRight, IconPlay } from "./icons";
 import { AppLink, useRuntime } from "./runtime";
 
 type Hub = Schemas["HubOut"];
 type Activity = Schemas["ActivityItem"];
 type GameSummary = Schemas["GameSummary"];
 
+const SLIDE_MS = 7000;
+
 /**
- * Destaque da semana: um palco com a cor da capa do jogo. A arte do próprio jogo é o único
- * gesto visual da página; tudo o resto fica neutro. Uma só ação principal (jogar, se der;
- * senão, abrir a página do jogo).
+ * Palco do topo: carrossel com os últimos jogos publicados. Avança sozinho, pára quando o rato
+ * ou o foco estão no palco (e com "reduzir movimento"), e tem setas e pontos para navegar.
  */
-export function FeaturedHero({ game }: { game: GameSummary }) {
+export function FeaturedCarousel({ games }: { games: GameSummary[] }) {
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const count = games.length;
+  const current = Math.min(index, count - 1);
+
+  useEffect(() => {
+    if (count < 2 || paused) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setTimeout(() => setIndex((i) => (i + 1) % count), SLIDE_MS);
+    return () => clearTimeout(timer);
+  }, [count, paused, current]);
+
+  const game = games[current];
+  if (!game) return null;
+  const go = (step: number) => setIndex((current + step + count) % count);
+  return (
+    <section
+      className="baga-carousel"
+      aria-roledescription="carrossel"
+      aria-label="Jogos publicados recentemente"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setPaused(false)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft") go(-1);
+        if (e.key === "ArrowRight") go(1);
+      }}
+    >
+      <FeaturedHero
+        key={game.id}
+        game={game}
+        eyebrow={current === 0 ? "Novidade" : "Publicado recentemente"}
+        label={`${current + 1} de ${count}`}
+      />
+      {count > 1 && (
+        <div className="baga-carousel-nav">
+          <button type="button" className="baga-carousel-arrow" aria-label="Jogo anterior" onClick={() => go(-1)}>
+            <IconChevronLeft width={18} height={18} />
+          </button>
+          <div className="baga-carousel-dots">
+            {games.map((g, i) => (
+              <button
+                key={g.id}
+                type="button"
+                aria-label={`${g.title} (${i + 1} de ${count})`}
+                aria-current={i === current}
+                className={i === current ? "active" : ""}
+                onClick={() => setIndex(i)}
+              />
+            ))}
+          </div>
+          <button type="button" className="baga-carousel-arrow" aria-label="Jogo seguinte" onClick={() => go(1)}>
+            <IconChevronRight width={18} height={18} />
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Um jogo no palco, com a cor da capa (ou o banner). A arte do próprio jogo é o único gesto
+ * visual da página; tudo o resto fica neutro. Uma só ação principal (jogar, se der; senão,
+ * abrir a página do jogo).
+ */
+export function FeaturedHero({
+  game,
+  eyebrow = "Destaque da semana",
+  label,
+}: {
+  game: GameSummary;
+  eyebrow?: string;
+  /** Posição no carrossel (ex.: "2 de 5"); sem carrossel, é uma secção normal. */
+  label?: string;
+}) {
   const runtime = useRuntime();
   const playable = game.platforms.includes("web") && (!game.external_web || runtime.kind === "desktop") && game.price_minor === 0;
   const { bg } = coverColors(game.slug);
   const banner = safeImage(game.banner_url);
   return (
-    <section
+    <div
       className={banner ? "baga-stage baga-stage--banner" : "baga-stage"}
-      aria-label="Destaque da semana"
+      role="group"
+      aria-roledescription={label ? "diapositivo" : undefined}
+      aria-label={label ? `${game.title}, ${label}` : eyebrow}
       style={{ "--stage-bg": bg } as CSSProperties}
     >
       <StageArt game={game} banner={banner} />
       <div className="baga-stage-content">
         <AppLink to={`/studios?studio=${game.studio.slug}`} className="baga-eyebrow">
-          Destaque da semana · {game.studio.name}
+          {eyebrow} · {game.studio.name}
         </AppLink>
         <h2>{game.title}</h2>
         <p className="baga-hero-lead">{game.short_description || `Um jogo de ${game.studio.name}.`}</p>
@@ -46,7 +125,7 @@ export function FeaturedHero({ game }: { game: GameSummary }) {
           </AppLink>
         </div>
       </div>
-    </section>
+    </div>
   );
 }
 

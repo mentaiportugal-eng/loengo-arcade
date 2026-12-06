@@ -9,7 +9,7 @@ import { createContext, useContext, useEffect, useState, type DependencyList, ty
 import type { ApiClient, Schemas } from "@loengo/api-client";
 
 import { GameGrid, GameGridSkeleton } from "./GameCard";
-import { ActivityFeed, FeaturedHero, plural } from "./Hub";
+import { ActivityFeed, FeaturedCarousel, FeaturedHero, plural } from "./Hub";
 import { IconCheck, IconMonitor } from "./icons";
 import { AppLink, useRuntime } from "./runtime";
 import { ModeSwitch, Panel, PlatformTabs, SearchBox, type HubMode, type PlatformFilter } from "./Shell";
@@ -122,7 +122,14 @@ export function HubPage({
 
       {mode === "desktop" && runtime.kind === "web" && <LauncherBanner />}
       {top}
-      {browsing && hub?.featured && <FeaturedHero game={hub.featured} />}
+      {browsing &&
+        hub &&
+        // API antiga (sem "latest"): mantém o destaque único.
+        (hub.latest?.length ? (
+          <FeaturedCarousel games={hub.latest} />
+        ) : (
+          hub.featured && <FeaturedHero game={hub.featured} />
+        ))}
 
       <section className="baga-section">
         <div className="baga-section-head">

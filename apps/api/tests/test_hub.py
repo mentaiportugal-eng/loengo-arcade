@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi.testclient import TestClient
 
 from app.db.enums import GameStatus, SessionClient
-from app.db.models import PlaySession
+from app.db.models import Game, PlaySession
 from app.db.store import Store
 from tests.factories import create_game, run_db
 
@@ -63,10 +63,29 @@ def test_hub_without_activity_features_the_newest_game(api: TestClient) -> None:
 def test_empty_hub(api: TestClient) -> None:
     assert api.get("/v1/hub").json() == {
         "featured": None,
+        "latest": [],
         "trending": [],
         "activity": [],
         "window_days": 7,
     }
+
+
+def test_hub_latest_lists_newest_published_first(api: TestClient) -> None:
+    slugs = [f"jogo-{i}" for i in range(7)]
+    ids = [create_game(slug, web=True)["game"] for slug in slugs]
+    create_game("rascunho", web=True, status=GameStatus.DRAFT)
+
+    async def stagger(session: Store) -> None:
+        base = datetime(2026, 1, 1, tzinfo=UTC)
+        for i, game_id in enumerate(ids):
+            game = await session.get(Game, game_id)
+            assert game is not None
+            game.published_at = base + timedelta(days=i)
+        await session.commit()
+
+    run_db(stagger)
+    latest = api.get("/v1/hub").json()["latest"]
+    assert [g["slug"] for g in latest] == ["jogo-6", "jogo-5", "jogo-4", "jogo-3", "jogo-2"]
 
 
 def test_studios_and_filter_by_studio(api: TestClient) -> None:

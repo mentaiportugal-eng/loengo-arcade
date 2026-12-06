@@ -2045,6 +2045,8 @@ export interface components {
             /** Activity */
             activity: components["schemas"]["ActivityItem"][];
             featured: components["schemas"]["GameSummary"] | null;
+            /** Latest */
+            latest: components["schemas"]["GameSummary"][];
             /** Trending */
             trending: components["schemas"]["TrendingGame"][];
             /** Window Days */

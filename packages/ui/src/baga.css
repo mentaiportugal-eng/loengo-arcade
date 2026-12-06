@@ -1091,8 +1091,66 @@ button.baga-switch[aria-checked="true"]:hover:not(:disabled) {
   background: linear-gradient(90deg, rgb(10 8 9 / 88%) 0%, rgb(10 8 9 / 70%) 60%, rgb(10 8 9 / 0%) 100%);
   text-shadow: 0 1px 12px rgb(0 0 0 / 45%);
 }
+/* Carrossel do topo: um palco de cada vez, com setas e pontos por baixo. */
+.baga-carousel {
+  margin-bottom: 40px;
+}
+.baga-carousel .baga-stage {
+  /* Todos os diapositivos com a mesma altura: as setas não saltam ao mudar. */
+  min-height: 380px;
+  margin-bottom: 12px;
+  animation: baga-slide-in 360ms ease-out;
+}
+@keyframes baga-slide-in {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .baga-carousel .baga-stage {
+    animation: none;
+  }
+}
+.baga-carousel-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.baga-carousel-arrow {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 999px;
+}
+.baga-carousel-dots {
+  display: flex;
+  gap: 6px;
+}
+.baga-carousel-dots button {
+  width: 8px;
+  height: 8px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--baga-text-3);
+  opacity: 0.5;
+  transition: width 200ms ease, opacity 200ms ease;
+}
+.baga-carousel-dots button.active {
+  width: 22px;
+  background: var(--baga-accent);
+  opacity: 1;
+}
 @media (max-width: 980px) {
-  .baga-stage {
+  .baga-stage,
+  .baga-carousel .baga-stage {
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
   }

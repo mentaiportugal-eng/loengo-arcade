@@ -92,6 +92,8 @@ export const IconClock = base(
 );
 export const IconStop = base(<rect x="6" y="6" width="12" height="12" rx="1.5" />);
 export const IconBack = base(<path d="M15 5l-7 7 7 7" />);
+export const IconChevronLeft = base(<path d="m15 18-6-6 6-6" />);
+export const IconChevronRight = base(<path d="m9 18 6-6-6-6" />);
 export const IconStar = base(
   <path d="m12 3.5 2.6 5.3 5.9.9-4.25 4.1 1 5.85L12 16.9l-5.25 2.75 1-5.85L3.5 9.7l5.9-.9z" />,
 );

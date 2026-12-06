@@ -26,6 +26,8 @@ class ActivityItem(BaseModel):
 
 class HubOut(BaseModel):
     featured: GameSummary | None
+    # Últimos jogos publicados (mais recente primeiro): o carrossel do topo do hub.
+    latest: list[GameSummary]
     trending: list[TrendingGame]
     activity: list[ActivityItem]
     window_days: int

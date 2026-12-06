@@ -19,6 +19,7 @@ from app.modules.hub.schemas import ActivityItem, HubOut, StudioOut, TrendingGam
 WINDOW_DAYS = 7
 TRENDING_LIMIT = 6
 ACTIVITY_LIMIT = 12
+LATEST_LIMIT = 5
 
 
 def _studio_ref(studio: Studio) -> StudioRef:
@@ -50,15 +51,17 @@ async def build_hub(session: Store, now: datetime | None = None) -> HubOut:
         for game_id, count in sessions.most_common(TRENDING_LIMIT)
     ]
 
+    # Palco: os últimos publicados, do mais recente para o mais antigo.
+    oldest = datetime.min.replace(tzinfo=UTC)
+    newest = sorted(games.values(), key=lambda g: g.published_at or oldest, reverse=True)
+    latest = [to_summary(g) for g in newest[:LATEST_LIMIT]]
+
     # Destaque: o mais jogado da semana; sem atividade, o último publicado.
-    featured = trending[0].game if trending else None
-    if featured is None and games:
-        oldest = datetime.min.replace(tzinfo=UTC)
-        newest = max(games.values(), key=lambda g: g.published_at or oldest)
-        featured = to_summary(newest)
+    featured = trending[0].game if trending else (latest[0] if latest else None)
 
     return HubOut(
         featured=featured,
+        latest=latest,
         trending=trending,
         activity=await _activity(session, games),
         window_days=WINDOW_DAYS,
