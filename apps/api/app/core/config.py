@@ -1,8 +1,9 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _DEV_JWT_SECRET = "dev-only-insecure-jwt-secret-change-me-0123456789"  # noqa: S105
@@ -18,7 +19,21 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="LOENGO_", env_file=".env", extra="ignore")
 
     env: Literal["dev", "test", "prod"] = "dev"
-    database_url: str = "postgresql+asyncpg://loengo:loengo@localhost:5432/loengo"
+    # DATABASE_URL: o nome que o Neon (integração da Vercel) usa; ver _normalize_database_url.
+    database_url: str = Field(
+        default="postgresql+asyncpg://loengo:loengo@localhost:5432/loengo",
+        validation_alias=AliasChoices("LOENGO_DATABASE_URL", "DATABASE_URL"),
+    )
+    # Funções serverless (Vercel): sem pool próprio (cada invocação pode ser outra instância) e
+    # compatível com o pooler do Neon/pgbouncer (sem prepared statements em cache).
+    db_serverless: bool = False
+    # Cron da Vercel (Authorization: Bearer <CRON_SECRET>). Sem valor, o endpoint não existe.
+    cron_secret: str | None = Field(
+        default=None, validation_alias=AliasChoices("LOENGO_CRON_SECRET", "CRON_SECRET")
+    )
+    # Cabeçalho com o IP real do cliente, quando a plataforma o garante (ex.: "x-real-ip" na
+    # Vercel). Sem valor: o IP da ligação (atrás do Caddy, via --proxy-headers do uvicorn).
+    client_ip_header: str | None = None
     # app://bundle é a origem do renderer do launcher Electron em produção.
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:5174", "app://bundle"]
     # URL público desta API (usado para construir links absolutos, ex.: /r/{release_id}).
@@ -112,6 +127,26 @@ class Settings(BaseSettings):
     otel_sample_ratio: float = Field(default=1.0, ge=0.0, le=1.0)
     # Versão reportada (imagem/tag), ex.: 0.2.0
     app_version: str = "dev"
+
+    @field_validator("database_url")
+    @classmethod
+    def _normalize_database_url(cls, value: str) -> str:
+        """postgres://…?sslmode=require (Neon, Heroku…) → postgresql+asyncpg://…?ssl=require."""
+        parts = urlsplit(value)
+        if parts.scheme not in {"postgres", "postgresql"}:
+            return value
+        query = []
+        for key, val in parse_qsl(parts.query, keep_blank_values=True):
+            if key == "sslmode":
+                query.append(("ssl", val))
+            elif key != "channel_binding":  # o asyncpg não conhece este parâmetro
+                query.append((key, val))
+        return urlunsplit(parts._replace(scheme="postgresql+asyncpg", query=urlencode(query)))
+
+    @field_validator("cron_secret", "client_ip_header", mode="before")
+    @classmethod
+    def _blank_as_none(cls, value: object) -> object:
+        return None if value == "" else value
 
     @field_validator("payments_provider", "proxypay_api_key", "proxypay_pos_id", mode="before")
     @classmethod

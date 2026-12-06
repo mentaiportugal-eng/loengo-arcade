@@ -1,3 +1,4 @@
+import uuid
 from collections.abc import AsyncIterator
 from functools import lru_cache
 
@@ -16,7 +17,18 @@ from app.core.observability import instrument_engine
 @lru_cache
 def get_engine() -> AsyncEngine:
     settings = get_settings()
-    if settings.env == "test":
+    if settings.db_serverless:
+        # Pooler do Neon/pgbouncer em modo transação: nomes únicos e sem cache de prepared
+        # statements (outra ligação do servidor pode atender o pedido seguinte).
+        engine = create_async_engine(
+            settings.database_url,
+            poolclass=NullPool,
+            connect_args={
+                "statement_cache_size": 0,
+                "prepared_statement_name_func": lambda: f"__asyncpg_{uuid.uuid4()}__",
+            },
+        )
+    elif settings.env == "test":
         # Os testes abrem vários event loops; ligações em pool ficariam presas ao loop antigo.
         engine = create_async_engine(settings.database_url, poolclass=NullPool)
     else:

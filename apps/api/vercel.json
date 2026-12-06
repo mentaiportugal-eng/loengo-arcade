@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastapi",
+  "crons": [{ "path": "/internal/cron/reap-sessions", "schedule": "*/5 * * * *" }]
+}

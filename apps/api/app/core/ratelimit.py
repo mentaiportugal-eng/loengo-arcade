@@ -17,6 +17,7 @@ from fastapi import HTTPException, Request, status
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from app.core.audit import client_ip
 from app.core.config import get_settings
 
 log = logging.getLogger("loengo.ratelimit")
@@ -68,8 +69,8 @@ KeyFn = Callable[[Request], Awaitable[str | None]]
 
 
 async def by_ip(request: Request) -> str | None:
-    # Atrás de um proxy, o uvicorn deve correr com --proxy-headers/--forwarded-allow-ips.
-    return request.client.host if request.client else None
+    # Atrás do Caddy: uvicorn com --proxy-headers. Na Vercel: client_ip_header (x-real-ip).
+    return client_ip(request)
 
 
 async def by_login_email(request: Request) -> str | None:

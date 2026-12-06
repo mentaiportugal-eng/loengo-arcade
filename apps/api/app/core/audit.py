@@ -6,11 +6,21 @@ from typing import Any
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.db.models import AuditEvent
 
 
 def client_ip(request: Request | None) -> str | None:
-    return request.client.host[:64] if request and request.client else None
+    """IP do cliente: do cabeçalho da plataforma (client_ip_header) ou da ligação."""
+    if request is None:
+        return None
+    header = get_settings().client_ip_header
+    if header:
+        # Só o primeiro valor: o que a plataforma (Vercel) acrescentou ao pedido.
+        value = request.headers.get(header, "").split(",")[0].strip()
+        if value:
+            return value[:64]
+    return request.client.host[:64] if request.client else None
 
 
 def record(

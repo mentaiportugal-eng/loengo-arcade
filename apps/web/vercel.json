@@ -4,7 +4,10 @@
   "installCommand": "pnpm install --frozen-lockfile --filter @loengo/web...",
   "buildCommand": "pnpm build",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
+  "rewrites": [
+    { "source": "/v1/:path*", "destination": "https://loengo-api.vercel.app/v1/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
