@@ -308,7 +308,7 @@ function WebSection({
         </p>
         <p className="muted">
           Abre aqui no Loengo, numa janela que podes maximizar.{" "}
-          {user ? "O teu tempo de jogo fica guardado." : "Entra para guardar o teu tempo de jogo."}
+          {user ? "O teu tempo de jogo fica guardado." : "Podes jogar sem conta, mas o tempo de jogo só fica guardado se entrares."}
         </p>
         <ExternalWarning url={release.external_url} host={release.external_host ?? ""} onOpen={markPlayed} />
       </section>

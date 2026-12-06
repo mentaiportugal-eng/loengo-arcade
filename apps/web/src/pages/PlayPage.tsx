@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 
 import type { Schemas } from "@loengo/api-client";
 import { paymentErrorText } from "@loengo/core";
@@ -11,7 +11,7 @@ import { apiDetail } from "../dev/labels";
 import { useAsync } from "../hooks/useAsync";
 import { useLoginBridge } from "../play/loginBridge";
 import { startPlaySession } from "../play/playSession";
-import { ExternalWarning, loadGame } from "./GamePage";
+import { loadGame } from "./GamePage";
 import { authHref } from "./AuthPages";
 import { usePrivatePage } from "../seo";
 
@@ -37,7 +37,7 @@ const ALLOW = "fullscreen; gamepad; autoplay";
 export function PlayPage() {
   const { slug = "" } = useParams();
   usePrivatePage("A jogar");
-  const { user, ready } = useAuth();
+  const { ready } = useAuth();
   const state = useAsync((signal) => loadGame(slug, signal), [slug]);
 
   if (state.status === "loading" || !ready) return <p>A carregar…</p>;
@@ -53,47 +53,10 @@ export function PlayPage() {
       </p>
     );
   }
-  // Jogar no Loengo pede conta: é o que guarda o tempo de jogo e as estatísticas do jogador.
-  if (!user) return <LoginGate title={game.title} slug={slug} release={release} />;
   if (paid) return <PaidGame title={game.title} slug={slug} gameId={game.id} release={release} />;
   const playUrl = release.external_url ?? release.play_url;
   if (!playUrl) return null;
   return <GameFrame title={game.title} slug={slug} gameId={game.id} release={release} playUrl={playUrl} />;
-}
-
-/** Sem sessão: abre logo o login; quem o fechar vê porquê e, se houver, o site do estúdio. */
-function LoginGate({ title, slug, release }: { title: string; slug: string; release: WebRelease }) {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const asked = useRef(false);
-  useEffect(() => {
-    if (asked.current || new URLSearchParams(location.search).has("auth")) return;
-    asked.current = true;
-    void navigate(authHref(location, "login"), { replace: true });
-  }, [location, navigate]);
-
-  return (
-    <section className="play-gate">
-      <Link to={`/games/${slug}`} className="back-link">
-        <IconBack width={16} height={16} /> {title}
-      </Link>
-      <h1>Entra para jogar no Loengo</h1>
-      <p className="muted">
-        Com conta, o Loengo guarda o teu tempo de jogo, as partidas e os jogos que jogaste, em qualquer dispositivo.
-      </p>
-      <p className="play-gate-actions">
-        <Link to={authHref(location, "login")} className="btn btn-primary">
-          Entrar
-        </Link>
-        <Link to={authHref(location, "register")} className="btn">
-          Criar conta
-        </Link>
-      </p>
-      {release.external_url && (
-        <ExternalWarning url={release.external_url} host={release.external_host ?? ""} />
-      )}
-    </section>
-  );
 }
 
 /** Jogos pagos: a API devolve um URL assinado e temporário só a quem tem o jogo. */
@@ -146,6 +109,8 @@ function GameFrame({
   release: WebRelease;
   playUrl: string;
 }) {
+  const { user } = useAuth();
+  const location = useLocation();
   const frameRef = useRef<HTMLIFrameElement>(null);
   const login = useLoginBridge(frameRef, playUrl, gameId);
   const [maximized, setMaximized] = useState(false);
@@ -164,9 +129,10 @@ function GameFrame({
 
   useEffect(() => {
     // Em dev o StrictMode monta duas vezes: abre e fecha uma sessão extra de ~0s. Em produção, uma só.
+    // Quem entrar a meio do jogo passa a ter o tempo guardado: fecha a sessão anónima e abre outra.
     const handle = startPlaySession(release.id);
     return () => handle.end();
-  }, [release.id]);
+  }, [release.id, user?.id]);
 
   return (
     <section className={maximized ? "play play--max" : "play"}>
@@ -194,6 +160,13 @@ function GameFrame({
           </button>
         </div>
       </div>
+      {!user && (
+        <p className="play-guest" role="note">
+          Estás a jogar sem conta: o teu tempo de jogo e o teu histórico não ficam guardados.{" "}
+          <Link to={authHref(location, "login")}>Entrar</Link> ou{" "}
+          <Link to={authHref(location, "register")}>criar conta</Link> para os guardar.
+        </p>
+      )}
       {login.asking && (
         <div className="play-consent" role="dialog" aria-label="Entrar com Loengo">
           <p>
