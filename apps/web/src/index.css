@@ -191,6 +191,26 @@
   display: flex;
   justify-content: center;
   min-height: 44px; /* evita salto enquanto o botão da Google carrega */
+  /* A iframe da Google é clara: com o tema escuro herdado, o browser pinta-lhe um fundo branco opaco. */
+  color-scheme: light;
+}
+/* Antes do consentimento: com o aspeto do botão da Google, para se reconhecer. */
+.auth-google-start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  border: 1px solid #dadce0;
+  border-radius: 999px;
+  background: #fff;
+  color: #1f1f1f;
+  font-weight: 500;
+}
+.auth-google-start:hover {
+  background: #f7f8f8;
+  border-color: #d2e3fc;
 }
 .auth-google-consent {
   display: grid;
