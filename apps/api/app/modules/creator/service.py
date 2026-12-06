@@ -11,6 +11,7 @@ from app.db.loaders import load_releases
 from app.db.models import BuildUpload, Game, GameBuild, PlatformRelease, Studio, User
 from app.db.store import Store
 from app.modules.catalog.service import play_url
+from app.modules.creator.access import can_manage_studio
 from app.modules.creator.schemas import (
     BuildOut,
     DevGameOut,
@@ -30,8 +31,7 @@ def not_found(what: str) -> HTTPException:
 
 async def owned_game(session: Store, user: User, game_id: uuid.UUID) -> Game:
     game = await session.get(Game, game_id)
-    studio = await session.get(Studio, game.studio_id) if game else None
-    if game is None or studio is None or studio.owner_id != user.id:
+    if game is None or not await can_manage_studio(session, user, game.studio_id):
         raise not_found("game")
     # Relê as releases mesmo que já tenham sido carregadas (inclui as criadas neste pedido).
     await load_releases(session, [game])
@@ -43,8 +43,11 @@ async def owned_release(
 ) -> tuple[PlatformRelease, Game]:
     release = await session.get(PlatformRelease, release_id)
     game = await session.get(Game, release.game_id) if release else None
-    studio = await session.get(Studio, game.studio_id) if game else None
-    if release is None or game is None or studio is None or studio.owner_id != user.id:
+    if (
+        release is None
+        or game is None
+        or not await can_manage_studio(session, user, game.studio_id)
+    ):
         raise not_found("release")
     return release, game
 

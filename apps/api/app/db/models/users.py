@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from app.db.enums import UserRole
+from app.db.enums import MembershipStatus, UserRole
 from app.db.store import CreatedDoc, TimestampedDoc
 
 
@@ -17,6 +17,10 @@ class User(TimestampedDoc):
     role: UserRole = UserRole.PLAYER
     country: str = "AO"
 
+    @property
+    def has_password(self) -> bool:
+        return self.password_hash is not None
+
     def unique_keys(self) -> dict[str, str]:
         keys = {"email": self.email.lower()}
         if self.google_sub:
@@ -25,7 +29,11 @@ class User(TimestampedDoc):
 
 
 class Studio(TimestampedDoc):
-    """Estúdio/criador que publica jogos. Um utilizador pode ser dono de vários."""
+    """Estúdio/criador que publica jogos. Um utilizador pode ser dono de vários.
+
+    Outros criadores entram como membros (StudioMember) e publicam em nome do estúdio.
+    `personal` = o "estúdio" de quem publica em nome próprio: um por conta, sem membros.
+    """
 
     collection = "studios"
 
@@ -33,9 +41,29 @@ class Studio(TimestampedDoc):
     slug: str
     owner_id: uuid.UUID
     verified: bool = False
+    personal: bool = False
 
     def unique_keys(self) -> dict[str, str]:
-        return {"slug": self.slug}
+        keys = {"slug": self.slug}
+        if self.personal:
+            keys["personal_owner"] = str(self.owner_id)
+        return keys
+
+
+class StudioMember(TimestampedDoc):
+    """Pedido de entrada / pertença de um criador a um estúdio (o dono não tem documento)."""
+
+    collection = "studio_members"
+
+    studio_id: uuid.UUID
+    user_id: uuid.UUID
+    status: MembershipStatus = MembershipStatus.PENDING
+    message: str = ""
+    decided_at: datetime | None = None
+    decided_by: uuid.UUID | None = None
+
+    def unique_keys(self) -> dict[str, str]:
+        return {"studio_user": f"{self.studio_id}|{self.user_id}"}
 
 
 class RefreshToken(CreatedDoc):

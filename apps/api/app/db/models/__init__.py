@@ -7,7 +7,7 @@ from app.db.models.commerce import Order
 from app.db.models.gameauth import GameLoginGrant, OAuthCode
 from app.db.models.ratings import GameRating
 from app.db.models.uploads import BuildUpload
-from app.db.models.users import RefreshToken, Studio, User
+from app.db.models.users import RefreshToken, Studio, StudioMember, User
 
 __all__ = [
     "AuditEvent",
@@ -24,5 +24,6 @@ __all__ = [
     "PlaySession",
     "RefreshToken",
     "Studio",
+    "StudioMember",
     "User",
 ]

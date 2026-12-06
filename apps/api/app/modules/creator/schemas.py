@@ -9,6 +9,7 @@ from app.db.enums import (
     BuildChannel,
     CpuArch,
     GameStatus,
+    MembershipStatus,
     OperatingSystem,
     Platform,
     ReleaseStatus,
@@ -48,6 +49,42 @@ class StudioOut(BaseModel):
     name: str
     slug: str
     verified: bool
+    # Estúdio pessoal: jogos publicados em nome próprio.
+    personal: bool = False
+
+
+class MyStudioOut(StudioOut):
+    """Estúdio do criador, com o papel dele e (para o dono) os pedidos por decidir."""
+
+    role: Literal["owner", "member"]
+    pending_requests: int = 0
+
+
+class JoinStudioIn(BaseModel):
+    studio_slug: Slug
+    message: Annotated[Text, Field(max_length=500)] = ""
+
+
+class MembershipOut(BaseModel):
+    """Pedido/pertença do próprio criador a um estúdio de outra conta."""
+
+    studio: StudioOut
+    status: MembershipStatus
+    message: str
+    created_at: datetime
+    decided_at: datetime | None
+
+
+class StudioMemberOut(BaseModel):
+    """Para o dono: quem pediu para entrar ou já é membro."""
+
+    user_id: uuid.UUID
+    display_name: str
+    email: str
+    status: MembershipStatus
+    message: str
+    created_at: datetime
+    decided_at: datetime | None
 
 
 # Subdomínios do domínio de jogos usados pela própria plataforma.
@@ -55,7 +92,8 @@ RESERVED_SLUGS = frozenset({"preview", "www", "api", "admin", "cdn", "static", "
 
 
 class GameCreateIn(BaseModel):
-    studio_id: uuid.UUID
+    # Sem estúdio: o jogo é publicado em nome próprio (estúdio pessoal, criado se faltar).
+    studio_id: uuid.UUID | None = None
     slug: Slug
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=120)]
     short_description: Annotated[Text, Field(max_length=280)] = ""

@@ -14,8 +14,9 @@ from app.core.audit import record
 from app.core.config import Settings
 from app.core.payments import PaymentError, PaymentProvider, format_amount
 from app.db.enums import LibrarySource, OrderStatus
-from app.db.models import Game, LibraryEntry, Order, Studio, User
+from app.db.models import Game, LibraryEntry, Order, User
 from app.db.store import Store, run_transaction
+from app.modules.creator.access import is_game_team
 
 log = logging.getLogger("loengo.commerce")
 
@@ -46,8 +47,8 @@ async def owns_game(session: Store, user: User, game: Game) -> bool:
 
 
 async def is_studio_owner(session: Store, user: User, game: Game) -> bool:
-    studio = await session.get(Studio, game.studio_id)
-    return studio is not None and studio.owner_id == user.id
+    """Dono ou membro do estúdio do jogo (a equipa recebe os próprios jogos sem pagar)."""
+    return await is_game_team(session, user, game)
 
 
 async def grant(

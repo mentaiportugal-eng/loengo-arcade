@@ -784,9 +784,16 @@
             "type": "string"
           },
           "studio_id": {
-            "format": "uuid",
-            "title": "Studio Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Studio Id"
           },
           "tags": {
             "default": [],
@@ -807,7 +814,6 @@
           }
         },
         "required": [
-          "studio_id",
           "slug",
           "title"
         ],
@@ -1517,6 +1523,27 @@
         "title": "HubOut",
         "type": "object"
       },
+      "JoinStudioIn": {
+        "properties": {
+          "message": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Message",
+            "type": "string"
+          },
+          "studio_slug": {
+            "maxLength": 63,
+            "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+            "title": "Studio Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_slug"
+        ],
+        "title": "JoinStudioIn",
+        "type": "object"
+      },
       "LauncherDownloadsOut": {
         "properties": {
           "available": {
@@ -1776,6 +1803,57 @@
         "title": "LoginSettingsIn",
         "type": "object"
       },
+      "MembershipOut": {
+        "description": "Pedido/pertença do próprio criador a um estúdio de outra conta.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MembershipStatus"
+          },
+          "studio": {
+            "$ref": "#/components/schemas/app__modules__creator__schemas__StudioOut"
+          }
+        },
+        "required": [
+          "studio",
+          "status",
+          "message",
+          "created_at",
+          "decided_at"
+        ],
+        "title": "MembershipOut",
+        "type": "object"
+      },
+      "MembershipStatus": {
+        "description": "Pedido de um criador para entrar num estúdio; o dono do estúdio aceita ou recusa.",
+        "enum": [
+          "pending",
+          "active",
+          "denied"
+        ],
+        "title": "MembershipStatus",
+        "type": "string"
+      },
       "MobileReleaseOut": {
         "properties": {
           "id": {
@@ -1858,6 +1936,55 @@
           "reason"
         ],
         "title": "MyRatingOut",
+        "type": "object"
+      },
+      "MyStudioOut": {
+        "description": "Estúdio do criador, com o papel dele e (para o dono) os pedidos por decidir.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pending_requests": {
+            "default": 0,
+            "title": "Pending Requests",
+            "type": "integer"
+          },
+          "personal": {
+            "default": false,
+            "title": "Personal",
+            "type": "boolean"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "member"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "verified",
+          "role"
+        ],
+        "title": "MyStudioOut",
         "type": "object"
       },
       "OperatingSystem": {
@@ -2016,6 +2143,54 @@
           "expires_in"
         ],
         "title": "PartsOut",
+        "type": "object"
+      },
+      "PasswordChangeIn": {
+        "properties": {
+          "client": {
+            "default": "web",
+            "enum": [
+              "web",
+              "desktop"
+            ],
+            "title": "Client",
+            "type": "string"
+          },
+          "current_password": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Password"
+          },
+          "device_name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Name"
+          },
+          "new_password": {
+            "maxLength": 128,
+            "minLength": 10,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "new_password"
+        ],
+        "title": "PasswordChangeIn",
         "type": "object"
       },
       "Platform": {
@@ -2765,6 +2940,59 @@
         "title": "StudioIn",
         "type": "object"
       },
+      "StudioMemberOut": {
+        "description": "Para o dono: quem pediu para entrar ou já é membro.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MembershipStatus"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "email",
+          "status",
+          "message",
+          "created_at",
+          "decided_at"
+        ],
+        "title": "StudioMemberOut",
+        "type": "object"
+      },
       "StudioRef": {
         "properties": {
           "name": {
@@ -3133,6 +3361,11 @@
             "title": "Email",
             "type": "string"
           },
+          "has_password": {
+            "default": false,
+            "title": "Has Password",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -3293,6 +3526,11 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "personal": {
+            "default": false,
+            "title": "Personal",
+            "type": "boolean"
           },
           "slug": {
             "title": "Slug",
@@ -3989,6 +4227,59 @@
           }
         },
         "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/password": {
+      "post": {
+        "description": "Muda (ou, em contas só com Google, define) a palavra-passe.\n\nTermina todas as sessões (outros dispositivos incluídos) e devolve uma sessão nova para\nquem fez o pedido continuar com a conta aberta.",
+        "operationId": "changePassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "wrong_password"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "rate_limited"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change Password",
         "tags": [
           "auth"
         ]
@@ -4691,6 +4982,130 @@
         ]
       }
     },
+    "/v1/dev/memberships": {
+      "get": {
+        "description": "Pedidos para entrar em estúdios de outras contas (pendentes, aceites ou recusados).",
+        "operationId": "listMyMemberships",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MembershipOut"
+                  },
+                  "title": "Response Listmymemberships",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Memberships",
+        "tags": [
+          "creator"
+        ]
+      },
+      "post": {
+        "description": "Pede para entrar num estúdio. O dono aceita ou recusa; depois de recusado, pode pedir\noutra vez (o pedido volta a ficar pendente).",
+        "operationId": "requestStudioMembership",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinStudioIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "studio_not_found"
+          },
+          "409": {
+            "description": "already_member"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Request Membership",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/v1/dev/memberships/{studio_id}": {
+      "delete": {
+        "description": "Cancela o pedido ou sai do estúdio. Os jogos ficam no estúdio.",
+        "operationId": "leaveStudio",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Studio Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Leave Studio",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
     "/v1/dev/releases/{release_id}": {
       "patch": {
         "operationId": "updateRelease",
@@ -4814,6 +5229,7 @@
     },
     "/v1/dev/studios": {
       "get": {
+        "description": "Estúdios de que é dono ou membro (o pessoal primeiro).",
         "operationId": "listMyStudios",
         "responses": {
           "200": {
@@ -4821,7 +5237,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/app__modules__creator__schemas__StudioOut"
+                    "$ref": "#/components/schemas/MyStudioOut"
                   },
                   "title": "Response Listmystudios",
                   "type": "array"
@@ -4884,6 +5300,237 @@
           }
         ],
         "summary": "Create Studio",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/v1/dev/studios/{studio_id}/members": {
+      "get": {
+        "description": "Só o dono: pedidos pendentes primeiro, depois membros e recusados.",
+        "operationId": "listStudioMembers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Studio Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StudioMemberOut"
+                  },
+                  "title": "Response Liststudiomembers",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Members",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/v1/dev/studios/{studio_id}/members/{user_id}": {
+      "delete": {
+        "description": "Tira um membro (ou apaga um pedido). Os jogos que publicou ficam no estúdio.",
+        "operationId": "removeStudioMember",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Studio Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Member",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/v1/dev/studios/{studio_id}/members/{user_id}/accept": {
+      "post": {
+        "operationId": "acceptStudioMember",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Studio Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioMemberOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "member_not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Accept Member",
+        "tags": [
+          "creator"
+        ]
+      }
+    },
+    "/v1/dev/studios/{studio_id}/members/{user_id}/deny": {
+      "post": {
+        "description": "Recusa um pedido pendente (para tirar um membro aceite, usa-se DELETE).",
+        "operationId": "denyStudioMember",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Studio Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioMemberOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "member_not_found"
+          },
+          "409": {
+            "description": "not_pending"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Deny Member",
         "tags": [
           "creator"
         ]

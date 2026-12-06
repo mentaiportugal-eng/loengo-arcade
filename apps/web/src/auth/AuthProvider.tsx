@@ -2,7 +2,7 @@ import { createContext, use, useEffect, useState, useSyncExternalStore, type Rea
 
 import { apiErrorCode } from "@loengo/api-client";
 
-import { authApi } from "../api";
+import { api, authApi } from "../api";
 import { applyTokens, clearSession, getUser, refresh, subscribe, type User } from "./session";
 
 interface AuthContextValue {
@@ -14,6 +14,8 @@ interface AuthContextValue {
   /** ID token devolvido pelo botão da Google. */
   loginWithGoogle(credential: string): Promise<string | null>;
   logout(): Promise<void>;
+  /** Muda a palavra-passe (ou define uma, em contas só com Google). Termina as outras sessões. */
+  changePassword(current: string | null, next: string): Promise<string | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -26,6 +28,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   google_account_mismatch: "Este email já está ligado a outra conta Google.",
   account_conflict: "Não foi possível concluir o pedido. Tenta novamente.",
   google_login_disabled: "O login com Google não está disponível.",
+  wrong_password: "A palavra-passe atual está errada.",
+  rate_limited: "Demasiadas tentativas. Aguarda um pouco e tenta novamente.",
 };
 
 function describeError(error: unknown): string {
@@ -68,6 +72,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async loginWithGoogle(credential) {
       const { data, error } = await authApi.POST("/v1/auth/google", {
         body: { credential, client: "web" },
+      });
+      if (!data) return describeError(error);
+      applyTokens(data);
+      return null;
+    },
+    async changePassword(current, next) {
+      const { data, error } = await api.POST("/v1/auth/password", {
+        body: { current_password: current, new_password: next, client: "web" },
       });
       if (!data) return describeError(error);
       applyTokens(data);

@@ -14,6 +14,7 @@ from app.modules.auth.schemas import (
     ClientKind,
     GoogleLoginIn,
     LoginIn,
+    PasswordChangeIn,
     RefreshIn,
     RegisterIn,
     TokenOut,
@@ -228,6 +229,48 @@ async def logout(
         await service.revoke_refresh_token(session, plain)
         await session.commit()
     _clear_refresh_cookie(response, settings)
+
+
+@router.post(
+    "/auth/password",
+    operation_id="changePassword",
+    responses={
+        # 403 (não 401): a web trata 401 como sessão expirada e terminava-a.
+        403: {"description": "wrong_password"},
+        429: {"description": "rate_limited"},
+    },
+    dependencies=[Depends(limit("password_ip", 10, 900))],
+)
+async def change_password(
+    body: PasswordChangeIn,
+    user: CurrentUser,
+    response: Response,
+    session: DbSession,
+    settings: AppSettings,
+    request: Request,
+) -> TokenOut:
+    """Muda (ou, em contas só com Google, define) a palavra-passe.
+
+    Termina todas as sessões (outros dispositivos incluídos) e devolve uma sessão nova para
+    quem fez o pedido continuar com a conta aberta.
+    """
+    had_password = user.password_hash is not None
+    try:
+        service.change_password(user, body.current_password, body.new_password)
+    except service.WrongPasswordError:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="wrong_password") from None
+    await service.revoke_all_for_user(session, user.id)
+    issued = await service.issue_tokens(session, settings, user, device_name=body.device_name)
+    record(
+        session,
+        "user.password_change" if had_password else "user.password_set",
+        target_type="user",
+        target_id=user.id,
+        actor_id=user.id,
+        request=request,
+    )
+    await session.commit()
+    return _token_response(response, settings, issued, body.client)
 
 
 @router.get("/me", operation_id="getMe")

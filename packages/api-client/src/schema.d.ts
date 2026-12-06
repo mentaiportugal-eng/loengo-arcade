@@ -247,6 +247,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Password
+         * @description Muda (ou, em contas só com Google, define) a palavra-passe.
+         *
+         *     Termina todas as sessões (outros dispositivos incluídos) e devolve uma sessão nova para
+         *     quem fez o pedido continuar com a conta aberta.
+         */
+        post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -442,6 +465,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dev/memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Memberships
+         * @description Pedidos para entrar em estúdios de outras contas (pendentes, aceites ou recusados).
+         */
+        get: operations["listMyMemberships"];
+        put?: never;
+        /**
+         * Request Membership
+         * @description Pede para entrar num estúdio. O dono aceita ou recusa; depois de recusado, pode pedir
+         *     outra vez (o pedido volta a ficar pendente).
+         */
+        post: operations["requestStudioMembership"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/memberships/{studio_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Leave Studio
+         * @description Cancela o pedido ou sai do estúdio. Os jogos ficam no estúdio.
+         */
+        delete: operations["leaveStudio"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dev/releases/{release_id}": {
         parameters: {
             query?: never;
@@ -483,11 +551,91 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Studios */
+        /**
+         * List Studios
+         * @description Estúdios de que é dono ou membro (o pessoal primeiro).
+         */
         get: operations["listMyStudios"];
         put?: never;
         /** Create Studio */
         post: operations["createStudio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/studios/{studio_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Members
+         * @description Só o dono: pedidos pendentes primeiro, depois membros e recusados.
+         */
+        get: operations["listStudioMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/studios/{studio_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Member
+         * @description Tira um membro (ou apaga um pedido). Os jogos que publicou ficam no estúdio.
+         */
+        delete: operations["removeStudioMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/studios/{studio_id}/members/{user_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Member */
+        post: operations["acceptStudioMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dev/studios/{studio_id}/members/{user_id}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deny Member
+         * @description Recusa um pedido pendente (para tirar um membro aceite, usa-se DELETE).
+         */
+        post: operations["denyStudioMember"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1423,11 +1571,8 @@ export interface components {
             short_description?: string;
             /** Slug */
             slug: string;
-            /**
-             * Studio Id
-             * Format: uuid
-             */
-            studio_id: string;
+            /** Studio Id */
+            studio_id?: string | null;
             /**
              * Tags
              * @default []
@@ -1692,6 +1837,16 @@ export interface components {
             /** Window Days */
             window_days: number;
         };
+        /** JoinStudioIn */
+        JoinStudioIn: {
+            /**
+             * Message
+             * @default
+             */
+            message?: string;
+            /** Studio Slug */
+            studio_slug: string;
+        };
         /** LauncherDownloadsOut */
         LauncherDownloadsOut: {
             /** Available */
@@ -1797,6 +1952,29 @@ export interface components {
             /** Redirect Uris */
             redirect_uris: string[];
         };
+        /**
+         * MembershipOut
+         * @description Pedido/pertença do próprio criador a um estúdio de outra conta.
+         */
+        MembershipOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Message */
+            message: string;
+            status: components["schemas"]["MembershipStatus"];
+            studio: components["schemas"]["app__modules__creator__schemas__StudioOut"];
+        };
+        /**
+         * MembershipStatus
+         * @description Pedido de um criador para entrar num estúdio; o dono do estúdio aceita ou recusa.
+         * @enum {string}
+         */
+        MembershipStatus: "pending" | "active" | "denied";
         /** MobileReleaseOut */
         MobileReleaseOut: {
             /**
@@ -1827,6 +2005,38 @@ export interface components {
             /** Score */
             score: number | null;
             summary: components["schemas"]["RatingSummary"];
+        };
+        /**
+         * MyStudioOut
+         * @description Estúdio do criador, com o papel dele e (para o dono) os pedidos por decidir.
+         */
+        MyStudioOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Pending Requests
+             * @default 0
+             */
+            pending_requests?: number;
+            /**
+             * Personal
+             * @default false
+             */
+            personal?: boolean;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "member";
+            /** Slug */
+            slug: string;
+            /** Verified */
+            verified: boolean;
         };
         /**
          * OperatingSystem
@@ -1889,6 +2099,21 @@ export interface components {
             urls: {
                 [key: string]: string;
             };
+        };
+        /** PasswordChangeIn */
+        PasswordChangeIn: {
+            /**
+             * Client
+             * @default web
+             * @enum {string}
+             */
+            client?: "web" | "desktop";
+            /** Current Password */
+            current_password?: string | null;
+            /** Device Name */
+            device_name?: string | null;
+            /** New Password */
+            new_password: string;
         };
         /**
          * Platform
@@ -2179,6 +2404,31 @@ export interface components {
             /** Slug */
             slug: string;
         };
+        /**
+         * StudioMemberOut
+         * @description Para o dono: quem pediu para entrar ou já é membro.
+         */
+        StudioMemberOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
+            /** Message */
+            message: string;
+            status: components["schemas"]["MembershipStatus"];
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
         /** StudioRef */
         StudioRef: {
             /** Name */
@@ -2343,6 +2593,11 @@ export interface components {
             /** Email */
             email: string;
             /**
+             * Has Password
+             * @default false
+             */
+            has_password?: boolean;
+            /**
              * Id
              * Format: uuid
              */
@@ -2401,6 +2656,11 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /**
+             * Personal
+             * @default false
+             */
+            personal?: boolean;
             /** Slug */
             slug: string;
             /** Verified */
@@ -2911,6 +3171,53 @@ export interface operations {
             };
         };
     };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenOut"];
+                };
+            };
+            /** @description wrong_password */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description rate_limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     refreshToken: {
         parameters: {
             query?: never;
@@ -3418,6 +3725,102 @@ export interface operations {
             };
         };
     };
+    listMyMemberships: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipOut"][];
+                };
+            };
+        };
+    };
+    requestStudioMembership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinStudioIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipOut"];
+                };
+            };
+            /** @description studio_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description already_member */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leaveStudio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     updateRelease: {
         parameters: {
             query?: never;
@@ -3529,7 +3932,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["app__modules__creator__schemas__StudioOut"][];
+                    "application/json": components["schemas"]["MyStudioOut"][];
                 };
             };
         };
@@ -3557,6 +3960,152 @@ export interface operations {
                 };
             };
             /** @description slug_taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listStudioMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studio_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioMemberOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    removeStudioMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studio_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    acceptStudioMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studio_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioMemberOut"];
+                };
+            };
+            /** @description member_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    denyStudioMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studio_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioMemberOut"];
+                };
+            };
+            /** @description member_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_pending */
             409: {
                 headers: {
                     [name: string]: unknown;

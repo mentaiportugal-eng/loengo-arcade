@@ -20,6 +20,9 @@ export const STATUS_LABEL: Record<string, string> = {
   disabled: "Desativada",
   stable: "Estável",
   beta: "Beta",
+  denied: "Recusado",
+  owner: "Dono",
+  member: "Membro",
 };
 
 export const ERROR_LABEL: Record<string, string> = {
@@ -41,6 +44,11 @@ export const ERROR_LABEL: Record<string, string> = {
   network_error: "A ligação falhou. Envia o mesmo ficheiro outra vez: o envio continua de onde parou.",
   beta_desktop_only: "O canal beta só existe para builds Desktop.",
   not_beta: "Só builds beta podem ser promovidas.",
+  studio_not_found: "Não existe nenhum estúdio com esse identificador.",
+  already_member: "Já fazes parte desse estúdio.",
+  already_requested: "O pedido já foi enviado.",
+  not_pending: "Esse pedido já foi aceite. Para tirar o membro, usa Remover.",
+  member_not_found: "Esse pedido já não existe.",
   rate_limited: "Demasiados pedidos. Aguarda um pouco e tenta novamente.",
 };
 

@@ -170,6 +170,17 @@ async def revoke_refresh_token(session: Store, plain: str) -> None:
         token.revoked_at = datetime.now(UTC)
 
 
+class WrongPasswordError(Exception):
+    pass
+
+
+def change_password(user: User, current: str | None, new: str) -> None:
+    """Contas com palavra-passe têm de indicar a atual; contas só com Google definem uma."""
+    if user.password_hash is not None and not verify_password(user.password_hash, current or ""):
+        raise WrongPasswordError
+    user.password_hash = hash_password(new)
+
+
 async def revoke_all_for_user(session: Store, user_id: uuid.UUID) -> None:
     now = datetime.now(UTC)
     for token in await session.query(RefreshToken).eq(user_id=user_id, revoked_at=None).all():

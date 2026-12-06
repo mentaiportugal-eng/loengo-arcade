@@ -186,6 +186,15 @@
   justify-content: center;
   min-height: 44px; /* evita salto enquanto o botão da Google carrega */
 }
+.auth-google-consent {
+  display: grid;
+  gap: 0.35rem;
+  text-align: center;
+}
+.auth-google-consent p {
+  margin: 0;
+  font-size: var(--t-small);
+}
 .auth-google-status {
   margin: 0;
   text-align: center;
@@ -760,4 +769,145 @@
   .download-suggest-actions {
     align-items: flex-start;
   }
+}
+
+/* ---------- Aviso de cookies ---------- */
+.cookie-banner {
+  position: fixed;
+  z-index: 50;
+  inset-inline: 1rem;
+  bottom: 1rem;
+  max-width: 720px;
+  margin-inline: auto;
+  display: flex;
+  gap: 1rem 1.5rem;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border-strong);
+  border-radius: var(--baga-radius-lg);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 55%);
+}
+.cookie-banner h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+.cookie-banner p {
+  margin: 0;
+  color: var(--baga-text-2);
+  font-size: var(--t-small);
+}
+.cookie-banner p + p {
+  margin-top: 0.35rem;
+}
+.cookie-actions {
+  display: grid;
+  gap: 0.5rem;
+  flex: none;
+}
+@media (max-width: 640px) {
+  .cookie-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cookie-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.cookie-settings {
+  margin-top: 0.5rem;
+  font-size: var(--t-small);
+  color: var(--baga-text-3, var(--baga-text-2));
+}
+@media (max-width: 760px) {
+  .cookie-settings {
+    display: none; /* no telemóvel, a barra lateral é o topo: o link ficava fora do sítio */
+  }
+}
+
+/* Estúdios: membros e pedidos */
+.studio-list,
+.studio-requests,
+.studio-members ul {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.studio-list > li,
+.studio-members li {
+  padding: 0.75rem 1rem;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-lg);
+}
+.studio-row,
+.studio-members li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.studio-list {
+  grid-template-columns: minmax(0, 760px);
+}
+.studio-members {
+  margin-top: 0.75rem;
+}
+.studio-members li {
+  background: var(--baga-bg);
+}
+.studio-members li p {
+  margin: 0.25rem 0 0;
+}
+.studio-member-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.studio-status {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--baga-border);
+  font-size: 0.8em;
+  color: var(--baga-text-2);
+}
+.studio-status-pending {
+  border-color: var(--loengo-500);
+  color: var(--loengo-500);
+}
+.studio-pending {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--loengo-500);
+  color: #fff;
+  font-size: 0.8em;
+}
+.studio-forms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem 2rem;
+}
+
+/* Conta */
+.account-page {
+  max-width: 460px;
+}
+.account-info {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0 0 1.5rem;
+}
+.account-info dt {
+  color: var(--baga-text-2);
+}
+.account-info dd {
+  margin: 0;
+}
+.account-password h2 {
+  margin: 0;
 }

@@ -3,10 +3,12 @@
  *
  * O script da Google só é carregado quando o botão aparece (modal de entrar/criar conta).
  * A Google devolve um ID token, que a API valida e troca por uma sessão Loengo.
- * Sem VITE_GOOGLE_CLIENT_ID o botão não aparece.
+ * Sem VITE_GOOGLE_CLIENT_ID o botão não aparece. O script da Google (que pode guardar cookies da
+ * Google) só é carregado com consentimento: sem ele, mostra-se um botão que pede essa autorização.
  */
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
+import { setConsent, useConsent } from "../consent";
 import { useAuth } from "./AuthProvider";
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
@@ -64,6 +66,7 @@ function loadGoogle(): Promise<GoogleIdApi> {
 
 export function GoogleButton({ mode, onDone }: { mode: "login" | "register"; onDone: () => void }) {
   const { loginWithGoogle } = useAuth();
+  const allowed = useConsent() === "all";
   const container = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -78,7 +81,7 @@ export function GoogleButton({ mode, onDone }: { mode: "login" | "register"; onD
   });
 
   useEffect(() => {
-    if (!CLIENT_ID) return;
+    if (!CLIENT_ID || !allowed) return;
     let cancelled = false;
     loadGoogle()
       .then((gsi) => {
@@ -106,12 +109,21 @@ export function GoogleButton({ mode, onDone }: { mode: "login" | "register"; onD
     return () => {
       cancelled = true;
     };
-  }, [mode]);
+  }, [mode, allowed]);
 
   if (!CLIENT_ID) return null;
   return (
     <div className="auth-google" aria-busy={busy}>
-      <div ref={container} className="auth-google-button" />
+      {allowed ? (
+        <div ref={container} className="auth-google-button" />
+      ) : (
+        <div className="auth-google-consent">
+          <button type="button" className="btn-block" onClick={() => setConsent("all")}>
+            Ativar &ldquo;Continuar com Google&rdquo;
+          </button>
+          <p className="subtle">Carrega o serviço da Google, que pode guardar cookies da Google.</p>
+        </div>
+      )}
       {busy && <p className="auth-google-status">A entrar…</p>}
       {error && <p role="alert">{error}</p>}
       <p className="auth-divider">

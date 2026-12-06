@@ -19,6 +19,8 @@ class UserOut(BaseModel):
     display_name: str
     role: UserRole
     country: str
+    # False em contas só com Google: podem definir uma palavra-passe sem indicar a atual.
+    has_password: bool = False
 
 
 class RegisterIn(BaseModel):
@@ -41,6 +43,14 @@ class LoginIn(BaseModel):
 class GoogleLoginIn(BaseModel):
     # ID token (JWT) devolvido pelo botão "Sign in with Google".
     credential: Annotated[str, Field(min_length=20, max_length=4096)]
+    client: ClientKind = "web"
+    device_name: DeviceName | None = None
+
+
+class PasswordChangeIn(BaseModel):
+    # Obrigatória se a conta já tiver palavra-passe.
+    current_password: Annotated[str, Field(max_length=128)] | None = None
+    new_password: Password
     client: ClientKind = "web"
     device_name: DeviceName | None = None
 

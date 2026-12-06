@@ -10,6 +10,9 @@ Fluxo de uma build:
 
 import asyncio
 import math
+import re
+import secrets
+import unicodedata
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
@@ -23,6 +26,7 @@ from app.core.ratelimit import limit
 from app.db.enums import (
     BuildChannel,
     GameStatus,
+    MembershipStatus,
     Platform,
     ReleaseStatus,
     ReviewStatus,
@@ -30,21 +34,34 @@ from app.db.enums import (
     UserRole,
 )
 from app.db.loaders import load_releases
-from app.db.models import BuildUpload, Game, GameBuild, PlatformRelease, Studio
+from app.db.models import (
+    BuildUpload,
+    Game,
+    GameBuild,
+    PlatformRelease,
+    Studio,
+    StudioMember,
+    User,
+)
 from app.db.store import UniqueViolation
 from app.modules.builds.channels import activate
 from app.modules.creator import service
+from app.modules.creator.access import my_studios, studio_role
 from app.modules.creator.schemas import (
     DevGameOut,
     DevGameSummary,
     GameCreateIn,
     GameUpdateIn,
+    JoinStudioIn,
     LoginSettingsIn,
+    MembershipOut,
+    MyStudioOut,
     PartsIn,
     PartsOut,
     ReleaseIn,
     ReleaseUpdateIn,
     StudioIn,
+    StudioMemberOut,
     StudioOut,
     UploadCreatedOut,
     UploadCreateIn,
@@ -65,9 +82,20 @@ _ACTIVE_UPLOAD = (UploadStatus.PENDING_UPLOAD, UploadStatus.UPLOADED, UploadStat
 
 
 @router.get("/studios", operation_id="listMyStudios")
-async def list_studios(user: CurrentUser, session: DbSession) -> list[StudioOut]:
-    studios = await session.query(Studio).eq(owner_id=user.id).all()
-    return [StudioOut.model_validate(s) for s in sorted(studios, key=lambda s: s.name)]
+async def list_studios(user: CurrentUser, session: DbSession) -> list[MyStudioOut]:
+    """Estúdios de que é dono ou membro (o pessoal primeiro)."""
+    result: list[MyStudioOut] = []
+    for studio, role in await my_studios(session, user):
+        pending = 0
+        if role == "owner" and not studio.personal:
+            pending = await (
+                session.query(StudioMember)
+                .eq(studio_id=studio.id, status=MembershipStatus.PENDING)
+                .count()
+            )
+        out = StudioOut.model_validate(studio).model_dump()
+        result.append(MyStudioOut(**out, role=role, pending_requests=pending))
+    return result
 
 
 @router.post(
@@ -101,12 +129,264 @@ async def create_studio(
     return StudioOut.model_validate(studio)
 
 
+async def personal_studio(session: DbSession, user: User) -> Studio:
+    """Estúdio pessoal (jogos em nome próprio), criado no primeiro jogo. Um por conta."""
+    existing = await session.query(Studio).eq(owner_id=user.id, personal=True).first()
+    if existing is not None:
+        return existing
+    base = slugify(user.display_name) or "criador"
+    for attempt in range(20):
+        suffix = "" if attempt == 0 else f"-{secrets.token_hex(2)}"
+        slug = f"{base[: 63 - len(suffix)]}{suffix}".strip("-")
+        if not await session.query(Studio).eq(slug=slug).exists():
+            break
+    studio = Studio(
+        id=uuid.uuid4(), name=user.display_name, slug=slug, owner_id=user.id, personal=True
+    )
+    session.add(studio)
+    if user.role == UserRole.PLAYER:
+        user.role = UserRole.DEVELOPER
+    return studio
+
+
+def slugify(text: str) -> str:
+    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-")[:63].strip("-")
+
+
+async def _owned_studio(session: DbSession, user: User, studio_id: uuid.UUID) -> Studio:
+    studio = await session.get(Studio, studio_id)
+    if studio is None or studio.owner_id != user.id or studio.personal:
+        raise service.not_found("studio")
+    return studio
+
+
+async def _member_out(session: DbSession, member: StudioMember) -> StudioMemberOut:
+    who = await session.get(User, member.user_id)
+    return StudioMemberOut(
+        user_id=member.user_id,
+        display_name=who.display_name if who else "?",
+        email=who.email if who else "",
+        status=member.status,
+        message=member.message,
+        created_at=member.created_at,
+        decided_at=member.decided_at,
+    )
+
+
+async def _find_member(session: DbSession, studio: Studio, user_id: uuid.UUID) -> StudioMember:
+    member = await session.query(StudioMember).eq(studio_id=studio.id, user_id=user_id).first()
+    if member is None:
+        raise service.not_found("member")
+    return member
+
+
+@router.get("/memberships", operation_id="listMyMemberships")
+async def list_memberships(user: CurrentUser, session: DbSession) -> list[MembershipOut]:
+    """Pedidos para entrar em estúdios de outras contas (pendentes, aceites ou recusados)."""
+    members = await session.query(StudioMember).eq(user_id=user.id).all()
+    studios = await session.get_many(Studio, [m.studio_id for m in members])
+    members.sort(key=lambda m: m.created_at, reverse=True)
+    return [
+        MembershipOut(
+            studio=StudioOut.model_validate(studios[m.studio_id]),
+            status=m.status,
+            message=m.message,
+            created_at=m.created_at,
+            decided_at=m.decided_at,
+        )
+        for m in members
+        if m.studio_id in studios
+    ]
+
+
+@router.post(
+    "/memberships",
+    status_code=status.HTTP_201_CREATED,
+    operation_id="requestStudioMembership",
+    responses={404: {"description": "studio_not_found"}, 409: {"description": "already_member"}},
+    dependencies=[Depends(limit("studio_join_ip", 30, 3600))],
+)
+async def request_membership(
+    body: JoinStudioIn, user: CurrentUser, session: DbSession, request: Request
+) -> MembershipOut:
+    """Pede para entrar num estúdio. O dono aceita ou recusa; depois de recusado, pode pedir
+    outra vez (o pedido volta a ficar pendente)."""
+    studio = await session.query(Studio).eq(slug=body.studio_slug).first()
+    if studio is None or studio.personal:
+        raise service.not_found("studio")
+    if studio.owner_id == user.id:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="already_member")
+    member = await session.query(StudioMember).eq(studio_id=studio.id, user_id=user.id).first()
+    if member is not None and member.status == MembershipStatus.ACTIVE:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="already_member")
+    if member is None:
+        member = StudioMember(studio_id=studio.id, user_id=user.id)
+        session.add(member)
+    member.status = MembershipStatus.PENDING
+    member.message = body.message
+    member.decided_at = None
+    member.decided_by = None
+    record(
+        session,
+        "studio.join_request",
+        target_type="studio",
+        target_id=studio.id,
+        actor_id=user.id,
+        request=request,
+    )
+    try:
+        await session.commit()
+    except UniqueViolation:  # dois pedidos simultâneos: o outro já ficou registado
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="already_requested") from None
+    return MembershipOut(
+        studio=StudioOut.model_validate(studio),
+        status=member.status,
+        message=member.message,
+        created_at=member.created_at,
+        decided_at=None,
+    )
+
+
+@router.delete(
+    "/memberships/{studio_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    operation_id="leaveStudio",
+)
+async def leave_studio(
+    studio_id: uuid.UUID, user: CurrentUser, session: DbSession, request: Request
+) -> None:
+    """Cancela o pedido ou sai do estúdio. Os jogos ficam no estúdio."""
+    member = await session.query(StudioMember).eq(studio_id=studio_id, user_id=user.id).first()
+    if member is None:
+        raise service.not_found("membership")
+    session.delete(member)
+    record(
+        session,
+        "studio.leave",
+        target_type="studio",
+        target_id=studio_id,
+        actor_id=user.id,
+        request=request,
+        status=member.status.value,
+    )
+    await session.commit()
+
+
+@router.get("/studios/{studio_id}/members", operation_id="listStudioMembers")
+async def list_members(
+    studio_id: uuid.UUID, user: CurrentUser, session: DbSession
+) -> list[StudioMemberOut]:
+    """Só o dono: pedidos pendentes primeiro, depois membros e recusados."""
+    studio = await _owned_studio(session, user, studio_id)
+    members = await session.query(StudioMember).eq(studio_id=studio.id).all()
+    order = {MembershipStatus.PENDING: 0, MembershipStatus.ACTIVE: 1, MembershipStatus.DENIED: 2}
+    members.sort(key=lambda m: (order[m.status], m.created_at))
+    return [await _member_out(session, m) for m in members]
+
+
+@router.post(
+    "/studios/{studio_id}/members/{user_id}/accept",
+    operation_id="acceptStudioMember",
+    responses={404: {"description": "member_not_found"}},
+)
+async def accept_member(
+    studio_id: uuid.UUID,
+    user_id: uuid.UUID,
+    user: CurrentUser,
+    session: DbSession,
+    request: Request,
+) -> StudioMemberOut:
+    studio = await _owned_studio(session, user, studio_id)
+    member = await _find_member(session, studio, user_id)
+    if member.status != MembershipStatus.ACTIVE:
+        member.status = MembershipStatus.ACTIVE
+        member.decided_at = datetime.now(UTC)
+        member.decided_by = user.id
+        newcomer = await session.get(User, member.user_id)
+        if newcomer is not None and newcomer.role == UserRole.PLAYER:
+            newcomer.role = UserRole.DEVELOPER
+        record(
+            session,
+            "studio.member_accept",
+            target_type="studio",
+            target_id=studio.id,
+            actor_id=user.id,
+            request=request,
+            member_id=str(member.user_id),
+        )
+        await session.commit()
+    return await _member_out(session, member)
+
+
+@router.post(
+    "/studios/{studio_id}/members/{user_id}/deny",
+    operation_id="denyStudioMember",
+    responses={404: {"description": "member_not_found"}, 409: {"description": "not_pending"}},
+)
+async def deny_member(
+    studio_id: uuid.UUID,
+    user_id: uuid.UUID,
+    user: CurrentUser,
+    session: DbSession,
+    request: Request,
+) -> StudioMemberOut:
+    """Recusa um pedido pendente (para tirar um membro aceite, usa-se DELETE)."""
+    studio = await _owned_studio(session, user, studio_id)
+    member = await _find_member(session, studio, user_id)
+    if member.status == MembershipStatus.ACTIVE:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="not_pending")
+    if member.status == MembershipStatus.PENDING:
+        member.status = MembershipStatus.DENIED
+        member.decided_at = datetime.now(UTC)
+        member.decided_by = user.id
+        record(
+            session,
+            "studio.member_deny",
+            target_type="studio",
+            target_id=studio.id,
+            actor_id=user.id,
+            request=request,
+            member_id=str(member.user_id),
+        )
+        await session.commit()
+    return await _member_out(session, member)
+
+
+@router.delete(
+    "/studios/{studio_id}/members/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    operation_id="removeStudioMember",
+)
+async def remove_member(
+    studio_id: uuid.UUID,
+    user_id: uuid.UUID,
+    user: CurrentUser,
+    session: DbSession,
+    request: Request,
+) -> None:
+    """Tira um membro (ou apaga um pedido). Os jogos que publicou ficam no estúdio."""
+    studio = await _owned_studio(session, user, studio_id)
+    member = await _find_member(session, studio, user_id)
+    session.delete(member)
+    record(
+        session,
+        "studio.member_remove",
+        target_type="studio",
+        target_id=studio.id,
+        actor_id=user.id,
+        request=request,
+        member_id=str(member.user_id),
+    )
+    await session.commit()
+
+
 # --- Jogos ----------------------------------------------------------------------------
 
 
 @router.get("/games", operation_id="listMyGames")
 async def list_games(user: CurrentUser, session: DbSession) -> list[DevGameSummary]:
-    studios = await session.query(Studio).eq(owner_id=user.id).all()
+    studios = [studio for studio, _ in await my_studios(session, user)]
     games = await session.query(Game).where("studio_id", "in", [s.id for s in studios]).all()
     games.sort(key=lambda g: g.updated_at, reverse=True)
     await load_releases(session, games)
@@ -126,9 +406,13 @@ async def create_game(
     settings: AppSettings,
     request: Request,
 ) -> DevGameOut:
-    studio = await session.get(Studio, body.studio_id)
-    if studio is None or studio.owner_id != user.id:
-        raise service.not_found("studio")
+    if body.studio_id is None:
+        studio = await personal_studio(session, user)
+    else:
+        found = await session.get(Studio, body.studio_id)
+        if found is None or await studio_role(session, user, found) is None:
+            raise service.not_found("studio")
+        studio = found
     game = Game(
         id=uuid.uuid4(),
         studio_id=studio.id,

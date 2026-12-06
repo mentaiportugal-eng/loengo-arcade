@@ -19,8 +19,9 @@ import jwt
 
 from app.core.config import Settings
 from app.db.enums import GameStatus
-from app.db.models import Game, GameLoginGrant, OAuthCode, Studio, User
+from app.db.models import Game, GameLoginGrant, OAuthCode, User
 from app.db.store import Store, UniqueViolation, run_transaction
+from app.modules.creator.access import can_manage_studio
 
 GAME_TOKEN_AUDIENCE = "loengo-game"  # noqa: S105 - audiência JWT, não um segredo
 GAME_TOKEN_TTL_S = 3600
@@ -47,10 +48,8 @@ async def login_game(session: Store, game_id: uuid.UUID, user: User | None) -> G
         return None
     if game.status == GameStatus.PUBLISHED:
         return game
-    if user is not None:
-        studio = await session.get(Studio, game.studio_id)
-        if studio is not None and studio.owner_id == user.id:
-            return game
+    if user is not None and await can_manage_studio(session, user, game.studio_id):
+        return game
     return None
 
 

@@ -100,3 +100,11 @@ class OrderStatus(StrEnum):
     PAID = "paid"
     FAILED = "failed"  # recusado (cliente, saldo, processador…)
     EXPIRED = "expired"  # sem resposta do fornecedor dentro do prazo
+
+
+class MembershipStatus(StrEnum):
+    """Pedido de um criador para entrar num estúdio; o dono do estúdio aceita ou recusa."""
+
+    PENDING = "pending"
+    ACTIVE = "active"
+    DENIED = "denied"

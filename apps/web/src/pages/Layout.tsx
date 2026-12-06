@@ -35,7 +35,9 @@ import {
 import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
 import { DESKTOP_OS as os } from "../launcherDownload";
+import { reopenConsent } from "../consent";
 import { AuthModal, authHref } from "./AuthPages";
+import { CookieBanner } from "./CookieBanner";
 
 const renderLink: LinkRenderer = ({ to, className, children }) => (
   <Link to={to} className={className}>
@@ -68,6 +70,7 @@ export function Layout() {
             <Outlet />
           </AppShell>
           <AuthModal />
+          <CookieBanner />
         </HubProvider>
       </LinkProvider>
     </RuntimeProvider>
@@ -111,6 +114,9 @@ function Sidebar() {
       <div className="baga-sidebar-footer">
         {!ready ? null : user ? (
           <ProfileCard name={user.display_name} status={<PlayedHours />}>
+            <Link to="/account" className="btn btn-ghost btn-sm btn-block">
+              Conta
+            </Link>
             <button
               type="button"
               className="btn-ghost btn-sm btn-block"
@@ -133,6 +139,9 @@ function Sidebar() {
             </Link>
           </div>
         )}
+        <button type="button" className="link cookie-settings" onClick={reopenConsent}>
+          Cookies
+        </button>
       </div>
     </>
   );
