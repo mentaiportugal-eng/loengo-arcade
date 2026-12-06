@@ -93,7 +93,7 @@ async def game_preview(
 ) -> HTMLResponse:
     """Página só com metadados, para robôs de pré-visualização de links."""
     base = settings.public_web_url.rstrip("/")
-    default_image = f"{base}/og-banner.png"
+    default_image = f"{base}/og-banner.jpg"
     game = await session.query(Game).eq(slug=slug, status=GameStatus.PUBLISHED).first()
     if game is None:
         html = _preview_html(

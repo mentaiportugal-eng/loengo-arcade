@@ -11,7 +11,7 @@ export const SITE_NAME = "Loengo";
 export const DEFAULT_DESCRIPTION = "Jogos feitos em Angola, num só lugar. No browser, no PC e no telemóvel.";
 /** Origem pública (canónica). Sem VITE_SITE_URL, a origem atual. */
 export const SITE_URL = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/+$/, "");
-const DEFAULT_IMAGE = `${SITE_URL}/og-banner.png`;
+const DEFAULT_IMAGE = `${SITE_URL}/og-banner.jpg`;
 const DEFAULT_IMAGE_ALT = "Logótipo Loengo e capas de jogos com desenhos sona";
 const MAX_DESCRIPTION = 160;
 
@@ -101,6 +101,8 @@ export function useSeo({ title, description, path, image, noindex = false, jsonL
     setMeta("property", "og:url", url);
     const custom = safeImage(image);
     setMeta("property", "og:image", custom ?? DEFAULT_IMAGE);
+    setMeta("property", "og:image:secure_url", custom ?? DEFAULT_IMAGE);
+    setMeta("property", "og:image:type", custom ? null : "image/jpeg");
     // As dimensões e o texto alternativo do index.html são os do banner do site.
     setMeta("property", "og:image:width", custom ? null : "1200");
     setMeta("property", "og:image:height", custom ? null : "630");

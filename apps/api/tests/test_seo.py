@@ -31,7 +31,7 @@ def test_game_preview_has_open_graph_tags_escaped(api: TestClient) -> None:
     assert '<meta property="og:description" content="Ondas de Luanda.">' in html
     assert '<meta property="og:url" content="http://localhost:5173/games/kianda">' in html
     # Sem capa enviada: o banner do site.
-    assert '<meta property="og:image" content="http://localhost:5173/og-banner.png">' in html
+    assert '<meta property="og:image" content="http://localhost:5173/og-banner.jpg">' in html
     assert "<b>" not in html
 
 
