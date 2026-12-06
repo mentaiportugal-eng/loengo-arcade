@@ -187,7 +187,8 @@ Configuração (uma vez, na Google Cloud do projeto `loengo-prod`):
    - Servidor próprio: `GOOGLE_CLIENT_ID` no `infra/prod/.env` (serve aos dois).
 
 Sem o ID do cliente, o botão não aparece e o endpoint responde 404. A CSP da web já permite
-`https://accounts.google.com/gsi/`.
+`https://accounts.google.com/gsi/` e estilos inline (`style-src 'unsafe-inline'`): o botão da Google
+insere os seus próprios estilos. Os scripts continuam restritos a `'self'` e ao script da Google.
 
 ## Web na Vercel (opcional)
 
