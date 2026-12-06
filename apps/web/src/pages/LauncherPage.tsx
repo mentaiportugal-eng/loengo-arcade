@@ -3,9 +3,15 @@ import { Link } from "react-router";
 import { IconDownload, IconMonitor, IconShield, Panel } from "@loengo/ui";
 
 import { DESKTOP_OS as os } from "../launcherDownload";
+import { useSeo } from "../seo";
 
 /** Loengo Launcher: o que é, porque é seguro e onde obter (a web não instala jogos). */
 export function LauncherPage() {
+  useSeo({
+    title: "Loengo Launcher",
+    description: "O Loengo Launcher instala e atualiza os jogos de PC do Loengo de forma segura: cada ficheiro é verificado antes de jogar.",
+    path: "/launcher",
+  });
   return (
     <>
       <div className="page-head">

@@ -1,0 +1,12 @@
+# Loengo — https://loengo-web.vercel.app (atualizar o Sitemap quando houver domínio próprio)
+User-agent: *
+Allow: /
+Disallow: /library
+Disallow: /playtime
+Disallow: /play/
+Disallow: /oauth/
+Disallow: /admin/
+Disallow: /dev/games/
+Disallow: /*?auth=
+
+Sitemap: https://loengo-web.vercel.app/sitemap.xml

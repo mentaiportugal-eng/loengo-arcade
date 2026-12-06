@@ -25,6 +25,7 @@ from app.modules.launcher.router import router as launcher_router
 from app.modules.library.router import router as library_router
 from app.modules.playtime.router import router as playtime_router
 from app.modules.ratings.router import router as ratings_router
+from app.modules.seo.router import router as seo_router
 from app.modules.sessions.router import router as sessions_router
 from app.modules.sessions.service import run_reaper
 
@@ -94,6 +95,7 @@ def create_app() -> FastAPI:
     app.include_router(launcher_downloads_router)
     app.include_router(creator_router)
     app.include_router(admin_router)
+    app.include_router(seo_router)
     init_observability(settings, "api", app=app)
     return app
 

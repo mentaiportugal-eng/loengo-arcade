@@ -12,6 +12,22 @@
 	header @assets Cache-Control "public, max-age=31536000, immutable"
 	@html not path /assets/*
 	header @html Cache-Control "no-cache"
-	try_files {path} /index.html
-	file_server
+	# SEO: o sitemap vem da API; os robôs de pré-visualização de links (que não correm
+	# JavaScript) recebem de /games/{slug} uma página com as etiquetas Open Graph do jogo.
+	handle /sitemap.xml {
+		rewrite * /v1/seo/sitemap.xml
+		reverse_proxy api:8000
+	}
+	@preview {
+		path_regexp ^/games/[a-z0-9-]+$
+		header_regexp User-Agent (facebookexternalhit|Facebot|Twitterbot|WhatsApp|LinkedInBot|Slackbot|Discordbot|TelegramBot|Pinterestbot|redditbot|SkypeUriPreview)
+	}
+	handle @preview {
+		rewrite * /v1/seo{path}
+		reverse_proxy api:8000
+	}
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
 }

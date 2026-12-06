@@ -20,6 +20,7 @@ import { initObservability } from "./observability";
 import { DownloadPage } from "./pages/DownloadPage";
 import { LauncherPage } from "./pages/LauncherPage";
 import { LibraryPage } from "./pages/LibraryPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
 import { PlayPage } from "./pages/PlayPage";
 import { PlaytimePage } from "./pages/PlaytimePage";
 import { StudiosPage } from "./pages/StudiosPage";
@@ -49,7 +50,7 @@ const router = createBrowserRouter([
       { path: "/dev/docs/:page", element: <DocsPage /> },
       { path: "/admin/review", element: <AdminReviewPage /> },
       { path: "/admin/login", element: <AdminGameLoginPage /> },
-      { path: "*", element: <p className="baga-empty">Página não encontrada.</p> },
+      { path: "*", element: <NotFoundPage /> },
     ],
   },
 ]);

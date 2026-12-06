@@ -6,6 +6,18 @@
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/v1/:path*", "destination": "https://loengo-api.vercel.app/v1/:path*" },
+    { "source": "/sitemap.xml", "destination": "https://loengo-api.vercel.app/v1/seo/sitemap.xml" },
+    {
+      "source": "/games/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Twitterbot|WhatsApp|LinkedInBot|Slackbot|Discordbot|TelegramBot|Pinterestbot|redditbot|SkypeUriPreview).*"
+        }
+      ],
+      "destination": "https://loengo-api.vercel.app/v1/seo/games/:slug"
+    },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [

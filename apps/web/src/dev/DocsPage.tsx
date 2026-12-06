@@ -13,6 +13,7 @@ import { Link, useParams } from "react-router";
 
 import login from "../../../../docs/developers/entrar-com-loengo.md?raw";
 import publish from "../../../../docs/developers/publicar-um-jogo.md?raw";
+import { useSeo } from "../seo";
 
 const PAGES = {
   publicar: { title: "Publicar um jogo", source: publish },
@@ -74,6 +75,11 @@ function onCopy(event: MouseEvent<HTMLElement>) {
 export function DocsPage() {
   const { page = "publicar" } = useParams();
   const key: PageKey = page in PAGES ? (page as PageKey) : "publicar";
+  useSeo({
+    title: PAGES[key].title,
+    description: `Guia para estúdios: ${PAGES[key].title.toLowerCase()} no Loengo, a plataforma de jogos feitos em Angola.`,
+    path: `/dev/docs/${key}`,
+  });
   const html = useMemo(() => render(PAGES[key].source), [key]);
   return (
     <div className="docs">

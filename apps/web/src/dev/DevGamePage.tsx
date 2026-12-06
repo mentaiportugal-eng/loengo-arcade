@@ -13,6 +13,7 @@ import { GameLoginSettings } from "./GameLoginSettings";
 import { GameStats } from "./GameStats";
 import { apiDetail, errorText, label } from "./labels";
 import { uploadBuild, waitForProcessing } from "./uploadBuild";
+import { usePrivatePage } from "../seo";
 
 type Game = Schemas["DevGameOut"];
 type Release = Game["releases"][number];
@@ -22,6 +23,7 @@ const MIN_PRICE_MINOR = 5_000;
 const MAX_PRICE_MINOR = 100_000_000;
 
 export function DevGamePage() {
+  usePrivatePage("Portal de criadores");
   const { user, ready } = useAuth();
   if (!ready) return <p>A carregar…</p>;
   if (!user) return <LoginRequired />;

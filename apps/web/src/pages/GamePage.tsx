@@ -9,6 +9,7 @@ import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
 import { NotFoundError, useAsync } from "../hooks/useAsync";
 import { BuyPanel, useOwnership } from "./Purchase";
+import { SITE_URL, useSeo } from "../seo";
 import { authHref } from "./AuthPages";
 
 type Release = Schemas["GameDetail"]["releases"][number];
@@ -30,6 +31,39 @@ const STORE_LABEL: Record<MobileRelease["store"], string> = {
   external: "Download externo",
 };
 
+const PLATFORM_LD: Record<Release["platform"], string> = { web: "Web browser", desktop: "PC", mobile: "Mobile" };
+
+/** schema.org VideoGame: nome, estúdio, plataformas, preço (Kwanza) e avaliação. */
+function gameJsonLd(game: Schemas["GameDetail"]): object {
+  const url = `${SITE_URL}/games/${game.slug}`;
+  const ld: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    name: game.title,
+    url,
+    description: game.short_description || game.description,
+    inLanguage: "pt",
+    author: { "@type": "Organization", name: game.studio.name, url: `${SITE_URL}/studios?studio=${game.studio.slug}` },
+    publisher: { "@type": "Organization", name: game.studio.name },
+    gamePlatform: [...new Set(game.releases.map((r) => PLATFORM_LD[r.platform]))],
+    genre: game.genres.length ? game.genres : undefined,
+    keywords: game.tags.length ? game.tags.join(", ") : undefined,
+    contentRating: game.age_rating ?? undefined,
+    offers: {
+      "@type": "Offer",
+      url,
+      price: (game.price_minor / 100).toFixed(2),
+      priceCurrency: game.currency,
+      availability: "https://schema.org/InStock",
+    },
+  };
+  if (game.cover_url) ld.image = game.cover_url;
+  if (game.rating.average !== null && game.rating.count > 0) {
+    ld.aggregateRating = { "@type": "AggregateRating", ratingValue: game.rating.average, ratingCount: game.rating.count, bestRating: 5, worstRating: 1 };
+  }
+  return ld;
+}
+
 export async function loadGame(slug: string, signal: AbortSignal): Promise<Schemas["GameDetail"]> {
   const { data, response } = await api.GET("/v1/games/{slug}", { params: { path: { slug } }, signal });
   if (response.status === 404 || response.status === 422) throw new NotFoundError(slug);
@@ -45,6 +79,17 @@ export function GamePage() {
   const state = useAsync((signal) => loadGame(slug, signal), [slug]);
   const paid = state.status === "ok" && state.data.price_minor > 0;
   const { owned, markOwned } = useOwnership(state.status === "ok" ? state.data.id : "", paid && !!user);
+  useSeo(
+    state.status === "ok"
+      ? {
+          title: state.data.title,
+          description: state.data.short_description || state.data.description,
+          path: `/games/${state.data.slug}`,
+          image: state.data.cover_url,
+          jsonLd: gameJsonLd(state.data),
+        }
+      : { noindex: state.status === "error" },
+  );
 
   if (state.status === "loading") return <p className="muted">A carregar…</p>;
   if (state.status === "error") {

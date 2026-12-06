@@ -8,6 +8,7 @@ import { IconDownload, IconMonitor, IconShield } from "@loengo/ui";
 import { api } from "../api";
 import { useAsync } from "../hooks/useAsync";
 import { DESKTOP_OS, type DesktopOs } from "../launcherDownload";
+import { useSeo } from "../seo";
 
 type Downloads = Schemas["LauncherDownloadsOut"];
 type File = Schemas["LauncherFileOut"];
@@ -84,6 +85,11 @@ function filesFor(downloads: Downloads, os: OsKey): File[] {
 }
 
 export function DownloadPage() {
+  useSeo({
+    title: "Descarregar o Loengo Launcher",
+    description: "Instala o Loengo Launcher no PC (Windows, Linux ou macOS) para jogar os jogos de PC do Loengo, com atualizações automáticas e verificadas.",
+    path: "/download",
+  });
   const state = useAsync(async () => {
     const { data } = await api.GET("/v1/launcher/downloads");
     if (!data) throw new Error("load_failed");

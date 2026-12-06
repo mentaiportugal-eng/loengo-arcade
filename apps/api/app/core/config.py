@@ -67,6 +67,8 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:5174", "app://bundle"]
     # URL público desta API (usado para construir links absolutos, ex.: /r/{release_id}).
     public_api_url: str = "http://localhost:8000"
+    # URL público da app web (sitemap, links canónicos e pré-visualizações de links).
+    public_web_url: str = "http://localhost:5173"
 
     # --- Auth ---------------------------------------------------------------
     jwt_secret: str = _DEV_JWT_SECRET

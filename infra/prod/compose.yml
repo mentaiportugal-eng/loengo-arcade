@@ -27,6 +27,7 @@ x-app: &app
     LOENGO_REFRESH_COOKIE_SECURE: "true"
     LOENGO_CORS_ORIGINS: '["https://${WEB_DOMAIN}","app://bundle"]'
     LOENGO_PUBLIC_API_URL: https://${API_DOMAIN}
+    LOENGO_PUBLIC_WEB_URL: https://${WEB_DOMAIN}
     LOENGO_PLAY_BASE_URL_TEMPLATE: https://{slug}.${PLAY_DOMAIN}
     LOENGO_PREVIEW_BASE_URL: https://${PREVIEW_DOMAIN}
     LOENGO_S3_ENDPOINT_URL: http://seaweedfs:8333

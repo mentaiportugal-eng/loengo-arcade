@@ -16,6 +16,7 @@ import { LoengoLogo } from "@loengo/ui";
 import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
 import { authHref } from "./AuthPages";
+import { usePrivatePage } from "../seo";
 
 type Client = Schemas["LoginClientOut"];
 
@@ -27,6 +28,7 @@ function backWithError(redirectUri: string, state: string | null): string {
 }
 
 export function AuthorizePage() {
+  usePrivatePage("Autorizar");
   const [params] = useSearchParams();
   const location = useLocation();
   const { user, ready } = useAuth();

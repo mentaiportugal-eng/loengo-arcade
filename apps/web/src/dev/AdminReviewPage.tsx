@@ -4,8 +4,10 @@ import { api } from "../api";
 import { useAsync } from "../hooks/useAsync";
 import { AdminGate } from "./AdminGate";
 import { apiDetail, errorText, label } from "./labels";
+import { usePrivatePage } from "../seo";
 
 export function AdminReviewPage() {
+  usePrivatePage("Revisão");
   return (
     <AdminGate>
       <ReviewQueue />

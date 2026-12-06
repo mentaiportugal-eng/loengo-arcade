@@ -6,8 +6,10 @@ import { useAuth } from "../auth/AuthProvider";
 import { LoginRequired } from "../pages/AuthPages";
 import { useAsync } from "../hooks/useAsync";
 import { apiDetail, errorText, label } from "./labels";
+import { usePrivatePage } from "../seo";
 
 export function DevHomePage() {
+  usePrivatePage("Portal de criadores");
   const { user, ready } = useAuth();
   if (!ready) return <p>A carregar…</p>;
   if (!user) return <LoginRequired message="Entra para publicares os teus jogos." />;

@@ -13,6 +13,7 @@ import { useLoginBridge } from "../play/loginBridge";
 import { startPlaySession } from "../play/playSession";
 import { loadGame } from "./GamePage";
 import { authHref } from "./AuthPages";
+import { usePrivatePage } from "../seo";
 
 type WebRelease = Extract<Schemas["GameDetail"]["releases"][number], { platform: "web" }>;
 
@@ -29,6 +30,7 @@ const ALLOW = "fullscreen; gamepad; autoplay";
 
 export function PlayPage() {
   const { slug = "" } = useParams();
+  usePrivatePage("A jogar");
   const state = useAsync((signal) => loadGame(slug, signal), [slug]);
 
   if (state.status === "loading") return <p>A carregar…</p>;

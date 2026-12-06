@@ -190,7 +190,29 @@ Sem o ID do cliente, o botão não aparece e o endpoint responde 404. A CSP da w
 `https://accounts.google.com/gsi/` e estilos inline (`style-src 'unsafe-inline'`): o botão da Google
 insere os seus próprios estilos. Os scripts continuam restritos a `'self'` e ao script da Google.
 
-## Web na Vercel (opcional)
+## SEO
+
+- **Por página** (`apps/web/src/seo.ts`): título, descrição, URL canónico, Open Graph e, nas
+  páginas de jogos, dados estruturados `VideoGame` (preço, plataformas, avaliação). As páginas
+  de conta, de jogo em curso, do portal de criadores e de admin têm `noindex`.
+- **`robots.txt`** (`apps/web/public`): bloqueia as páginas privadas e aponta para o sitemap.
+- **Sitemap**: `/sitemap.xml` é servido pela API (`/v1/seo/sitemap.xml`): páginas públicas e
+  todos os jogos publicados, sempre atualizado.
+- **Pré-visualizações de links**: os robôs do WhatsApp, Facebook, X, LinkedIn, Telegram,
+  Discord e Slack não correm JavaScript. Em `/games/{slug}` são encaminhados (pelo User-Agent,
+  em `apps/web/vercel.json` e no Caddy) para `/v1/seo/games/{slug}`, com o título, a descrição e
+  a capa do jogo. O Google e os browsers recebem sempre a app normal.
+
+Configuração:
+
+- API: `LOENGO_PUBLIC_WEB_URL` = o endereço público da web (na Vercel,
+  `https://loengo-web.vercel.app`; no servidor próprio vem de `WEB_DOMAIN`).
+- Web (opcional): `VITE_SITE_URL` fixa a origem canónica (ex.: `https://loengo.ao`). Sem ela,
+  usa a origem onde a página abriu.
+- Com domínio próprio: atualizar o `Sitemap:` do `robots.txt`, o `og:image` do `index.html` e
+  as rewrites da API no `vercel.json`.
+- Google Search Console: adicionar a propriedade do site e submeter `/sitemap.xml`.
+
 
 A app web pode ser servida pela Vercel em vez do Caddy (o API, o worker e o resto continuam
 no servidor). A configuração está em `apps/web/vercel.json`: build do workspace pnpm, rotas da

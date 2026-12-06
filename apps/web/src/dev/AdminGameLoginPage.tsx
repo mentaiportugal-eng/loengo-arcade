@@ -12,12 +12,14 @@ import { api } from "../api";
 import { useAsync } from "../hooks/useAsync";
 import { AdminGate } from "./AdminGate";
 import { apiDetail, errorText, label } from "./labels";
+import { usePrivatePage } from "../seo";
 
 type Row = Schemas["GameLoginAdminOut"];
 
 const dateFormat = new Intl.DateTimeFormat("pt-PT", { dateStyle: "medium", timeStyle: "short" });
 
 export function AdminGameLoginPage() {
+  usePrivatePage("Entrar com Loengo");
   return (
     <AdminGate>
       <GameLoginList />
