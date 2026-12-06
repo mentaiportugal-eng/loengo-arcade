@@ -49,6 +49,9 @@ export const ERROR_LABEL: Record<string, string> = {
   already_requested: "O pedido já foi enviado.",
   not_pending: "Esse pedido já foi aceite. Para tirar o membro, usa Remover.",
   member_not_found: "Esse pedido já não existe.",
+  images_required: "Adiciona a capa e o banner antes de submeter.",
+  image_too_large: "Imagem demasiado grande, mesmo depois de reduzida.",
+  unsupported_image: "Formato não suportado. Usa JPEG, PNG ou WebP.",
   rate_limited: "Demasiados pedidos. Aguarda um pouco e tenta novamente.",
 };
 

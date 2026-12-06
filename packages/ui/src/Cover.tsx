@@ -38,7 +38,7 @@ function hash(text: string): number {
 }
 
 /** Só aceita imagens https/http (nunca javascript:/data: vindos da API). */
-function safeImage(url: string | null | undefined): string | null {
+export function safeImage(url: string | null | undefined): string | null {
   if (!url) return null;
   try {
     const parsed = new URL(url);

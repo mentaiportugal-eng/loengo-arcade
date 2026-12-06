@@ -25,6 +25,7 @@ class GameSummary(BaseModel):
     title: str
     short_description: str
     cover_url: str | None
+    banner_url: str | None = None
     studio: StudioRef
     genres: list[str]
     platforms: list[Platform]
@@ -94,6 +95,7 @@ class GameDetail(BaseModel):
     short_description: str
     description: str
     cover_url: str | None
+    banner_url: str | None = None
     genres: list[str]
     tags: list[str]
     age_rating: str | None

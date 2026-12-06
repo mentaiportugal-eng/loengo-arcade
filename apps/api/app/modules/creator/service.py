@@ -145,6 +145,8 @@ async def game_detail(session: Store, settings: Settings, game: Game) -> DevGame
         title=game.title,
         short_description=game.short_description,
         description=game.description,
+        cover_url=game.cover_url,
+        banner_url=game.banner_url,
         genres=game.genres,
         tags=game.tags,
         status=game.status,

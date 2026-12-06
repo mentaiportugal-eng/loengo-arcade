@@ -5,6 +5,7 @@ from app.db.models.audit import AuditEvent
 from app.db.models.catalog import Game, GameBuild, PlatformRelease
 from app.db.models.commerce import Order
 from app.db.models.gameauth import GameLoginGrant, OAuthCode
+from app.db.models.media import GameImage
 from app.db.models.ratings import GameRating
 from app.db.models.social import Notification, StudioFollow
 from app.db.models.uploads import BuildUpload
@@ -15,6 +16,7 @@ __all__ = [
     "BuildUpload",
     "Game",
     "GameBuild",
+    "GameImage",
     "GameLoginGrant",
     "GameRating",
     "LibraryEntry",

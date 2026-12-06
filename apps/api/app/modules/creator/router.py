@@ -519,7 +519,7 @@ async def update_game_login(
 @router.post(
     "/games/{game_id}/submit",
     operation_id="submitGameForReview",
-    responses={409: {"description": "game_not_editable | no_releases"}},
+    responses={409: {"description": "game_not_editable | no_releases | images_required"}},
 )
 async def submit_game(
     game_id: uuid.UUID,
@@ -532,6 +532,8 @@ async def submit_game(
     service.require_draft(game)
     if not any(r.status == ReleaseStatus.ACTIVE for r in game.releases):
         raise HTTPException(status.HTTP_409_CONFLICT, detail="no_releases")
+    if not game.cover_url or not game.banner_url:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="images_required")
     game.status = GameStatus.IN_REVIEW
     game.review_note = None
     record(

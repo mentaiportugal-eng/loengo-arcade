@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useLocation } from "react-router";
 
 import type { Schemas } from "@loengo/api-client";
 import { formatPrice, parseKwanza } from "@loengo/core";
 import { IconBack, IconCheck } from "@loengo/ui";
 
 import { api } from "../api";
+import { GameImages } from "./GameImages";
 import { useAuth } from "../auth/AuthProvider";
 import { LoginRequired } from "../pages/AuthPages";
 import { useAsync } from "../hooks/useAsync";
@@ -46,7 +47,10 @@ function DevGame() {
 }
 
 function GameEditor({ game, reload }: { game: Game; reload: () => void }) {
-  const [message, setMessage] = useState<string | null>(null);
+  // Aviso vindo do formulário "Novo jogo" (ex.: uma imagem que não foi aceite).
+  const notice = (useLocation().state as { notice?: string } | null)?.notice ?? null;
+  const { user } = useAuth();
+  const [message, setMessage] = useState<string | null>(notice);
   const draft = game.status === "draft";
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -144,6 +148,15 @@ function GameEditor({ game, reload }: { game: Game; reload: () => void }) {
           </fieldset>
         </form>
       </details>
+
+      <GameImages
+        gameId={game.id}
+        coverUrl={game.cover_url}
+        bannerUrl={game.banner_url}
+        // Em rascunho; um admin pode trocar as imagens de um jogo já publicado.
+        editable={draft || user?.role === "admin"}
+        onChange={reload}
+      />
 
       <h2>Plataformas</h2>
       {game.releases.length === 0 && <p>Ainda sem plataformas.</p>}

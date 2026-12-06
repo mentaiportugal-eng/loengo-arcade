@@ -6,6 +6,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { LoginRequired } from "../pages/AuthPages";
 import { useAsync } from "../hooks/useAsync";
 import { apiDetail, errorText, label } from "./labels";
+import { IMAGE_SPECS, uploadGameImage } from "./images";
 import { JoinStudio, StudioMembers } from "./StudioTeam";
 import { usePrivatePage } from "../seo";
 
@@ -62,8 +63,20 @@ function DevHome() {
         short_description: String(form.get("short_description") ?? ""),
       },
     });
-    if (data) navigate(`/dev/games/${data.id}`);
-    else setError(errorText(apiDetail(err) ?? "invalid_input"));
+    if (!data) {
+      setError(errorText(apiDetail(err) ?? "invalid_input"));
+      return;
+    }
+    // Imagens escolhidas já no formulário (também se podem juntar depois, na página do jogo).
+    const problems: string[] = [];
+    for (const kind of ["cover", "banner"] as const) {
+      const file = form.get(kind);
+      if (file instanceof File && file.size > 0) {
+        const imageError = await uploadGameImage(data.id, kind, file);
+        if (imageError) problems.push(`${IMAGE_SPECS[kind].label}: ${errorText(imageError)}`);
+      }
+    }
+    navigate(`/dev/games/${data.id}`, problems.length ? { state: { notice: problems.join(" ") } } : undefined);
   }
 
   return (
@@ -140,6 +153,14 @@ function DevHome() {
         <label>
           Descrição curta
           <input name="short_description" maxLength={280} />
+        </label>
+        <label>
+          {IMAGE_SPECS.cover.label} <span className="subtle">({IMAGE_SPECS.cover.hint})</span>
+          <input name="cover" type="file" accept="image/jpeg,image/png,image/webp" />
+        </label>
+        <label>
+          {IMAGE_SPECS.banner.label} <span className="subtle">({IMAGE_SPECS.banner.hint})</span>
+          <input name="banner" type="file" accept="image/jpeg,image/png,image/webp" />
         </label>
         <button type="submit">Criar jogo (rascunho)</button>
       </form>

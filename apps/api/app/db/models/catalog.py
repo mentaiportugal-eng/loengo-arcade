@@ -38,7 +38,9 @@ class Game(TimestampedDoc):
     login_suspended_at: datetime | None = None
     login_suspended_reason: str | None = None
     age_rating: str | None = None
+    # Capa vertical (3:4) dos cartões; banner largo (5:2) do destaque e da página do jogo.
     cover_url: str | None = None
+    banner_url: str | None = None
     screenshots: list[dict[str, Any]] = Field(default_factory=list)
     status: GameStatus = GameStatus.DRAFT
     published_at: datetime | None = None

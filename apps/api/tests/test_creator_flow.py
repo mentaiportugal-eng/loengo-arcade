@@ -67,7 +67,23 @@ def setup_game(
     )
     assert game.status_code == 201, game.text
     body: dict[str, Any] = game.json()
+    add_images(client, headers, body["id"])
     return body
+
+
+# JPEG mínimo (só a assinatura importa à API; a web reduz as imagens antes de enviar).
+TINY_JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
+
+
+def add_images(client: TestClient, headers: dict[str, str], game_id: str) -> None:
+    """Capa e banner: obrigatórios para submeter o jogo para revisão."""
+    for kind in ("cover", "banner"):
+        response = client.put(
+            f"/v1/dev/games/{game_id}/images/{kind}",
+            content=TINY_JPEG,
+            headers={**headers, "content-type": "image/jpeg"},
+        )
+        assert response.status_code == 200, response.text
 
 
 def add_release(
@@ -503,6 +519,8 @@ def test_audit_trail_records_the_publication_flow(
         "user.register",
         "studio.create",
         "game.create",
+        "game.image",
+        "game.image",
         "upload.complete",
         "upload.ready",
         "game.submit",
@@ -524,6 +542,8 @@ def test_audit_trail_records_the_publication_flow(
     ).json()
     assert [e["action"] for e in reversed(by_target)] == [
         "game.create",
+        "game.image",
+        "game.image",
         "game.submit",
         "game.reject",
     ]

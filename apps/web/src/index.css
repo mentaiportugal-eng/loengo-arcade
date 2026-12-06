@@ -986,3 +986,46 @@
 .genre-chip:has(input:focus-visible) {
   box-shadow: var(--baga-focus);
 }
+
+/* Imagens do jogo (portal) */
+.game-images-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+  gap: 1rem 1.5rem;
+  align-items: start;
+  margin-bottom: 2rem;
+}
+.image-slot {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+.image-slot-frame {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  overflow: hidden;
+  border: 1px dashed var(--baga-border);
+  border-radius: var(--baga-radius);
+  background: var(--baga-surface);
+}
+.image-slot-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.image-slot-pick {
+  position: relative;
+  cursor: pointer;
+}
+.image-slot-pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  .game-images-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

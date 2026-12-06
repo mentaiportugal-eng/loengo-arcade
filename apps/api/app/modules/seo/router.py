@@ -108,7 +108,7 @@ async def game_preview(
         title=f"{game.title} — {SITE_NAME}",
         description=game.short_description or DEFAULT_DESCRIPTION,
         url=f"{base}/games/{game.slug}",
-        image=_safe_image(game.cover_url) or default_image,
+        image=_safe_image(game.banner_url) or _safe_image(game.cover_url) or default_image,
         kind="website",
     )
     return HTMLResponse(html, headers={"Cache-Control": CACHE})

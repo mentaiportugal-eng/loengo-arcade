@@ -394,6 +394,24 @@ export interface paths {
         patch: operations["updateMyGame"];
         trace?: never;
     };
+    "/v1/dev/games/{game_id}/images/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upload Image */
+        put: operations["uploadGameImage"];
+        post?: never;
+        /** Delete Image */
+        delete: operations["deleteGameImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dev/games/{game_id}/login": {
         parameters: {
             query?: never;
@@ -836,6 +854,26 @@ export interface paths {
          * @description Página inicial: destaque, jogos em alta (agregados) e atividade pública do catálogo.
          */
         get: operations["getHub"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/images/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Image
+         * @description `name` = id da imagem com extensão (ex.: 3f2a….jpg).
+         */
+        get: operations["getGameImage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1568,6 +1606,10 @@ export interface components {
         };
         /** DevGameOut */
         DevGameOut: {
+            /** Banner Url */
+            banner_url?: string | null;
+            /** Cover Url */
+            cover_url?: string | null;
             /** Currency */
             currency: string;
             /** Description */
@@ -1704,6 +1746,8 @@ export interface components {
         GameDetail: {
             /** Age Rating */
             age_rating: string | null;
+            /** Banner Url */
+            banner_url?: string | null;
             /** Cover Url */
             cover_url: string | null;
             /** Currency */
@@ -1841,6 +1885,8 @@ export interface components {
         GameStatus: "draft" | "in_review" | "published" | "unlisted" | "removed";
         /** GameSummary */
         GameSummary: {
+            /** Banner Url */
+            banner_url?: string | null;
             /** Cover Url */
             cover_url: string | null;
             /** Currency */
@@ -3759,6 +3805,104 @@ export interface operations {
             };
         };
     };
+    uploadGameImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+                kind: "cover" | "banner";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevGameOut"];
+                };
+            };
+            /** @description game_not_editable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description image_too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unsupported_image */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteGameImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+                kind: "cover" | "banner";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevGameOut"];
+                };
+            };
+            /** @description game_not_editable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     updateGameLogin: {
         parameters: {
             query?: never;
@@ -3889,7 +4033,7 @@ export interface operations {
                     "application/json": components["schemas"]["DevGameOut"];
                 };
             };
-            /** @description game_not_editable | no_releases */
+            /** @description game_not_editable | no_releases | images_required */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4837,6 +4981,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HubOut"];
+                };
+            };
+        };
+    };
+    getGameImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                    "image/png": unknown;
+                    "image/webp": unknown;
+                };
+            };
+            /** @description image_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

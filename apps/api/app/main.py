@@ -23,6 +23,7 @@ from app.modules.hub.router import router as hub_router
 from app.modules.launcher.downloads import router as launcher_downloads_router
 from app.modules.launcher.router import router as launcher_router
 from app.modules.library.router import router as library_router
+from app.modules.media.router import router as media_router
 from app.modules.playtime.router import router as playtime_router
 from app.modules.ratings.router import router as ratings_router
 from app.modules.seo.router import router as seo_router
@@ -92,6 +93,7 @@ def create_app() -> FastAPI:
     app.include_router(playtime_router)
     app.include_router(ratings_router)
     app.include_router(social_router)
+    app.include_router(media_router)
     app.include_router(gamelogin_router_module.router)
     app.include_router(launcher_router)
     app.include_router(launcher_downloads_router)

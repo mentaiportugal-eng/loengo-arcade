@@ -221,6 +221,8 @@ class DevGameOut(BaseModel):
     title: str
     short_description: str
     description: str
+    cover_url: str | None = None
+    banner_url: str | None = None
     genres: list[str]
     tags: list[str]
     status: GameStatus

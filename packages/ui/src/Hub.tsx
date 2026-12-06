@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import type { Schemas } from "@loengo/api-client";
 
 import { GameBadges } from "./Badge";
-import { CoverArt, coverColors } from "./Cover";
+import { CoverArt, coverColors, safeImage } from "./Cover";
 import { IconPlay } from "./icons";
 import { AppLink, useRuntime } from "./runtime";
 
@@ -20,11 +20,14 @@ export function FeaturedHero({ game }: { game: GameSummary }) {
   const runtime = useRuntime();
   const playable = game.platforms.includes("web") && (!game.external_web || runtime.kind === "desktop") && game.price_minor === 0;
   const { bg } = coverColors(game.slug);
+  const banner = safeImage(game.banner_url);
   return (
-    <section className="baga-stage" aria-label="Destaque da semana" style={{ "--stage-bg": bg } as CSSProperties}>
-      <div className="baga-stage-art" aria-hidden="true">
-        <CoverArt slug={game.slug} title={game.title} coverUrl={game.cover_url} showTitle={false} />
-      </div>
+    <section
+      className={banner ? "baga-stage baga-stage--banner" : "baga-stage"}
+      aria-label="Destaque da semana"
+      style={{ "--stage-bg": bg } as CSSProperties}
+    >
+      <StageArt game={game} banner={banner} />
       <div className="baga-stage-content">
         <AppLink to={`/studios?studio=${game.studio.slug}`} className="baga-eyebrow">
           Destaque da semana · {game.studio.name}
@@ -105,5 +108,24 @@ export function TrendingList({ hub }: { hub: Hub }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** Arte do palco: o banner (largo) quando existe; senão, a capa. */
+export function StageArt({
+  game,
+  banner,
+}: {
+  game: { slug: string; title: string; cover_url?: string | null };
+  banner: string | null;
+}) {
+  return (
+    <div className="baga-stage-art" aria-hidden="true">
+      {banner ? (
+        <img src={banner} alt="" referrerPolicy="no-referrer" />
+      ) : (
+        <CoverArt slug={game.slug} title={game.title} coverUrl={game.cover_url} showTitle={false} />
+      )}
+    </div>
   );
 }

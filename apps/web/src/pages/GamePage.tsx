@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from "react-router";
 
 import type { Schemas } from "@loengo/api-client";
 import { detectMobileOs, orderByPreferredOs } from "@loengo/core";
-import { CoverArt, coverColors, GameBadges, GamePlaytimeLine, GameRating, RatingScore, type RatingSummary, IconCheck, IconMonitor, IconPlay, IconStore, useRuntime } from "@loengo/ui";
+import { coverColors, GameBadges, safeImage, StageArt, GamePlaytimeLine, GameRating, RatingScore, type RatingSummary, IconCheck, IconMonitor, IconPlay, IconStore, useRuntime } from "@loengo/ui";
 
 import { api } from "../api";
 import { FollowButton } from "./FollowButton";
@@ -58,7 +58,8 @@ function gameJsonLd(game: Schemas["GameDetail"]): object {
       availability: "https://schema.org/InStock",
     },
   };
-  if (game.cover_url) ld.image = game.cover_url;
+  const images = [game.banner_url, game.cover_url].filter((u): u is string => Boolean(u));
+  if (images.length) ld.image = images;
   if (game.rating.average !== null && game.rating.count > 0) {
     ld.aggregateRating = { "@type": "AggregateRating", ratingValue: game.rating.average, ratingCount: game.rating.count, bestRating: 5, worstRating: 1 };
   }
@@ -86,7 +87,8 @@ export function GamePage() {
           title: state.data.title,
           description: state.data.short_description || state.data.description,
           path: `/games/${state.data.slug}`,
-          image: state.data.cover_url,
+          // Pré-visualização de links: o banner (largo) fica melhor do que a capa vertical.
+          image: state.data.banner_url ?? state.data.cover_url,
           jsonLd: gameJsonLd(state.data),
         }
       : { noindex: state.status === "error" },
@@ -105,13 +107,15 @@ export function GamePage() {
   const web = game.releases.filter((r): r is WebRelease => r.platform === "web");
   const desktop = game.releases.filter((r): r is DesktopRelease => r.platform === "desktop");
   const mobile = game.releases.filter((r): r is MobileRelease => r.platform === "mobile");
+  const banner = safeImage(game.banner_url);
 
   return (
     <article className="game-page">
-      <header className="baga-stage baga-stage--game" style={{ "--stage-bg": coverColors(game.slug).bg } as CSSProperties}>
-        <div className="baga-stage-art" aria-hidden="true">
-          <CoverArt slug={game.slug} title={game.title} coverUrl={game.cover_url} showTitle={false} />
-        </div>
+      <header
+        className={banner ? "baga-stage baga-stage--game baga-stage--banner" : "baga-stage baga-stage--game"}
+        style={{ "--stage-bg": coverColors(game.slug).bg } as CSSProperties}
+      >
+        <StageArt game={game} banner={banner} />
         <div className="baga-stage-content">
           <div className="game-studio-line">
             <Link to={`/studios?studio=${game.studio.slug}`} className="baga-eyebrow">

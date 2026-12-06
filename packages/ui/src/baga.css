@@ -1067,10 +1067,42 @@ button.baga-switch[aria-checked="true"]:hover:not(:disabled) {
   gap: 0.6rem;
   margin-top: 1.5rem;
 }
+/* Com banner: a imagem larga ocupa o palco todo e o texto fica por cima, à esquerda. */
+.baga-stage--banner {
+  min-height: 380px;
+  background: #0d0b0c;
+}
+.baga-stage--banner .baga-stage-art {
+  position: absolute;
+  inset: 0;
+}
+.baga-stage-art > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.baga-stage--banner .baga-stage-content {
+  --baga-text-2: rgb(255 255 255 / 82%);
+  --baga-text-3: rgb(255 255 255 / 62%);
+  background: linear-gradient(90deg, rgb(10 8 9 / 88%) 0%, rgb(10 8 9 / 70%) 60%, rgb(10 8 9 / 0%) 100%);
+  text-shadow: 0 1px 12px rgb(0 0 0 / 45%);
+}
 @media (max-width: 980px) {
   .baga-stage {
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
+  }
+  .baga-stage--banner .baga-stage-art {
+    position: relative;
+    inset: auto;
+    aspect-ratio: 5 / 2;
+  }
+  .baga-stage--banner .baga-stage-content {
+    background: none;
+    text-shadow: none;
   }
   .baga-stage-art {
     order: 0;

@@ -80,6 +80,7 @@ def to_summary(game: Game) -> GameSummary:
         title=game.title,
         short_description=game.short_description,
         cover_url=game.cover_url,
+        banner_url=game.banner_url,
         studio=StudioRef(
             name=game.studio.name, slug=game.studio.slug, verified=game.studio.verified
         ),
@@ -184,6 +185,7 @@ async def to_detail(session: Store, settings: Settings, game: Game) -> GameDetai
         short_description=game.short_description,
         description=game.description,
         cover_url=game.cover_url,
+        banner_url=game.banner_url,
         genres=game.genres,
         tags=game.tags,
         age_rating=game.age_rating,
