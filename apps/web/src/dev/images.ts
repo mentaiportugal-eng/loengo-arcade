@@ -12,7 +12,8 @@ export const IMAGE_SPECS: Record<ImageKind, { width: number; height: number; lab
     width: 1600,
     height: 640,
     label: "Banner",
-    hint: "Horizontal 5:2 (ex.: 1600 × 640). Aparece no destaque, no topo da página do jogo e nas partilhas.",
+    hint:
+      "Horizontal 5:2 (ex.: 1600 × 640). Aparece no destaque, no topo da página do jogo e nas partilhas. Põe o título e a arte principal na metade direita: o texto do site fica por cima da esquerda.",
   },
 };
 

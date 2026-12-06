@@ -1082,7 +1082,8 @@ button.baga-switch[aria-checked="true"]:hover:not(:disabled) {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center;
+  /* O texto fica à esquerda, por cima: em palcos estreitos corta-se a esquerda do banner. */
+  object-position: right center;
 }
 .baga-stage--banner .baga-stage-content {
   --baga-text-2: rgb(255 255 255 / 82%);
