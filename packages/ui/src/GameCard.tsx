@@ -73,9 +73,9 @@ function PrimaryAction({ game }: { game: GameSummary }) {
   }
   // Pagos: compra e posse tratam-se na página do jogo (o cartão inteiro já é a ligação).
   if (game.price_minor > 0) return null;
-  // Web alojado no site do estúdio: no launcher abre numa janela própria; no browser,
-  // abre-se a partir da página do jogo (que diz para onde vai).
-  if (web && (!game.external_web || runtime.kind === "desktop")) {
+  // Web (alojado no Loengo ou no site do estúdio): no launcher abre numa janela própria;
+  // no browser, numa moldura dentro do Loengo.
+  if (web) {
     return (
       <button type="button" className="btn-sm" onClick={() => void runtime.playWeb(game.slug)}>
         <IconPlay width={14} height={14} /> Jogar no browser

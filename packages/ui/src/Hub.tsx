@@ -95,7 +95,7 @@ export function FeaturedHero({
   label?: string;
 }) {
   const runtime = useRuntime();
-  const playable = game.platforms.includes("web") && (!game.external_web || runtime.kind === "desktop") && game.price_minor === 0;
+  const playable = game.platforms.includes("web") && game.price_minor === 0;
   const { bg } = coverColors(game.slug);
   const banner = safeImage(game.banner_url);
   return (

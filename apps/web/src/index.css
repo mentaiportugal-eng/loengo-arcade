@@ -39,6 +39,12 @@
   align-items: center;
   margin-bottom: 0.75rem;
 }
+.play-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
 .game-frame {
   width: 100%;
   height: min(75vh, 800px);
@@ -1033,4 +1039,53 @@
 .game-players {
   color: var(--baga-text-2);
   font-size: var(--t-small);
+}
+
+/* Jogar: maximizar ocupa a janela toda (sem barra lateral), Esc ou "Restaurar" volta. */
+.play--max {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 0.75rem 0.75rem;
+  background: var(--baga-bg);
+}
+.play--max .play-bar {
+  margin-bottom: 0.5rem;
+}
+.play--max .game-frame {
+  flex: 1;
+  height: auto;
+}
+body.play-maximized {
+  overflow: hidden;
+}
+
+/* Sem sessão: porquê entrar e, se houver, a alternativa do site do estúdio. */
+.play-gate {
+  max-width: 560px;
+}
+.play-gate h1 {
+  margin: 1rem 0 0.5rem;
+}
+.play-gate-actions {
+  display: flex;
+  gap: 0.6rem;
+  margin: 1.25rem 0 1.5rem;
+}
+.play-external-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius);
+  max-width: 640px;
+}
+.play-external-warning p {
+  flex: 1 1 320px;
+  margin: 0;
+  color: var(--baga-text-2);
 }

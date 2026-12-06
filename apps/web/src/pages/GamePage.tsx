@@ -264,6 +264,21 @@ function LibraryButton({ gameId }: { gameId: string }) {
   );
 }
 
+/** Jogar no site do estúdio, fora do Loengo: avisa que nada fica guardado aqui. */
+export function ExternalWarning({ url, host, onOpen }: { url: string; host: string; onOpen?: () => void }) {
+  return (
+    <div className="play-external-warning" role="note">
+      <p>
+        <strong>Preferes jogar em {host}?</strong> Abre no site do estúdio, num novo separador. Lá o Loengo não guarda
+        nenhuma estatística tua: nem tempo de jogo, nem progresso.
+      </p>
+      <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-sm" onClick={onOpen}>
+        Abrir em {host}
+      </a>
+    </div>
+  );
+}
+
 function WebSection({
   gameId,
   slug,
@@ -279,7 +294,7 @@ function WebSection({
 }) {
   const { user } = useAuth();
   if (release.external_url) {
-    // O link abre noutro separador sem a sessão: com conta, avisa a API para contar o jogador.
+    // O link direto abre noutro separador sem a sessão: com conta, avisa a API para contar o jogador.
     const markPlayed = () => {
       if (user) void api.POST("/v1/games/{game_id}/played", { params: { path: { game_id: gameId } } });
     };
@@ -287,20 +302,15 @@ function WebSection({
       <section>
         <h2>Web (Browser)</h2>
         <p>
-          <a
-            href={release.external_url}
-            className="btn btn-primary"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={markPlayed}
-          >
-            <IconPlay width={16} height={16} /> Jogar em {release.external_host}
-          </a>
+          <Link to={`/play/${slug}`} className="btn btn-primary">
+            <IconPlay width={16} height={16} /> Jogar no Loengo
+          </Link>
         </p>
         <p className="muted">
-          Abre no site do estúdio, num novo separador; a conta e o progresso ficam lá. No browser, o tempo de jogo só
-          conta se o jogo o enviar ao Loengo; no <Link to="/launcher">Loengo Launcher</Link> conta sempre.
+          Abre aqui no Loengo, numa janela que podes maximizar.{" "}
+          {user ? "O teu tempo de jogo fica guardado." : "Entra para guardar o teu tempo de jogo."}
         </p>
+        <ExternalWarning url={release.external_url} host={release.external_host ?? ""} onOpen={markPlayed} />
       </section>
     );
   }
