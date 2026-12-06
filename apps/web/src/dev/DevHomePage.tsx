@@ -150,7 +150,7 @@ function DevHome() {
         aceita ou recusa quem pede para entrar.
       </p>
       {teams.length > 0 && (
-        <ul className="studio-list">
+        <ul className="dev-studio-list">
           {teams.map((s) => (
             <li key={s.id}>
               <div className="studio-row">

@@ -36,6 +36,8 @@ export interface NavEntry {
   active: boolean;
   /** Indicador de estado (ex.: launcher ligado). */
   dot?: "on" | "warn" | "off";
+  /** Contador (ex.: avisos por ler). 0 ou ausente: não aparece. */
+  badge?: number;
 }
 
 export function NavSection({ label, items, className }: { label?: string; items: NavEntry[]; className?: string }) {
@@ -48,6 +50,11 @@ export function NavSection({ label, items, className }: { label?: string; items:
             {item.icon}
             <span>{item.label}</span>
             {item.dot && <span className={`baga-dot ${item.dot}`} aria-label={item.dot === "on" ? "ligado" : "desligado"} />}
+            {item.badge ? (
+              <span className="baga-nav-badge" aria-label={`${item.badge} por ler`}>
+                {item.badge > 99 ? "99+" : item.badge}
+              </span>
+            ) : null}
           </AppLink>
         ))}
       </div>

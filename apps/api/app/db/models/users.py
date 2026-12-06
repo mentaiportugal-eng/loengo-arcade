@@ -1,6 +1,8 @@
 import uuid
 from datetime import datetime
 
+from pydantic import Field
+
 from app.db.enums import MembershipStatus, UserRole
 from app.db.store import CreatedDoc, TimestampedDoc
 
@@ -16,6 +18,8 @@ class User(TimestampedDoc):
     display_name: str
     role: UserRole = UserRole.PLAYER
     country: str = "AO"
+    # Géneros (em minúsculas) de que gosta: é avisado quando sai um jogo novo de um deles.
+    favorite_genres: list[str] = Field(default_factory=list)
 
     @property
     def has_password(self) -> bool:

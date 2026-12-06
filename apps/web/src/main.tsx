@@ -11,6 +11,7 @@ import { DocsPage } from "./dev/DocsPage";
 import "@loengo/ui/baga.css";
 import "./index.css";
 import { AccountPage } from "./pages/AccountPage";
+import { NotificationsPage } from "./pages/NotificationsPage";
 import { AuthRedirect } from "./pages/AuthPages";
 import { AuthorizePage } from "./pages/AuthorizePage";
 import { CatalogPage } from "./pages/CatalogPage";
@@ -42,6 +43,7 @@ const router = createBrowserRouter([
       { path: "/launcher", element: <LauncherPage /> },
       { path: "/download", element: <DownloadPage /> },
       { path: "/account", element: <AccountPage /> },
+      { path: "/notifications", element: <NotificationsPage /> },
       // Entrar/Criar conta são um modal (?auth=login|register); estas rotas ficam para links antigos.
       { path: "/login", element: <AuthRedirect mode="login" /> },
       { path: "/register", element: <AuthRedirect mode="register" /> },

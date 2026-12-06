@@ -752,6 +752,29 @@
         "title": "DownloadUrlsOut",
         "type": "object"
       },
+      "FollowedStudioOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "slug",
+          "verified"
+        ],
+        "title": "FollowedStudioOut",
+        "type": "object"
+      },
       "GameCreateIn": {
         "properties": {
           "description": {
@@ -1384,6 +1407,24 @@
         "title": "GameUpdateIn",
         "type": "object"
       },
+      "GenreOut": {
+        "properties": {
+          "game_count": {
+            "title": "Game Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "game_count"
+        ],
+        "title": "GenreOut",
+        "type": "object"
+      },
       "GoogleLoginIn": {
         "properties": {
           "client": {
@@ -1803,6 +1844,28 @@
         "title": "LoginSettingsIn",
         "type": "object"
       },
+      "MarkReadIn": {
+        "properties": {
+          "ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ids"
+          }
+        },
+        "title": "MarkReadIn",
+        "type": "object"
+      },
       "MembershipOut": {
         "description": "Pedido/pertença do próprio criador a um estúdio de outra conta.",
         "properties": {
@@ -1985,6 +2048,110 @@
           "role"
         ],
         "title": "MyStudioOut",
+        "type": "object"
+      },
+      "NotificationOut": {
+        "properties": {
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "game_slug": {
+            "title": "Game Slug",
+            "type": "string"
+          },
+          "game_title": {
+            "title": "Game Title",
+            "type": "string"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "new_game",
+            "title": "Kind",
+            "type": "string"
+          },
+          "read": {
+            "title": "Read",
+            "type": "boolean"
+          },
+          "reasons": {
+            "items": {
+              "enum": [
+                "studio",
+                "genre"
+              ],
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "studio_name": {
+            "title": "Studio Name",
+            "type": "string"
+          },
+          "studio_slug": {
+            "title": "Studio Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "created_at",
+          "read",
+          "game_slug",
+          "game_title",
+          "cover_url",
+          "studio_name",
+          "studio_slug",
+          "reasons",
+          "genres"
+        ],
+        "title": "NotificationOut",
+        "type": "object"
+      },
+      "NotificationsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "unread"
+        ],
+        "title": "NotificationsOut",
         "type": "object"
       },
       "OperatingSystem": {
@@ -2329,6 +2496,41 @@
           "games"
         ],
         "title": "PlaytimeOut",
+        "type": "object"
+      },
+      "PreferencesIn": {
+        "properties": {
+          "favorite_genres": {
+            "items": {
+              "maxLength": 32,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Favorite Genres",
+            "type": "array"
+          }
+        },
+        "required": [
+          "favorite_genres"
+        ],
+        "title": "PreferencesIn",
+        "type": "object"
+      },
+      "PreferencesOut": {
+        "properties": {
+          "favorite_genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Favorite Genres",
+            "type": "array"
+          }
+        },
+        "required": [
+          "favorite_genres"
+        ],
+        "title": "PreferencesOut",
         "type": "object"
       },
       "RatingIn": {
@@ -6231,6 +6433,32 @@
         ]
       }
     },
+    "/v1/genres": {
+      "get": {
+        "description": "Géneros dos jogos publicados, dos mais comuns para os menos.",
+        "operationId": "listGenres",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GenreOut"
+                  },
+                  "title": "Response Listgenres",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Genres",
+        "tags": [
+          "social"
+        ]
+      }
+    },
     "/v1/hub": {
       "get": {
         "description": "Página inicial: destaque, jogos em alta (agregados) e atividade pública do catálogo.",
@@ -6473,6 +6701,125 @@
         ]
       }
     },
+    "/v1/me/following": {
+      "get": {
+        "operationId": "listFollowedStudios",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FollowedStudioOut"
+                  },
+                  "title": "Response Listfollowedstudios",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Following",
+        "tags": [
+          "social"
+        ]
+      }
+    },
+    "/v1/me/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Notifications",
+        "tags": [
+          "social"
+        ]
+      }
+    },
+    "/v1/me/notifications/read": {
+      "post": {
+        "operationId": "markNotificationsRead",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkReadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Mark Read",
+        "tags": [
+          "social"
+        ]
+      }
+    },
     "/v1/me/playtime": {
       "get": {
         "description": "Tempo de jogo do utilizador autenticado: total, por dia e por jogo. Só o próprio o vê.",
@@ -6543,6 +6890,76 @@
         "summary": "Get My Playtime",
         "tags": [
           "playtime"
+        ]
+      }
+    },
+    "/v1/me/preferences": {
+      "get": {
+        "operationId": "getPreferences",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Preferences",
+        "tags": [
+          "social"
+        ]
+      },
+      "put": {
+        "operationId": "updatePreferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferencesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Preferences",
+        "tags": [
+          "social"
         ]
       }
     },
@@ -7400,6 +7817,91 @@
         "summary": "List Studios",
         "tags": [
           "hub"
+        ]
+      }
+    },
+    "/v1/studios/{slug}/follow": {
+      "delete": {
+        "operationId": "unfollowStudio",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "studio_not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unfollow Studio",
+        "tags": [
+          "social"
+        ]
+      },
+      "put": {
+        "description": "Idempotente: seguir um estúdio que já segue não faz nada.",
+        "operationId": "followStudio",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "studio_not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Follow Studio",
+        "tags": [
+          "social"
         ]
       }
     }

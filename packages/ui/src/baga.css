@@ -714,6 +714,18 @@ button.baga-nav-item:hover:not(:disabled) {
   margin-left: auto;
   flex: none;
 }
+.baga-nav-badge {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--baga-accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
 .baga-dot.on {
   background: var(--baga-green);
 }
@@ -1404,6 +1416,14 @@ dd {
   margin: 0 0 1.5rem;
   padding: 0;
   list-style: none;
+}
+.studio-list li {
+  position: relative;
+}
+.studio-list .studio-action {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
 }
 .studio-list a {
   display: flex;

@@ -6,6 +6,7 @@ import { detectMobileOs, orderByPreferredOs } from "@loengo/core";
 import { CoverArt, coverColors, GameBadges, GamePlaytimeLine, GameRating, RatingScore, type RatingSummary, IconCheck, IconMonitor, IconPlay, IconStore, useRuntime } from "@loengo/ui";
 
 import { api } from "../api";
+import { FollowButton } from "./FollowButton";
 import { useAuth } from "../auth/AuthProvider";
 import { NotFoundError, useAsync } from "../hooks/useAsync";
 import { BuyPanel, useOwnership } from "./Purchase";
@@ -112,9 +113,12 @@ export function GamePage() {
           <CoverArt slug={game.slug} title={game.title} coverUrl={game.cover_url} showTitle={false} />
         </div>
         <div className="baga-stage-content">
-          <Link to={`/studios?studio=${game.studio.slug}`} className="baga-eyebrow">
-            {game.studio.name}
-          </Link>
+          <div className="game-studio-line">
+            <Link to={`/studios?studio=${game.studio.slug}`} className="baga-eyebrow">
+              {game.studio.name}
+            </Link>
+            <FollowButton slug={game.studio.slug} name={game.studio.name} />
+          </div>
           <h1>{game.title}</h1>
           <div className="baga-stage-facts">
             <GameBadges

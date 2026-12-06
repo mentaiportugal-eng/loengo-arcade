@@ -4,6 +4,7 @@ Allow: /
 Disallow: /library
 Disallow: /playtime
 Disallow: /account
+Disallow: /notifications
 Disallow: /play/
 Disallow: /oauth/
 Disallow: /admin/

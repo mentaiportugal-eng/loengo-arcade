@@ -826,7 +826,7 @@
 }
 
 /* Estúdios: membros e pedidos */
-.studio-list,
+.dev-studio-list,
 .studio-requests,
 .studio-members ul {
   list-style: none;
@@ -835,7 +835,7 @@
   display: grid;
   gap: 0.5rem;
 }
-.studio-list > li,
+.dev-studio-list > li,
 .studio-members li {
   padding: 0.75rem 1rem;
   background: var(--baga-surface);
@@ -850,7 +850,7 @@
   justify-content: space-between;
   gap: 0.5rem 1rem;
 }
-.studio-list {
+.dev-studio-list {
   grid-template-columns: minmax(0, 760px);
 }
 .studio-members {
@@ -910,4 +910,79 @@
 }
 .account-password h2 {
   margin: 0;
+}
+
+/* Seguir estúdios e notificações */
+.game-studio-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.follow-button.following {
+  color: var(--baga-text-2);
+}
+.notification-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+  max-width: 720px;
+}
+.notification {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-lg);
+  background: var(--baga-surface);
+  color: var(--baga-text);
+}
+.notification:hover {
+  border-color: var(--baga-accent);
+  text-decoration: none;
+}
+.notification-list li.unread .notification {
+  border-left: 3px solid var(--baga-accent);
+}
+.notification-cover {
+  flex: none;
+  width: 54px;
+}
+.notification-body {
+  display: grid;
+  gap: 0.15rem;
+}
+.account-genres {
+  margin-bottom: 2rem;
+}
+.account-genres h2 {
+  margin: 0;
+}
+.genre-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.account-genres .genre-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--baga-border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.genre-chip.on {
+  border-color: var(--baga-accent);
+  background: color-mix(in srgb, var(--baga-accent) 18%, transparent);
+}
+.genre-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.genre-chip:has(input:focus-visible) {
+  box-shadow: var(--baga-focus);
 }

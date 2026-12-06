@@ -43,6 +43,7 @@ from app.modules.creator.schemas import (
 )
 from app.modules.creator.service import build_out, platforms_of
 from app.modules.sessions.service import finish_session
+from app.modules.social.service import safe_notify_new_game
 
 
 async def require_admin(user: CurrentUser) -> User:
@@ -123,8 +124,10 @@ async def review_game(
     studio, owner = await _studio_and_owner(session, game)
     if game.status != GameStatus.IN_REVIEW:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="not_in_review")
+    first_publish = False
     if body.decision == "approve":
         game.status = GameStatus.PUBLISHED
+        first_publish = game.published_at is None
         game.published_at = game.published_at or datetime.now(UTC)
     else:
         game.status = GameStatus.DRAFT
@@ -139,6 +142,9 @@ async def review_game(
         note=body.note,
     )
     await session.commit()
+    if first_publish:
+        # Antes de responder (na Vercel nada corre depois da resposta). Erros só ficam no log.
+        await safe_notify_new_game(game.id)
     return ReviewGameItem(
         id=game.id,
         slug=game.slug,

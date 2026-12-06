@@ -17,6 +17,7 @@ import {
   IconLogout,
   IconMonitor,
   IconSandbox,
+  IconBell,
   IconShield,
   IconStudio,
   LinkProvider,
@@ -36,6 +37,7 @@ import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
 import { DESKTOP_OS as os } from "../launcherDownload";
 import { reopenConsent } from "../consent";
+import { useSocialSync, useUnread } from "../social";
 import { AuthModal, authHref } from "./AuthPages";
 import { CookieBanner } from "./CookieBanner";
 
@@ -79,6 +81,8 @@ export function Layout() {
 
 function Sidebar() {
   const { user, ready, logout } = useAuth();
+  useSocialSync();
+  const unread = useUnread();
   const location = useLocation();
   const { pathname } = location;
   const [params] = useSearchParams();
@@ -96,6 +100,9 @@ function Sidebar() {
           ...(user ? [{ to: "/playtime", label: "Tempo de jogo", icon: <IconClock />, active: is("/playtime") }] : []),
           { to: "/studios", label: "Estúdios", icon: <IconStudio />, active: is("/studios") },
           { to: "/community", label: "Comunidade", icon: <IconCommunity />, active: is("/community") },
+          ...(user
+            ? [{ to: "/notifications", label: "Notificações", icon: <IconBell />, active: is("/notifications"), badge: unread }]
+            : []),
           ...(user ? [{ to: "/dev", label: "Criadores", icon: <IconCode />, active: is("/dev") }] : []),
           ...(user?.role === "admin"
             ? [{ to: "/admin/review", label: "Admin", icon: <IconShield />, active: is("/admin") }]

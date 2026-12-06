@@ -1,7 +1,9 @@
 /** Conta: dados básicos e palavra-passe (mudar, ou definir numa conta criada com Google). */
 import { useState, type FormEvent } from "react";
 
+import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
+import { useAsync } from "../hooks/useAsync";
 import { usePrivatePage } from "../seo";
 import { LoginRequired } from "./AuthPages";
 
@@ -21,6 +23,7 @@ export function AccountPage() {
         <dt>Email</dt>
         <dd>{user.email}</dd>
       </dl>
+      <GenresForm />
       <PasswordForm hasPassword={user.has_password ?? false} />
     </section>
   );
@@ -86,6 +89,70 @@ function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
       </button>
       {error && <p role="alert">{error}</p>}
       {done && <p role="status">{done}</p>}
+    </form>
+  );
+}
+
+/** Sugestões para quando ainda há poucos jogos publicados (juntam-se aos géneros do catálogo). */
+const SUGGESTED = ["ação", "aventura", "arcade", "corrida", "desporto", "educativo", "estratégia", "futebol", "puzzle", "rpg"];
+
+const display = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
+
+function GenresForm() {
+  const [saved, setSaved] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const state = useAsync(async () => {
+    const [genres, prefs] = await Promise.all([api.GET("/v1/genres"), api.GET("/v1/me/preferences")]);
+    if (!genres.data || !prefs.data) throw new Error("load_failed");
+    return { genres: genres.data, favorites: prefs.data.favorite_genres };
+  }, []);
+
+  if (state.status !== "ok") {
+    return state.status === "error" ? <p role="alert">Não foi possível carregar os géneros.</p> : null;
+  }
+  const chosen = picked ?? new Set(state.data.favorites);
+  const options = [...new Set([...state.data.genres.map((g) => g.name), ...SUGGESTED, ...state.data.favorites])];
+
+  function toggle(name: string) {
+    const next = new Set(chosen);
+    if (next.has(name)) next.delete(name);
+    else next.add(name);
+    setPicked(next);
+    setSaved(null);
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const { data } = await api.PUT("/v1/me/preferences", { body: { favorite_genres: [...chosen] } });
+    if (!data) {
+      setError("Não foi possível guardar. Tenta novamente.");
+      return;
+    }
+    setError(null);
+    setPicked(new Set(data.favorite_genres));
+    setSaved(
+      data.favorite_genres.length
+        ? "Guardado. Avisamos quando sair um jogo novo destes géneros."
+        : "Guardado. Sem géneros escolhidos, só recebes avisos dos estúdios que segues.",
+    );
+  }
+
+  return (
+    <form id="generos" className="stack-form account-genres" onSubmit={save}>
+      <h2>Géneros favoritos</h2>
+      <p className="muted">Recebes uma notificação quando sair um jogo novo de um destes géneros.</p>
+      <div className="genre-chips" role="group" aria-label="Géneros">
+        {options.map((name) => (
+          <label key={name} className={chosen.has(name) ? "genre-chip on" : "genre-chip"}>
+            <input type="checkbox" checked={chosen.has(name)} onChange={() => toggle(name)} />
+            {display(name)}
+          </label>
+        ))}
+      </div>
+      <button type="submit">Guardar géneros</button>
+      {error && <p role="alert">{error}</p>}
+      {saved && <p role="status">{saved}</p>}
     </form>
   );
 }

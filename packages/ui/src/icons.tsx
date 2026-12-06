@@ -95,3 +95,10 @@ export const IconBack = base(<path d="M15 5l-7 7 7 7" />);
 export const IconStar = base(
   <path d="m12 3.5 2.6 5.3 5.9.9-4.25 4.1 1 5.85L12 16.9l-5.25 2.75 1-5.85L3.5 9.7l5.9-.9z" />,
 );
+
+export const IconBell = base(
+  <>
+    <path d="M6 9.5a6 6 0 0 1 12 0c0 4.5 1.8 6.2 2.5 7H3.5c.7-.8 2.5-2.5 2.5-7Z" />
+    <path d="M10 19.5a2.1 2.1 0 0 0 4 0" />
+  </>,
+);

@@ -186,7 +186,16 @@ function LauncherBanner() {
 
 // ---------- Estúdios ----------
 
-export function StudiosPage({ client, selected }: { client: ApiClient; selected: string | null }) {
+export function StudiosPage({
+  client,
+  selected,
+  studioAction,
+}: {
+  client: ApiClient;
+  selected: string | null;
+  /** Ação por estúdio (ex.: botão Seguir na web). */
+  studioAction?: (studio: { slug: string; name: string }) => ReactNode;
+}) {
   const studios = useLoad(
     async (signal) => {
       const { data } = await client.GET("/v1/studios", { signal });
@@ -231,6 +240,7 @@ export function StudiosPage({ client, selected }: { client: ApiClient; selected:
                   </strong>
                   <span className="subtle">{plural(s.game_count, "jogo", "jogos")}</span>
                 </AppLink>
+                {studioAction && <span className="studio-action">{studioAction(s)}</span>}
               </li>
             ))}
           </ul>

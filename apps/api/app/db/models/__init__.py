@@ -6,6 +6,7 @@ from app.db.models.catalog import Game, GameBuild, PlatformRelease
 from app.db.models.commerce import Order
 from app.db.models.gameauth import GameLoginGrant, OAuthCode
 from app.db.models.ratings import GameRating
+from app.db.models.social import Notification, StudioFollow
 from app.db.models.uploads import BuildUpload
 from app.db.models.users import RefreshToken, Studio, StudioMember, User
 
@@ -17,6 +18,7 @@ __all__ = [
     "GameLoginGrant",
     "GameRating",
     "LibraryEntry",
+    "Notification",
     "OAuthCode",
     "Order",
     "OutboundClick",
@@ -24,6 +26,7 @@ __all__ = [
     "PlaySession",
     "RefreshToken",
     "Studio",
+    "StudioFollow",
     "StudioMember",
     "User",
 ]

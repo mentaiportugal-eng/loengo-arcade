@@ -20,6 +20,7 @@ from app.db.enums import GameStatus, OperatingSystem, Platform, ReleaseStatus, U
 from app.db.models import Game, PlatformRelease, Studio, User
 from app.db.store import Store, get_client
 from app.modules.auth.service import normalize_email
+from app.modules.social.service import notify_new_game
 
 
 async def add_external_game(args: argparse.Namespace) -> list[str]:
@@ -61,9 +62,11 @@ async def add_external_game(args: argparse.Namespace) -> list[str]:
     game.tags = args.tag or []
     game.age_rating = args.age_rating
     game.cover_url = args.cover_url
+    first_publish = False
     if args.publish and game.status != GameStatus.PUBLISHED:
+        first_publish = game.published_at is None
         game.status = GameStatus.PUBLISHED
-        game.published_at = datetime.now(UTC)
+        game.published_at = game.published_at or datetime.now(UTC)
         log.append("jogo publicado")
 
     release = await (
@@ -81,6 +84,9 @@ async def add_external_game(args: argparse.Namespace) -> list[str]:
     release.status = ReleaseStatus.ACTIVE
 
     await session.commit()
+    if first_publish:
+        sent = await notify_new_game(game.id, session)
+        log.append(f"avisos enviados: {sent}")
     return log
 
 

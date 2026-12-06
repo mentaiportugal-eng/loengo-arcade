@@ -28,6 +28,7 @@ from app.modules.ratings.router import router as ratings_router
 from app.modules.seo.router import router as seo_router
 from app.modules.sessions.router import router as sessions_router
 from app.modules.sessions.service import run_reaper
+from app.modules.social.router import router as social_router
 
 
 @asynccontextmanager
@@ -90,6 +91,7 @@ def create_app() -> FastAPI:
     app.include_router(sessions_router)
     app.include_router(playtime_router)
     app.include_router(ratings_router)
+    app.include_router(social_router)
     app.include_router(gamelogin_router_module.router)
     app.include_router(launcher_router)
     app.include_router(launcher_downloads_router)

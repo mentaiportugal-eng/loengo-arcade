@@ -37,7 +37,9 @@ from app.core.config import Settings, get_settings
 UNIQUE_COLLECTION = "_unique"
 # O Firestore aceita no máximo 30 valores num filtro `in`.
 IN_LIMIT = 30
-Op = Literal["==", "!=", "<", "<=", ">", ">=", "in", "not-in", "array-contains"]
+Op = Literal[
+    "==", "!=", "<", "<=", ">", ">=", "in", "not-in", "array_contains", "array_contains_any"
+]
 
 
 def utcnow() -> datetime:
