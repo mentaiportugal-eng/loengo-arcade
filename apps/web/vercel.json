@@ -7,6 +7,7 @@
   "rewrites": [
     { "source": "/v1/:path*", "destination": "https://loengo-api.vercel.app/v1/:path*" },
     { "source": "/sitemap.xml", "destination": "https://loengo-api.vercel.app/v1/seo/sitemap.xml" },
+    { "source": "/r/:release_id", "destination": "https://loengo-api.vercel.app/r/:release_id" },
     {
       "source": "/games/:slug",
       "has": [
