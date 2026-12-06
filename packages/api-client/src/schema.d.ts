@@ -756,6 +756,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/games/{game_id}/played": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Played
+         * @description Jogos web alojados fora: a web avisa (com a sessão do jogador) quando ele carrega em
+         *     "Jogar". O redirecionamento /r/ é uma navegação sem token, por isso conta como anónimo.
+         */
+        post: operations["markGamePlayed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/games/{game_id}/rating": {
         parameters: {
             query?: never;
@@ -1761,6 +1782,16 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Players
+             * @default 0
+             */
+            players?: number;
+            /**
+             * Plays
+             * @default 0
+             */
+            plays?: number;
             /** Price Minor */
             price_minor: number;
             rating: components["schemas"]["RatingSummary"];
@@ -1877,6 +1908,16 @@ export interface components {
             store_clicks_by_os: {
                 [key: string]: number;
             };
+            /**
+             * Total Players
+             * @default 0
+             */
+            total_players?: number;
+            /**
+             * Total Plays
+             * @default 0
+             */
+            total_plays?: number;
         };
         /**
          * GameStatus
@@ -4734,6 +4775,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    markGamePlayed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description game_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

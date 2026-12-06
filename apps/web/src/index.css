@@ -1029,3 +1029,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.game-players {
+  color: var(--baga-text-2);
+  font-size: var(--t-small);
+}

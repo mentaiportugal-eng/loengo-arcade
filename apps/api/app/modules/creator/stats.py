@@ -7,8 +7,9 @@ from datetime import UTC, date, datetime, timedelta
 from pydantic import BaseModel
 
 from app.db.enums import OperatingSystem, SessionClient
-from app.db.models import LibraryEntry, OutboundClick, PlatformRelease, PlaySession
+from app.db.models import Game, LibraryEntry, OutboundClick, PlatformRelease, PlaySession
 from app.db.store import Store
+from app.modules.plays.service import play_counts
 
 
 class DailyStats(BaseModel):
@@ -18,6 +19,9 @@ class DailyStats(BaseModel):
 
 
 class GameStatsOut(BaseModel):
+    # Desde sempre: jogadores distintos com conta e partidas (com ou sem conta).
+    total_players: int = 0
+    total_plays: int = 0
     days: int
     sessions: int
     players: int  # jogadores autenticados distintos
@@ -60,7 +64,11 @@ async def game_stats(session: Store, game_id: uuid.UUID, days: int) -> GameStats
     library_total = await library.count()
     library_adds = await library.where("added_at", ">=", since).count()
 
+    game = await session.get(Game, game_id)
+    totals = await play_counts(session, game) if game else None
     return GameStatsOut(
+        total_players=totals.players if totals else 0,
+        total_plays=totals.plays if totals else 0,
         days=days,
         sessions=len(plays),
         players=len({p.user_id for p in plays if p.user_id is not None}),

@@ -39,6 +39,7 @@ from app.modules.gamelogin.schemas import (
     StudioSessionOut,
     TokenIn,
 )
+from app.modules.plays.service import mark_player
 from app.modules.sessions import service as sessions_service
 
 router = APIRouter(prefix="/v1/oauth", tags=["game-login"])
@@ -325,6 +326,7 @@ async def start_studio_session(
     if play is None:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="no_release")
     await session.commit()
+    await mark_player(session, user.id, grant.game_id)
     return StudioSessionOut(
         session_id=play.id, heartbeat_interval_s=settings.session_heartbeat_interval_s
     )

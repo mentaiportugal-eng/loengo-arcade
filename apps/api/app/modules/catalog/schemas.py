@@ -96,6 +96,9 @@ class GameDetail(BaseModel):
     description: str
     cover_url: str | None
     banner_url: str | None = None
+    # Jogadores distintos (com conta) e partidas (vezes que foi aberto, com ou sem conta).
+    players: int = 0
+    plays: int = 0
     genres: list[str]
     tags: list[str]
     age_rating: str | None

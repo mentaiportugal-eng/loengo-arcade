@@ -46,6 +46,14 @@ export function GameStats({ gameId }: { gameId: string }) {
         <>
           <dl className="stats">
             <div>
+              <dt>Jogadores (desde sempre)</dt>
+              <dd>{state.data.total_players}</dd>
+            </div>
+            <div>
+              <dt>Partidas (desde sempre)</dt>
+              <dd>{state.data.total_plays}</dd>
+            </div>
+            <div>
               <dt>Sessões</dt>
               <dd>{state.data.sessions}</dd>
             </div>

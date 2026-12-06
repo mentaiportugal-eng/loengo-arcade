@@ -1,6 +1,6 @@
 """Documentos do Firestore (uma classe por coleção)."""
 
-from app.db.models.activity import LibraryEntry, OutboundClick, PlaySession
+from app.db.models.activity import GamePlayer, LibraryEntry, OutboundClick, PlaySession
 from app.db.models.audit import AuditEvent
 from app.db.models.catalog import Game, GameBuild, PlatformRelease
 from app.db.models.commerce import Order
@@ -18,6 +18,7 @@ __all__ = [
     "GameBuild",
     "GameImage",
     "GameLoginGrant",
+    "GamePlayer",
     "GameRating",
     "LibraryEntry",
     "Notification",

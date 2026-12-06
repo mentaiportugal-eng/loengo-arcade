@@ -73,6 +73,17 @@ export async function loadGame(slug: string, signal: AbortSignal): Promise<Schem
   return data;
 }
 
+const COUNT = new Intl.NumberFormat("pt-PT");
+
+/** "120 jogadores · 450 partidas": jogadores com conta e vezes que o jogo foi aberto. */
+function PlayCount({ players, plays }: { players: number; plays: number }) {
+  if (plays === 0 && players === 0) return null;
+  const parts: string[] = [];
+  if (players > 0) parts.push(`${COUNT.format(players)} ${players === 1 ? "jogador" : "jogadores"}`);
+  if (plays > 0) parts.push(`${COUNT.format(plays)} ${plays === 1 ? "partida" : "partidas"}`);
+  return <span className="game-players">{parts.join(" · ")}</span>;
+}
+
 export function GamePage() {
   const { slug = "" } = useParams();
   const { user } = useAuth();
@@ -130,6 +141,7 @@ export function GamePage() {
               runtime="web"
             />
             <RatingScore rating={rating ?? game.rating} />
+            <PlayCount players={game.players ?? 0} plays={game.plays ?? 0} />
           </div>
           {game.genres.length > 0 && (
             <div className="baga-chips">
@@ -148,7 +160,9 @@ export function GamePage() {
         {/* A ação principal (comprar ou jogar) vem primeiro; guardar na biblioteca é secundário. */}
         {paid && <PaidAccess game={game} owned={owned} onPaid={markOwned} />}
 
-        {web.length > 0 && <WebSection slug={game.slug} release={web[0]!} paid={paid} owned={owned === true} />}
+        {web.length > 0 && (
+          <WebSection gameId={game.id} slug={game.slug} release={web[0]!} paid={paid} owned={owned === true} />
+        )}
         {desktop.length > 0 && <DesktopSection releases={desktop} />}
         {mobile.length > 0 && <MobileSection releases={mobile} />}
         {game.releases.length === 0 && <p className="muted">Este jogo ainda não tem versões disponíveis.</p>}
@@ -251,22 +265,35 @@ function LibraryButton({ gameId }: { gameId: string }) {
 }
 
 function WebSection({
+  gameId,
   slug,
   release,
   paid,
   owned,
 }: {
+  gameId: string;
   slug: string;
   release: WebRelease;
   paid: boolean;
   owned: boolean;
 }) {
+  const { user } = useAuth();
   if (release.external_url) {
+    // O link abre noutro separador sem a sessão: com conta, avisa a API para contar o jogador.
+    const markPlayed = () => {
+      if (user) void api.POST("/v1/games/{game_id}/played", { params: { path: { game_id: gameId } } });
+    };
     return (
       <section>
         <h2>Web (Browser)</h2>
         <p>
-          <a href={release.external_url} className="btn btn-primary" target="_blank" rel="noopener noreferrer">
+          <a
+            href={release.external_url}
+            className="btn btn-primary"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={markPlayed}
+          >
             <IconPlay width={16} height={16} /> Jogar em {release.external_host}
           </a>
         </p>

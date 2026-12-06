@@ -23,6 +23,7 @@ from app.db.enums import (
     SessionEndReason,
 )
 from app.db.models import Game, PlatformRelease, PlaySession
+from app.modules.plays.service import mark_player
 from app.modules.sessions.service import finish_session, new_session_id, open_session
 
 router = APIRouter(prefix="/v1/sessions", tags=["sessions"])
@@ -87,6 +88,7 @@ async def start_session(
     )
     session.add(play)
     await session.commit()
+    await mark_player(session, play.user_id, play.game_id)
     return SessionStartOut(id=play.id, heartbeat_interval_s=settings.session_heartbeat_interval_s)
 
 

@@ -1,16 +1,18 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from fastapi.responses import RedirectResponse
 
 from app.api.deps import AppSettings, CurrentUser, DbSession, OptionalUser
 from app.core.play_access import paid_play_url
+from app.core.ratelimit import limit
 from app.db.enums import GameStatus, Platform, ReleaseStatus
 from app.db.models import Game, OutboundClick, PlatformRelease
 from app.modules.catalog import service
 from app.modules.catalog.schemas import SLUG_PATTERN, GameDetail, GamePage, PlayAccessOut
 from app.modules.commerce.service import is_studio_owner, owns_game
+from app.modules.plays.service import mark_player, play_counts
 
 router = APIRouter(tags=["catalog"])
 
@@ -45,7 +47,10 @@ async def get_game(
     game = await service.get_published_game(session, slug)
     if game is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="game_not_found")
-    return await service.to_detail(session, settings, game)
+    detail = await service.to_detail(session, settings, game)
+    counts = await play_counts(session, game)
+    detail.players, detail.plays = counts.players, counts.plays
+    return detail
 
 
 @router.get(
@@ -120,8 +125,29 @@ async def redirect_to_store(
         )
     )
     await session.commit()
+    if release.platform == Platform.WEB:  # jogo web alojado fora: abrir conta como jogar
+        await mark_player(session, user.id if user else None, game.id)
     return RedirectResponse(
         release.store_url,
         status_code=status.HTTP_302_FOUND,
         headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
     )
+
+
+@router.post(
+    "/v1/games/{game_id}/played",
+    status_code=status.HTTP_204_NO_CONTENT,
+    operation_id="markGamePlayed",
+    responses={404: {"description": "game_not_found"}},
+    dependencies=[Depends(limit("played_ip", 60, 60))],
+)
+async def mark_played(game_id: uuid.UUID, user: CurrentUser, session: DbSession) -> None:
+    """Jogos web alojados fora: a web avisa (com a sessão do jogador) quando ele carrega em
+    "Jogar". O redirecionamento /r/ é uma navegação sem token, por isso conta como anónimo."""
+    game = await session.get(Game, game_id)
+    if game is None or game.status != GameStatus.PUBLISHED:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="game_not_found")
+    web = await session.query(PlatformRelease).eq(game_id=game.id, platform=Platform.WEB).all()
+    if not any(r.store_url and r.status == ReleaseStatus.ACTIVE for r in web):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="game_not_found")
+    await mark_player(session, user.id, game.id)

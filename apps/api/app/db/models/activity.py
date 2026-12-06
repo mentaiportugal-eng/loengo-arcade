@@ -54,3 +54,18 @@ class OutboundClick(CreatedDoc):
     release_id: uuid.UUID
     user_id: uuid.UUID | None = None
     user_agent: str | None = None
+
+
+class GamePlayer(CreatedDoc):
+    """Marca "este jogador já jogou este jogo" (um documento por par, criado na 1.ª vez).
+
+    Contar estes documentos dá os jogadores distintos sem percorrer as sessões todas.
+    """
+
+    collection = "game_players"
+
+    user_id: uuid.UUID
+    game_id: uuid.UUID
+
+    def unique_keys(self) -> dict[str, str]:
+        return {"user_game": f"{self.user_id}|{self.game_id}"}

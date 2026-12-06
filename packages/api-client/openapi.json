@@ -920,6 +920,16 @@
             "title": "Id",
             "type": "string"
           },
+          "players": {
+            "default": 0,
+            "title": "Players",
+            "type": "integer"
+          },
+          "plays": {
+            "default": 0,
+            "title": "Plays",
+            "type": "integer"
+          },
           "price_minor": {
             "title": "Price Minor",
             "type": "integer"
@@ -1221,6 +1231,16 @@
             },
             "title": "Store Clicks By Os",
             "type": "object"
+          },
+          "total_players": {
+            "default": 0,
+            "title": "Total Players",
+            "type": "integer"
+          },
+          "total_plays": {
+            "default": 0,
+            "title": "Total Plays",
+            "type": "integer"
           }
         },
         "required": [
@@ -6361,6 +6381,51 @@
         "summary": "Create Order",
         "tags": [
           "commerce"
+        ]
+      }
+    },
+    "/v1/games/{game_id}/played": {
+      "post": {
+        "description": "Jogos web alojados fora: a web avisa (com a sessão do jogador) quando ele carrega em\n\"Jogar\". O redirecionamento /r/ é uma navegação sem token, por isso conta como anónimo.",
+        "operationId": "markGamePlayed",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "game_not_found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Mark Played",
+        "tags": [
+          "catalog"
         ]
       }
     },
