@@ -1,27 +1,17 @@
-import { useId } from "react";
-
 /**
- * Logótipo Loengo: o fruto silvestre (Anisophyllea) — oval, roxo-ameixa quase preto, com o
- * reflexo da casca e uma folha verde —, com o direcional recortado em claro.
+ * Logótipo Loengo — conceito "O com folha" (docs/brand/loengo-brand-board.html).
+ *
+ * O nome é o logótipo: lettering próprio, pesado, com cantos cortados a 45° e inclinado 10°,
+ * numa só cor (o loengo, a casca ameixa do fruto). A folha verde presa ao último O faz desse O
+ * o fruto. O símbolo (ícones, favicon, perfil) é esse O com a folha.
+ *
+ * As cores vêm do CSS (`color` e `--loengo-leaf`): em fundos de cor ou fotos usa-se a versão
+ * branca (`color: #fff`), e a uma cor a folha herda a cor do nome.
  */
-export function LoengoMark({ size = 28 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">
-      <path d="M21 7.2c.4-2.6 2.6-4.6 5.9-4.9-.2 3-2.5 4.9-5.9 4.9z" fill="#6cc08a" />
-      <ellipse cx="20" cy="23" rx="14" ry="15.5" fill="#4a2140" stroke="#9c4673" strokeWidth="1.5" />
-      <path d="M11.5 15.5c1.6-3.2 4.6-5.2 8-5.5" fill="none" stroke="#d27aa6" strokeWidth="2" strokeLinecap="round" />
-      <path
-        d="M17.6 15.5h4.8a.8.8 0 0 1 .8.8v4.5h4.5a.8.8 0 0 1 .8.8v4.8a.8.8 0 0 1-.8.8h-4.5v4.5a.8.8 0 0 1-.8.8h-4.8a.8.8 0 0 1-.8-.8v-4.5h-4.5a.8.8 0 0 1-.8-.8v-4.8a.8.8 0 0 1 .8-.8h4.5v-4.5a.8.8 0 0 1 .8-.8z"
-        fill="#f3d6e4"
-      />
-    </svg>
-  );
-}
 
 /*
- * Letras do logótipo "LOENGO", desenhadas à medida (não é uma fonte): blocos pesados com
- * cantos cortados a 45° e contraformas retangulares estreitas. Cada letra tem 100 de altura;
- * a palavra é inclinada no SVG. Um único caminho (evenodd) para o degradê cobrir a palavra.
+ * Letras de "LOENGO", desenhadas à medida (não é uma fonte): cada letra tem 100 de altura e
+ * contraformas retangulares estreitas. Um único caminho (evenodd) para a palavra inteira.
  */
 const GLYPHS: [number, string][] = [
   // L
@@ -38,6 +28,11 @@ const GLYPHS: [number, string][] = [
   [88, "M16 0H72L88 16V84L72 100H16L0 84V16ZM35 26L30 31V69L35 74H53L58 69V31L53 26Z"],
 ];
 const GAP = 8;
+const O_GLYPH = GLYPHS[1]![1];
+
+/** Folha presa ao canto chanfrado do O, deitada para a direita (não se lê como acento). */
+const LEAF = "M-4 2C0-12 12-22 30-22C28-7 16 2-4 2Z";
+const LEAF_AT = "translate(80 8) rotate(28)";
 
 /** Desloca um caminho com comandos absolutos (M/H/V/L/Z) em x. */
 function shift(d: string, dx: number): string {
@@ -49,63 +44,50 @@ function shift(d: string, dx: number): string {
   });
 }
 
-const WORD_PATH = (() => {
+const { WORD_PATH, WORD_WIDTH, LAST_O_X } = (() => {
   let x = 0;
-  return GLYPHS.map(([w, d]) => {
-    const out = shift(d, x);
+  const parts: string[] = [];
+  let lastStart = 0;
+  for (const [w, d] of GLYPHS) {
+    lastStart = x;
+    parts.push(shift(d, x));
     x += w + GAP;
-    return out;
-  }).join("");
+  }
+  return { WORD_PATH: parts.join(""), WORD_WIDTH: x - GAP, LAST_O_X: lastStart };
 })();
 
-/**
- * Texto do logótipo "LOENGO": degradê roxo → ciano → laranja → vermelho, contorno claro por
- * fora, contorno escuro por dentro, faixa de brilho e halo suave. SVG: nítido em qualquer
- * tamanho e sem fundo (assenta em qualquer tema).
- */
-export function LoengoWordmark({ className = "loengo-wordmark" }: { className?: string }) {
-  const id = useId().replace(/:/g, "");
-  const ids = { word: `${id}-w`, fill: `${id}-f`, rim: `${id}-r`, gloss: `${id}-g`, glow: `${id}-b` };
-  const word = `#${ids.word}`;
+/** Proporção do nome (largura / altura), para o CSS reservar o espaço certo. */
+export const WORDMARK_VIEWBOX = `0 -22 ${WORD_WIDTH + 62} 134`;
+
+/** Símbolo: o O com a folha. `mono` = tudo na cor do texto (uma cor). */
+export function LoengoMark({ size = 28, mono = false }: { size?: number; mono?: boolean }) {
   return (
-    <svg className={className} viewBox="0 0 584 136" role="img" aria-label="Loengo">
-      <defs>
-        <linearGradient id={ids.fill} x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stopColor="#b14df5" />
-          <stop offset="0.3" stopColor="#7c4dff" />
-          <stop offset="0.5" stopColor="#1fc8ee" />
-          <stop offset="0.74" stopColor="#ff8a3d" />
-          <stop offset="1" stopColor="#f0303a" />
-        </linearGradient>
-        <linearGradient id={ids.rim} x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stopColor="#f39bff" />
-          <stop offset="0.5" stopColor="#ff9ccf" />
-          <stop offset="0.8" stopColor="#ffb36b" />
-          <stop offset="1" stopColor="#ff6a5c" />
-        </linearGradient>
-        <linearGradient id={ids.gloss} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0.3" stopColor="#ffffff" stopOpacity="0.38" />
-          <stop offset="0.48" stopColor="#ffffff" stopOpacity="0.12" />
-          <stop offset="0.5" stopColor="#ffffff" stopOpacity="0" />
-        </linearGradient>
-        <filter id={ids.glow} x="-10%" y="-30%" width="120%" height="160%">
-          <feGaussianBlur stdDeviation="6" />
-        </filter>
-        <path id={ids.word} d={WORD_PATH} fillRule="evenodd" />
-      </defs>
-      <g transform="translate(32 18) skewX(-10)" strokeLinejoin="round" aria-hidden="true">
-        <use href={word} fill="none" stroke={`url(#${ids.rim})`} strokeWidth="14" opacity="0.6" filter={`url(#${ids.glow})`} />
-        <use href={word} fill="none" stroke={`url(#${ids.rim})`} strokeWidth="14" />
-        <use href={word} fill="none" stroke="#1a0d1f" strokeWidth="8" />
-        <use href={word} fill={`url(#${ids.fill})`} />
-        <use href={word} fill={`url(#${ids.gloss})`} />
-        <use href={word} fill="none" stroke="#ffffff" strokeOpacity="0.28" strokeWidth="1.5" />
+    <svg className="loengo-mark" viewBox="-8 -28 136 136" width={size} height={size} aria-hidden="true">
+      <g transform="skewX(-10) translate(14 0)">
+        <path fillRule="evenodd" fill="currentColor" d={O_GLYPH} />
+        <path transform={LEAF_AT} fill={mono ? "currentColor" : "var(--loengo-leaf, #6cc08a)"} d={LEAF} />
       </g>
     </svg>
   );
 }
 
-/** Fruto + "LOENGO"; com `tagline`, a linha "Plataforma de jogos" por baixo (ecrãs de entrada). */
+/** O nome "LOENGO" com a folha no último O. */
+export function LoengoWordmark({ className = "loengo-wordmark", mono = false }: { className?: string; mono?: boolean }) {
+  return (
+    <svg className={className} viewBox={WORDMARK_VIEWBOX} role="img" aria-label="Loengo">
+      <g transform="translate(20 6) skewX(-10)">
+        <path fillRule="evenodd" fill="currentColor" d={WORD_PATH} />
+        <path
+          transform={`translate(${LAST_O_X} 0) ${LEAF_AT}`}
+          fill={mono ? "currentColor" : "var(--loengo-leaf, #6cc08a)"}
+          d={LEAF}
+        />
+      </g>
+    </svg>
+  );
+}
+
+/** O nome; com `tagline`, a linha "Plataforma de jogos" por baixo (ecrãs de entrada). */
 export function LoengoLogo({ tagline = false }: { tagline?: boolean }) {
   if (tagline) {
     return (
@@ -115,10 +97,5 @@ export function LoengoLogo({ tagline = false }: { tagline?: boolean }) {
       </span>
     );
   }
-  return (
-    <>
-      <LoengoMark />
-      <LoengoWordmark />
-    </>
-  );
+  return <LoengoWordmark />;
 }

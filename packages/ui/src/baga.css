@@ -15,6 +15,8 @@
   --loengo-500: #9c4673;
   --loengo-400: #ad5684;
   --loengo-300: #e3a1c2;
+  /* Folha do loengo: só no logótipo (e estados de sucesso). */
+  --loengo-leaf: #6cc08a;
 
   /* Superfícies: tinta escura com um toque de loengo (nunca #000). */
   --baga-bg: #131012;
@@ -618,13 +620,20 @@ button.link:hover:not(:disabled) {
   text-decoration: none;
 }
 
-/* Texto do logótipo (SVG): a altura manda, a largura acompanha. */
+/* Logótipo (SVG, "O com folha"): a altura manda, a largura acompanha. A cor é a do loengo;
+   em fundos de cor ou fotos, `color: #fff`. */
 .loengo-wordmark {
   display: block;
-  height: 32px;
+  height: 28px;
   width: auto;
-  aspect-ratio: 584 / 136;
+  aspect-ratio: 600 / 134;
   overflow: visible;
+  color: var(--loengo-500);
+}
+.loengo-mark {
+  display: block;
+  flex: none;
+  color: var(--loengo-500);
 }
 /* Ecrãs de entrada: logótipo grande e a linha "Plataforma de jogos". */
 .loengo-lockup {

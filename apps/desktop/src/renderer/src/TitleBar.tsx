@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import type { WindowState } from "@loengo/core";
-import { LoengoMark, LoengoWordmark } from "@loengo/ui";
+import { LoengoWordmark } from "@loengo/ui";
 
 // No macOS a janela mantém os semáforos nativos (titleBarStyle "hiddenInset"): só se reserva espaço.
 const IS_MAC = navigator.userAgent.includes("Mac OS X");
@@ -71,7 +71,6 @@ export function TitleBar({ title, children }: { title?: string; children?: React
   return (
     <header className={`titlebar${IS_MAC ? " titlebar--mac" : ""}`}>
       <div className="titlebar-left">
-        {!IS_MAC && <LoengoMark size={18} />}
         <LoengoWordmark className="loengo-wordmark titlebar-wordmark" />
         {children}
       </div>
