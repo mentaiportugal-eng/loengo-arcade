@@ -1,13 +1,13 @@
-"""Registo de eventos de auditoria (na mesma transação da ação auditada)."""
+"""Registo de eventos de auditoria (na mesma escrita atómica da ação auditada)."""
 
 import uuid
 from typing import Any
 
 from fastapi import Request
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.db.models import AuditEvent
+from app.db.store import Store
 
 
 def client_ip(request: Request | None) -> str | None:
@@ -24,7 +24,7 @@ def client_ip(request: Request | None) -> str | None:
 
 
 def record(
-    session: AsyncSession,
+    session: Store,
     action: str,
     *,
     target_type: str,

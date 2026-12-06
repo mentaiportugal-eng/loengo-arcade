@@ -2,15 +2,14 @@ import asyncio
 import uuid
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.core.config import Settings
 from app.core.object_store import ObjectStore
 from app.core.preview import preview_url, split_storage_prefix
 from app.db.enums import GameStatus, Platform, ReleaseStatus, ReviewStatus
+from app.db.loaders import load_releases
 from app.db.models import BuildUpload, Game, GameBuild, PlatformRelease, Studio, User
+from app.db.store import Store
 from app.modules.catalog.service import play_url
 from app.modules.creator.schemas import (
     BuildOut,
@@ -29,49 +28,35 @@ def not_found(what: str) -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, detail=f"{what}_not_found")
 
 
-async def owned_game(session: AsyncSession, user: User, game_id: uuid.UUID) -> Game:
-    game = await session.scalar(
-        select(Game)
-        .join(Studio, Studio.id == Game.studio_id)
-        .where(Game.id == game_id, Studio.owner_id == user.id)
-        .options(selectinload(Game.releases))
-        # Recarrega o jogo e as releases mesmo que já estejam na sessão (após alterações).
-        .execution_options(populate_existing=True)
-    )
-    if game is None:
+async def owned_game(session: Store, user: User, game_id: uuid.UUID) -> Game:
+    game = await session.get(Game, game_id)
+    studio = await session.get(Studio, game.studio_id) if game else None
+    if game is None or studio is None or studio.owner_id != user.id:
         raise not_found("game")
+    # Relê as releases mesmo que já tenham sido carregadas (inclui as criadas neste pedido).
+    await load_releases(session, [game])
     return game
 
 
 async def owned_release(
-    session: AsyncSession, user: User, release_id: uuid.UUID
+    session: Store, user: User, release_id: uuid.UUID
 ) -> tuple[PlatformRelease, Game]:
-    row = (
-        await session.execute(
-            select(PlatformRelease, Game)
-            .join(Game, Game.id == PlatformRelease.game_id)
-            .join(Studio, Studio.id == Game.studio_id)
-            .where(PlatformRelease.id == release_id, Studio.owner_id == user.id)
-        )
-    ).first()
-    if row is None:
+    release = await session.get(PlatformRelease, release_id)
+    game = await session.get(Game, release.game_id) if release else None
+    studio = await session.get(Studio, game.studio_id) if game else None
+    if release is None or game is None or studio is None or studio.owner_id != user.id:
         raise not_found("release")
-    return row[0], row[1]
+    return release, game
 
 
-async def owned_upload(
-    session: AsyncSession, user: User, upload_id: uuid.UUID, *, lock: bool = True
-) -> BuildUpload:
-    stmt = (
-        select(BuildUpload)
-        .join(PlatformRelease, PlatformRelease.id == BuildUpload.release_id)
-        .join(Game, Game.id == PlatformRelease.game_id)
-        .join(Studio, Studio.id == Game.studio_id)
-        .where(BuildUpload.id == upload_id, Studio.owner_id == user.id)
-    )
-    upload = await session.scalar(stmt.with_for_update(of=BuildUpload) if lock else stmt)
+async def owned_upload(session: Store, user: User, upload_id: uuid.UUID) -> BuildUpload:
+    upload = await session.get(BuildUpload, upload_id)
     if upload is None:
         raise not_found("upload")
+    try:
+        await owned_release(session, user, upload.release_id)
+    except HTTPException:
+        raise not_found("upload") from None
     return upload
 
 
@@ -114,7 +99,7 @@ def platforms_of(game: Game) -> list[Platform]:
     return [p for p in order if p in present]
 
 
-async def game_summary(session: AsyncSession, game: Game) -> DevGameSummary:
+async def game_summary(session: Store, game: Game) -> DevGameSummary:
     studio = await session.get(Studio, game.studio_id)
     assert studio is not None
     return DevGameSummary(
@@ -127,26 +112,16 @@ async def game_summary(session: AsyncSession, game: Game) -> DevGameSummary:
     )
 
 
-async def game_detail(session: AsyncSession, settings: Settings, game: Game) -> DevGameOut:
+async def game_detail(session: Store, settings: Settings, game: Game) -> DevGameOut:
     studio = await session.get(Studio, game.studio_id)
     assert studio is not None
     releases: list[DevReleaseOut] = []
     for release in sorted(game.releases, key=lambda r: (r.platform.value, r.os.value)):
-        builds = (
-            await session.scalars(
-                select(GameBuild)
-                .where(GameBuild.release_id == release.id)
-                .order_by(GameBuild.created_at.desc())
-            )
-        ).all()
-        uploads = (
-            await session.scalars(
-                select(BuildUpload)
-                .where(BuildUpload.release_id == release.id)
-                .order_by(BuildUpload.created_at.desc())
-                .limit(RECENT_UPLOADS)
-            )
-        ).all()
+        builds = await session.query(GameBuild).eq(release_id=release.id).all()
+        builds.sort(key=lambda b: b.created_at, reverse=True)
+        uploads = await session.query(BuildUpload).eq(release_id=release.id).all()
+        uploads.sort(key=lambda u: u.created_at, reverse=True)
+        uploads = uploads[:RECENT_UPLOADS]
         releases.append(
             DevReleaseOut(
                 id=release.id,
@@ -183,7 +158,7 @@ async def game_detail(session: AsyncSession, settings: Settings, game: Game) -> 
 
 
 async def sync_web_visibility(
-    session: AsyncSession, settings: Settings, store: ObjectStore, game: Game
+    session: Store, settings: Settings, store: ObjectStore, game: Game
 ) -> None:
     """Builds Web aprovadas: públicas (bucket de jogos) se o jogo for grátis; privadas
     (servidas só com URL assinado) se for pago. Chamado quando o preço muda."""
@@ -191,11 +166,10 @@ async def sync_web_visibility(
     for release in game.releases:
         if release.platform != Platform.WEB:
             continue
-        builds = await session.scalars(
-            select(GameBuild).where(
-                GameBuild.release_id == release.id,
-                GameBuild.review_status == ReviewStatus.APPROVED,
-            )
+        builds = (
+            await session.query(GameBuild)
+            .eq(release_id=release.id, review_status=ReviewStatus.APPROVED)
+            .all()
         )
         for build in builds:
             bucket, key_prefix = split_storage_prefix(build.storage_prefix)

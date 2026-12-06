@@ -17,7 +17,7 @@ from app.core.object_store import get_object_store
 from app.core.observability import init_observability
 from app.core.scanner import ClamdScanner, scanner_from_settings
 from app.core.signing import SigningKeyMissingError, get_signer
-from app.db.session import get_engine, get_sessionmaker
+from app.db.store import Store, get_client
 from app.worker.jobs import WorkerDeps, claim_next, expire_stale_uploads, process_upload
 
 log = logging.getLogger("loengo.worker")
@@ -37,7 +37,7 @@ def build_deps() -> WorkerDeps:
         log.warning("antivirus disabled (LOENGO_SCANNER=none): builds stay scan_status=pending")
     elif isinstance(scanner, ClamdScanner) and not scanner.ping():
         log.warning("clamd not reachable at %s:%s yet", settings.clamd_host, settings.clamd_port)
-    return WorkerDeps(settings, get_sessionmaker(), get_object_store(), scanner, signer)
+    return WorkerDeps(settings, lambda: Store(get_client()), get_object_store(), scanner, signer)
 
 
 async def run(stop: asyncio.Event) -> None:
@@ -85,10 +85,7 @@ def main() -> None:
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM):
             loop.add_signal_handler(sig, stop.set)  # termina o job atual e sai
-        try:
-            await run(stop)
-        finally:
-            await get_engine().dispose()
+        await run(stop)
 
     asyncio.run(entry())
 

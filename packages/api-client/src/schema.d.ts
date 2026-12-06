@@ -3722,7 +3722,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description already_owned | game_is_free */
+            /** @description already_owned | game_is_free | order_pending */
             409: {
                 headers: {
                     [name: string]: unknown;

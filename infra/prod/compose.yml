@@ -17,7 +17,9 @@ x-app: &app
   environment: &app-env
     LOENGO_ENV: prod
     LOENGO_LOG_FORMAT: json
-    LOENGO_DATABASE_URL: postgresql+asyncpg://loengo:${POSTGRES_PASSWORD}@postgres:5432/loengo
+    # Firestore (projeto Firebase): o JSON da conta de serviço vem do .env (uma linha).
+    FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?set FIREBASE_PROJECT_ID}
+    FIREBASE_SERVICE_ACCOUNT: ${FIREBASE_SERVICE_ACCOUNT:?set FIREBASE_SERVICE_ACCOUNT}
     LOENGO_REDIS_URL: redis://redis:6379/0
     LOENGO_JWT_SECRET: ${LOENGO_JWT_SECRET}
     LOENGO_REFRESH_COOKIE_SECURE: "true"
@@ -85,14 +87,6 @@ services:
         condition: service_healthy
     networks: [internal]
 
-  migrate:
-    <<: *app
-    command: ["alembic", "upgrade", "head"]
-    restart: "no"
-    depends_on:
-      postgres:
-        condition: service_healthy
-
   api:
     <<: *app
     command:
@@ -111,8 +105,6 @@ services:
       retries: 6
       start_period: 20s
     depends_on:
-      migrate:
-        condition: service_completed_successfully
       redis:
         condition: service_healthy
 
@@ -121,33 +113,12 @@ services:
     command: ["python", "-m", "app.worker"]
     stop_grace_period: 2m # termina o job em curso antes de sair
     depends_on:
-      migrate:
-        condition: service_completed_successfully
       seaweedfs:
         condition: service_started
 
   preview:
     <<: *app
     command: ["uvicorn", "app.preview:app", "--host=0.0.0.0", "--port=8081", "--proxy-headers", "--forwarded-allow-ips=*", "--no-access-log"]
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-
-  postgres:
-    image: postgres:18.7-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: loengo
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: loengo
-    volumes:
-      - postgres-data:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U loengo -d loengo"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-    networks: [internal]
 
   redis:
     image: redis:8.8-alpine
@@ -197,6 +168,5 @@ networks:
 volumes:
   caddy-data:
   caddy-config:
-  postgres-data:
   seaweedfs-data:
   clamav-db:

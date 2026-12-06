@@ -15,9 +15,6 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import selectinload
 
 from app.api.deps import AppSettings, CurrentUser, DbSession
 from app.core.audit import record
@@ -32,7 +29,9 @@ from app.db.enums import (
     UploadStatus,
     UserRole,
 )
+from app.db.loaders import load_releases
 from app.db.models import BuildUpload, Game, GameBuild, PlatformRelease, Studio
+from app.db.store import UniqueViolation
 from app.modules.builds.channels import activate
 from app.modules.creator import service
 from app.modules.creator.schemas import (
@@ -67,10 +66,8 @@ _ACTIVE_UPLOAD = (UploadStatus.PENDING_UPLOAD, UploadStatus.UPLOADED, UploadStat
 
 @router.get("/studios", operation_id="listMyStudios")
 async def list_studios(user: CurrentUser, session: DbSession) -> list[StudioOut]:
-    studios = await session.scalars(
-        select(Studio).where(Studio.owner_id == user.id).order_by(Studio.name)
-    )
-    return [StudioOut.model_validate(s) for s in studios]
+    studios = await session.query(Studio).eq(owner_id=user.id).all()
+    return [StudioOut.model_validate(s) for s in sorted(studios, key=lambda s: s.name)]
 
 
 @router.post(
@@ -99,7 +96,7 @@ async def create_studio(
     )
     try:
         await session.commit()
-    except IntegrityError:
+    except UniqueViolation:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="slug_taken") from None
     return StudioOut.model_validate(studio)
 
@@ -109,13 +106,10 @@ async def create_studio(
 
 @router.get("/games", operation_id="listMyGames")
 async def list_games(user: CurrentUser, session: DbSession) -> list[DevGameSummary]:
-    games = await session.scalars(
-        select(Game)
-        .join(Studio, Studio.id == Game.studio_id)
-        .where(Studio.owner_id == user.id)
-        .options(selectinload(Game.releases))
-        .order_by(Game.updated_at.desc())
-    )
+    studios = await session.query(Studio).eq(owner_id=user.id).all()
+    games = await session.query(Game).where("studio_id", "in", [s.id for s in studios]).all()
+    games.sort(key=lambda g: g.updated_at, reverse=True)
+    await load_releases(session, games)
     return [await service.game_summary(session, g) for g in games]
 
 
@@ -158,7 +152,7 @@ async def create_game(
     )
     try:
         await session.commit()
-    except IntegrityError:
+    except UniqueViolation:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="slug_taken") from None
     return await service.game_detail(
         session, settings, await service.owned_game(session, user, game.id)
@@ -313,7 +307,7 @@ async def create_release(
     )
     try:
         await session.commit()
-    except IntegrityError:
+    except UniqueViolation:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="release_exists") from None
     return await service.game_detail(
         session, settings, await service.owned_game(session, user, game_id)
@@ -399,18 +393,12 @@ async def create_upload(
             "requires_cross_origin_isolation": body.requires_cross_origin_isolation,
         }
 
-    taken = await session.scalar(
-        select(func.count())
-        .select_from(GameBuild)
-        .where(GameBuild.release_id == release.id, GameBuild.version == body.version)
-    ) or await session.scalar(
-        select(func.count())
-        .select_from(BuildUpload)
-        .where(
-            BuildUpload.release_id == release.id,
-            BuildUpload.version == body.version,
-            BuildUpload.status.in_(_ACTIVE_UPLOAD),
-        )
+    taken = (
+        await session.query(GameBuild).eq(release_id=release.id, version=body.version).exists()
+        or await session.query(BuildUpload)
+        .eq(release_id=release.id, version=body.version)
+        .where("status", "in", list(_ACTIVE_UPLOAD))
+        .exists()
     )
     if taken:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="version_exists")
@@ -485,7 +473,7 @@ async def get_upload_progress(
     store: Store,
 ) -> UploadProgressOut:
     """Permite retomar um upload interrompido (página recarregada, rede em baixo)."""
-    upload = await service.owned_upload(session, user, upload_id, lock=False)
+    upload = await service.owned_upload(session, user, upload_id)
     if upload.status != UploadStatus.PENDING_UPLOAD or not upload.multipart_upload_id:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="upload_not_pending")
     parts = await asyncio.to_thread(
@@ -602,9 +590,7 @@ async def cancel_upload(
 
 @router.get("/uploads/{upload_id}", operation_id="getUpload")
 async def get_upload(upload_id: uuid.UUID, user: CurrentUser, session: DbSession) -> UploadOut:
-    return UploadOut.model_validate(
-        await service.owned_upload(session, user, upload_id, lock=False)
-    )
+    return UploadOut.model_validate(await service.owned_upload(session, user, upload_id))
 
 
 @router.post(

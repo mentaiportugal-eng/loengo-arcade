@@ -14,7 +14,6 @@ from typing import Annotated
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Header, HTTPException, Query, status
-from sqlalchemy import select
 
 from app.api.deps import AppSettings, DbSession
 from app.db.models import Game
@@ -39,7 +38,7 @@ async def tls_allow(
     slug = host.removesuffix(suffix) if host.endswith(suffix) else ""
     if not slug or not re.fullmatch(SLUG_PATTERN, slug):
         raise HTTPException(status.HTTP_404_NOT_FOUND)
-    if await session.scalar(select(Game.id).where(Game.slug == slug)) is None:
+    if not await session.query(Game).eq(slug=slug).exists():
         raise HTTPException(status.HTTP_404_NOT_FOUND)
     return {"allowed": True}
 

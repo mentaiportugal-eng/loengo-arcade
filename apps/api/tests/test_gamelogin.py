@@ -7,12 +7,11 @@ import uuid
 from urllib.parse import parse_qs, urlsplit
 
 from fastapi.testclient import TestClient
-from sqlalchemy import update
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import hash_password
 from app.db.enums import GameStatus, SessionClient, SessionEndReason, UserRole
 from app.db.models import Game, PlaySession, User
+from app.db.store import Store
 from tests.factories import PASSWORD, auth_header, create_game, register, run_db
 
 REDIRECT = "https://jogo.example.ao/callback"
@@ -27,12 +26,10 @@ def _pkce() -> tuple[str, str]:
 def _game(slug: str, redirects: list[str] | None = None, **kwargs: object) -> uuid.UUID:
     game_id = create_game(slug, web=True, **kwargs)["game"]  # type: ignore[arg-type]
 
-    async def set_redirects(s: AsyncSession) -> None:
-        await s.execute(
-            update(Game)
-            .where(Game.id == game_id)
-            .values(login_redirect_uris=redirects or [REDIRECT])
-        )
+    async def set_redirects(s: Store) -> None:
+        game = await s.get(Game, game_id)
+        assert game is not None
+        game.login_redirect_uris = redirects or [REDIRECT]
 
     run_db(set_redirects)
     return game_id
@@ -238,12 +235,9 @@ def test_studio_sets_redirects(api: TestClient) -> None:
     game_id = create_game("estudio-login")["game"]
     owner_email = "estudio-login-owner@example.ao"
 
-    async def set_password(s: AsyncSession) -> None:
-        await s.execute(
-            update(User)
-            .where(User.email == owner_email)
-            .values(password_hash=hash_password(PASSWORD))
-        )
+    async def set_password(s: Store) -> None:
+        user = await s.query(User).eq(email=owner_email).one()
+        user.password_hash = hash_password(PASSWORD)
 
     run_db(set_password)
     login = api.post("/v1/auth/login", json={"email": owner_email, "password": PASSWORD})
@@ -287,8 +281,8 @@ def test_studio_reports_play_session(api: TestClient) -> None:
     assert api.post(f"/v1/oauth/sessions/{session_id}/end").status_code == 204
     assert api.post(f"/v1/oauth/sessions/{session_id}/heartbeat").status_code == 409
 
-    async def row(s: AsyncSession) -> PlaySession | None:
-        return await s.get(PlaySession, uuid.UUID(session_id))
+    async def row(s: Store) -> PlaySession | None:
+        return await s.get(PlaySession, session_id)
 
     play = run_db(row)
     assert play is not None
@@ -338,8 +332,9 @@ def test_studio_session_routes_accept_any_origin(api: TestClient) -> None:
 def _admin(api: TestClient, email: str = "admin-login@example.ao") -> dict[str, str]:
     headers = _player(api, email)
 
-    async def promote(s: AsyncSession) -> None:
-        await s.execute(update(User).where(User.email == email).values(role=UserRole.ADMIN))
+    async def promote(s: Store) -> None:
+        user = await s.query(User).eq(email=email).one()
+        user.role = UserRole.ADMIN
 
     run_db(promote)
     return headers
@@ -388,8 +383,8 @@ def test_admin_suspends_and_restores_login(api: TestClient) -> None:
     )
     assert hosted.json()["detail"] == "login_suspended"
 
-    async def closed(s: AsyncSession) -> PlaySession | None:
-        return await s.get(PlaySession, uuid.UUID(session_id))
+    async def closed(s: Store) -> PlaySession | None:
+        return await s.get(PlaySession, session_id)
 
     play = run_db(closed)
     assert play is not None and play.end_reason == SessionEndReason.KILLED

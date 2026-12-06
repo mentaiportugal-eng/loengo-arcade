@@ -3,10 +3,10 @@ from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
-from sqlalchemy import update
-from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.enums import SessionEndReason
 from app.db.models import PlaySession
+from app.db.store import Store
 from app.modules.playtime.service import split_by_day
 from tests.factories import auth_header, create_game, register, run_db
 
@@ -31,19 +31,14 @@ def _play(
     finish = datetime.now(UTC) - timedelta(minutes=ago_min)
     start = finish - timedelta(minutes=minutes)
 
-    async def go(s: AsyncSession) -> None:
-        await s.execute(
-            update(PlaySession)
-            .where(PlaySession.id == uuid.UUID(session_id))
-            .values(started_at=start, last_heartbeat_at=finish)
-        )
+    async def go(s: Store) -> None:
+        play = await s.get(PlaySession, session_id)
+        assert play is not None
+        play.started_at, play.last_heartbeat_at = start, finish
         if end:
-            await s.execute(
-                update(PlaySession)
-                .where(PlaySession.id == uuid.UUID(session_id))
-                .values(ended_at=finish, end_reason="quit", duration_s=minutes * 60)
-            )
-        await s.commit()
+            play.ended_at = finish
+            play.end_reason = SessionEndReason.QUIT
+            play.duration_s = minutes * 60
 
     run_db(go)
     return session_id

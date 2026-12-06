@@ -9,13 +9,12 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.object_store import get_object_store
 from app.core.payments import PaymentError, PaymentState, format_amount, get_payment_provider
 from app.db.models import LibraryEntry, Order
+from app.db.store import Store
 from app.modules.commerce.service import callback_signature
 from app.preview import app as preview_app
 from tests.factories import auth_header, register, run_db
@@ -65,12 +64,10 @@ def provider(portal: TestClient) -> Iterator[FakeProvider]:
 
 
 def skip_refresh_throttle(order_id: str) -> None:
-    async def go(s: AsyncSession) -> None:
-        await s.execute(
-            update(Order)
-            .where(Order.id == uuid.UUID(order_id))
-            .values(updated_at=datetime.now(UTC) - timedelta(seconds=10))
-        )
+    async def go(s: Store) -> None:
+        order = await s.get(Order, order_id)
+        assert order is not None
+        order.updated_at = datetime.now(UTC) - timedelta(seconds=10)
 
     run_db(go)
 
@@ -163,8 +160,8 @@ def test_purchase_flow_grants_the_game(
     assert again.json()["id"] == order["id"] and len(provider.created) == 1
 
     # O telemóvel completo nunca fica na base de dados.
-    async def stored(s: AsyncSession) -> Order:
-        return (await s.scalars(select(Order))).one()
+    async def stored(s: Store) -> Order:
+        return await s.query(Order).one()
 
     assert "923456789" not in str(vars(run_db(stored)))
 
@@ -211,15 +208,10 @@ def test_refused_expired_and_mismatched_payments_do_not_grant(
 
     second = buy()
 
-    async def age(s: AsyncSession) -> None:
-        await s.execute(
-            update(Order)
-            .where(Order.id == uuid.UUID(second))
-            .values(
-                created_at=datetime.now(UTC) - timedelta(hours=1),
-                updated_at=datetime.now(UTC) - timedelta(hours=1),
-            )
-        )
+    async def age(s: Store) -> None:
+        order = await s.get(Order, second)
+        assert order is not None
+        order.created_at = order.updated_at = datetime.now(UTC) - timedelta(hours=1)
 
     run_db(age)
     expired = portal.get(f"/v1/orders/{second}", headers=player).json()
@@ -234,8 +226,8 @@ def test_refused_expired_and_mismatched_payments_do_not_grant(
     down = portal.post(f"/v1/games/{g['id']}/orders", json={"mobile": "923456789"}, headers=player)
     assert (down.status_code, down.json()["detail"]) == (503, "provider_unavailable")
 
-    async def library(s: AsyncSession) -> int:
-        return len((await s.scalars(select(LibraryEntry))).all())
+    async def library(s: Store) -> int:
+        return await s.query(LibraryEntry).count()
 
     assert run_db(library) == 0
 

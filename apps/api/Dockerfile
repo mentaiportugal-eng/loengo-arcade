@@ -9,8 +9,6 @@ WORKDIR /app
 # Dependências primeiro (camada em cache enquanto o lockfile não mudar).
 COPY apps/api/pyproject.toml apps/api/uv.lock apps/api/.python-version ./
 RUN uv sync --locked --no-dev --no-install-project
-COPY apps/api/alembic.ini ./
-COPY apps/api/alembic ./alembic
 COPY apps/api/app ./app
 COPY apps/api/scripts ./scripts
 

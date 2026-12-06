@@ -8,8 +8,6 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.core.config import Settings
 from app.core.paths import is_safe_relative_path
 from app.core.signing import ManifestSigner
@@ -22,6 +20,7 @@ from app.db.enums import (
     ScanStatus,
 )
 from app.db.models import Game, GameBuild, PlatformRelease
+from app.db.store import Store
 from app.modules.builds.sources import BuildValidationError
 from app.modules.builds.web_publish import PublishedFile
 
@@ -76,7 +75,7 @@ def build_manifest(
 
 
 async def register_desktop_build(
-    session: AsyncSession,
+    session: Store,
     settings: Settings,
     signer: ManifestSigner,
     *,
@@ -113,7 +112,6 @@ async def register_desktop_build(
         published_at=datetime.now(UTC) if review_status == ReviewStatus.APPROVED else None,
     )
     session.add(build)
-    await session.flush()
     if activate:
         if channel == BuildChannel.BETA:
             release.beta_build_id = build.id

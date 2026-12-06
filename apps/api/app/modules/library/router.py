@@ -1,15 +1,15 @@
+import contextlib
 import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel
-from sqlalchemy import delete, select, update
-from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import selectinload
 
 from app.api.deps import CurrentUser, DbSession
 from app.db.enums import GameStatus, LibrarySource
+from app.db.loaders import load_releases, load_studios
 from app.db.models import Game, LibraryEntry
+from app.db.store import UniqueViolation
 from app.modules.catalog.schemas import GameSummary
 from app.modules.catalog.service import to_summary
 from app.modules.commerce.service import grant, is_studio_owner, owns_game
@@ -33,18 +33,15 @@ class BetaOptInIn(BaseModel):
 
 @router.get("", operation_id="listLibrary")
 async def list_library(user: CurrentUser, session: DbSession) -> list[LibraryEntryOut]:
-    rows = await session.execute(
-        select(LibraryEntry, Game)
-        .join(Game, Game.id == LibraryEntry.game_id)
-        .where(
-            LibraryEntry.user_id == user.id,
-            LibraryEntry.hidden.is_(False),
-            Game.status == GameStatus.PUBLISHED,
-        )
-        .options(selectinload(Game.releases))
-        .order_by(LibraryEntry.added_at.desc())
-    )
-    pairs = rows.all()
+    entries = await session.query(LibraryEntry).eq(user_id=user.id, hidden=False).all()
+    games = await session.get_many(Game, {e.game_id for e in entries})
+    pairs = [
+        (entry, games[entry.game_id])
+        for entry in sorted(entries, key=lambda e: e.added_at, reverse=True)
+        if entry.game_id in games and games[entry.game_id].status == GameStatus.PUBLISHED
+    ]
+    await load_releases(session, [game for _, game in pairs])
+    await load_studios(session, [game for _, game in pairs])
     stats = await playtime.per_game(session, user.id, [game.id for _, game in pairs])
     out = []
     for entry, game in pairs:
@@ -81,10 +78,8 @@ async def add_to_library(game_id: uuid.UUID, user: CurrentUser, session: DbSessi
     Jogos pagos só entram pela compra (POST /v1/games/{id}/orders); o dono do estúdio
     recebe-os sem pagar (source=dev).
     """
-    game = await session.scalar(
-        select(Game).where(Game.id == game_id, Game.status == GameStatus.PUBLISHED)
-    )
-    if game is None:
+    game = await session.get(Game, game_id)
+    if game is None or game.status != GameStatus.PUBLISHED:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="game_not_found")
     if game.is_paid and not await owns_game(session, user, game):
         if not await is_studio_owner(session, user, game):
@@ -92,15 +87,14 @@ async def add_to_library(game_id: uuid.UUID, user: CurrentUser, session: DbSessi
         await grant(session, user.id, game.id, LibrarySource.DEV)
         await session.commit()
         return Response(status_code=status.HTTP_204_NO_CONTENT)
-    await session.execute(
-        insert(LibraryEntry)
-        .values(id=uuid.uuid4(), user_id=user.id, game_id=game_id)
-        .on_conflict_do_update(
-            index_elements=[LibraryEntry.user_id, LibraryEntry.game_id],
-            set_={"hidden": False},
-        )
-    )
-    await session.commit()
+    entry = await session.query(LibraryEntry).eq(user_id=user.id, game_id=game_id).first()
+    if entry is None:
+        session.add(LibraryEntry(user_id=user.id, game_id=game_id))
+    else:
+        entry.hidden = False
+    # Outro pedido simultâneo pode tê-lo adicionado primeiro: o resultado é o mesmo.
+    with contextlib.suppress(UniqueViolation):
+        await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -110,10 +104,10 @@ async def add_to_library(game_id: uuid.UUID, user: CurrentUser, session: DbSessi
 async def remove_from_library(
     game_id: uuid.UUID, user: CurrentUser, session: DbSession
 ) -> Response:
-    await session.execute(
-        delete(LibraryEntry).where(LibraryEntry.user_id == user.id, LibraryEntry.game_id == game_id)
-    )
-    await session.commit()
+    entry = await session.query(LibraryEntry).eq(user_id=user.id, game_id=game_id).first()
+    if entry is not None:
+        session.delete(entry)
+        await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -127,13 +121,9 @@ async def set_beta_opt_in(
     game_id: uuid.UUID, body: BetaOptInIn, user: CurrentUser, session: DbSession
 ) -> Response:
     """Ativa/desativa as builds beta deste jogo (Desktop). Aplica-se na próxima atualização."""
-    result = await session.execute(
-        update(LibraryEntry)
-        .where(LibraryEntry.user_id == user.id, LibraryEntry.game_id == game_id)
-        .values(beta_opt_in=body.enabled)
-        .returning(LibraryEntry.id)
-    )
-    if result.scalar_one_or_none() is None:
+    entry = await session.query(LibraryEntry).eq(user_id=user.id, game_id=game_id).first()
+    if entry is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="not_in_library")
+    entry.beta_opt_in = body.enabled
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

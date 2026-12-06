@@ -1,7 +1,6 @@
 """Observabilidade opcional: Sentry (erros) e OpenTelemetry (traces OTLP).
 
-Cada processo (api, worker, preview) chama `init_observability` uma vez, ANTES de criar o
-engine da base de dados (a instrumentação do SQLAlchemy envolve a criação de engines).
+Cada processo (api, worker, preview) chama `init_observability` uma vez, no arranque.
 Sem LOENGO_SENTRY_DSN / LOENGO_OTEL_ENDPOINT não faz nada.
 
 Privacidade: send_default_pii=False e `scrub_event` retira corpos de pedidos, cookies,
@@ -9,7 +8,6 @@ cabeçalhos de autenticação e query strings (URLs pré-assinados e tokens de p
 """
 
 import logging
-import weakref
 from typing import Any
 
 from fastapi import FastAPI
@@ -21,7 +19,6 @@ log = logging.getLogger("loengo.observability")
 
 _SENSITIVE_HEADERS = {"authorization", "cookie", "set-cookie", "x-amz-security-token"}
 _otel_ready = False
-_instrumented: "weakref.WeakSet[Any]" = weakref.WeakSet()
 
 
 def scrub_event(event: dict[str, Any], _hint: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -102,31 +99,12 @@ def _init_otel(
         trace.set_tracer_provider(provider)
         _otel_ready = True
         log.info("opentelemetry ativo (%s)", service)
-        # O engine é criado sob pedido (lru_cache); instrumentá-lo já cobre os dois casos.
-        from app.db.session import get_engine
-
-        instrument_engine(get_engine())
 
     if app is not None:
         from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 
         # Health checks e endpoints internos geram ruído sem valor.
         FastAPIInstrumentor.instrument_app(app, excluded_urls="health,internal")
-
-
-def instrument_engine(engine: Any) -> None:
-    """Spans para cada query deste engine (no-op sem OpenTelemetry). Idempotente."""
-    if not _otel_ready or engine in _instrumented:
-        return
-    from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
-
-    # skip_dep_check: o pacote declara sqlalchemy<2.1, mas a instrumentação por engine só usa
-    # a API de eventos (before/after_cursor_execute), estável na 2.1. Coberto por
-    # tests/test_observability.py; remover quando a instrumentação suportar a 2.1.
-    SQLAlchemyInstrumentor().instrument(
-        engine=engine.sync_engine, enable_commenter=False, skip_dep_check=True
-    )
-    _instrumented.add(engine)
 
 
 def current_trace_id() -> str | None:

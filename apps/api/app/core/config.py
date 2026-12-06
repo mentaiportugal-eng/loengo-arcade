@@ -1,9 +1,8 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from pydantic import AliasChoices, Field, field_validator, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _DEV_JWT_SECRET = "dev-only-insecure-jwt-secret-change-me-0123456789"  # noqa: S105
@@ -19,14 +18,25 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="LOENGO_", env_file=".env", extra="ignore")
 
     env: Literal["dev", "test", "prod"] = "dev"
-    # DATABASE_URL: o nome que o Neon (integração da Vercel) usa; ver _normalize_database_url.
-    database_url: str = Field(
-        default="postgresql+asyncpg://loengo:loengo@localhost:5432/loengo",
-        validation_alias=AliasChoices("LOENGO_DATABASE_URL", "DATABASE_URL"),
+    # --- Firestore ----------------------------------------------------------
+    # Projeto Firebase. Com o emulador (dev/testes) basta um id qualquer, ex.: "loengo-dev".
+    firebase_project_id: str | None = Field(
+        default="loengo-dev",
+        validation_alias=AliasChoices("LOENGO_FIREBASE_PROJECT_ID", "FIREBASE_PROJECT_ID"),
     )
-    # Funções serverless (Vercel): sem pool próprio (cada invocação pode ser outra instância) e
-    # compatível com o pooler do Neon/pgbouncer (sem prepared statements em cache).
-    db_serverless: bool = False
+    # JSON da conta de serviço (Firebase → Definições → Contas de serviço). Só em produção.
+    firebase_service_account: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "LOENGO_FIREBASE_SERVICE_ACCOUNT", "FIREBASE_SERVICE_ACCOUNT"
+        ),
+    )
+    firestore_database: str = "(default)"
+    # host:porta do emulador do Firestore (dev e testes), ex.: localhost:8085.
+    firestore_emulator_host: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("LOENGO_FIRESTORE_EMULATOR_HOST", "FIRESTORE_EMULATOR_HOST"),
+    )
     # Cron da Vercel (Authorization: Bearer <CRON_SECRET>). Sem valor, o endpoint não existe.
     cron_secret: str | None = Field(
         default=None, validation_alias=AliasChoices("LOENGO_CRON_SECRET", "CRON_SECRET")
@@ -128,22 +138,13 @@ class Settings(BaseSettings):
     # Versão reportada (imagem/tag), ex.: 0.2.0
     app_version: str = "dev"
 
-    @field_validator("database_url")
-    @classmethod
-    def _normalize_database_url(cls, value: str) -> str:
-        """postgres://…?sslmode=require (Neon, Heroku…) → postgresql+asyncpg://…?ssl=require."""
-        parts = urlsplit(value)
-        if parts.scheme not in {"postgres", "postgresql"}:
-            return value
-        query = []
-        for key, val in parse_qsl(parts.query, keep_blank_values=True):
-            if key == "sslmode":
-                query.append(("ssl", val))
-            elif key != "channel_binding":  # o asyncpg não conhece este parâmetro
-                query.append((key, val))
-        return urlunsplit(parts._replace(scheme="postgresql+asyncpg", query=urlencode(query)))
-
-    @field_validator("cron_secret", "client_ip_header", mode="before")
+    @field_validator(
+        "cron_secret",
+        "client_ip_header",
+        "firebase_service_account",
+        "firestore_emulator_host",
+        mode="before",
+    )
     @classmethod
     def _blank_as_none(cls, value: object) -> object:
         return None if value == "" else value

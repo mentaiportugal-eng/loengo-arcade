@@ -11,7 +11,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 
 from app.api.deps import AppSettings, DbSession, OptionalUser
 from app.core.ratelimit import limit
@@ -63,16 +62,14 @@ class SessionEndIn(BaseModel):
 async def start_session(
     body: SessionStartIn, session: DbSession, settings: AppSettings, user: OptionalUser
 ) -> SessionStartOut:
-    release = await session.scalar(
-        select(PlatformRelease)
-        .join(Game, Game.id == PlatformRelease.game_id)
-        .where(
-            PlatformRelease.id == body.release_id,
-            PlatformRelease.status == ReleaseStatus.ACTIVE,
-            Game.status == GameStatus.PUBLISHED,
-        )
-    )
-    if release is None:
+    release = await session.get(PlatformRelease, body.release_id)
+    game = await session.get(Game, release.game_id) if release else None
+    if (
+        release is None
+        or game is None
+        or release.status != ReleaseStatus.ACTIVE
+        or game.status != GameStatus.PUBLISHED
+    ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="release_not_found")
     # "studio" só pelas rotas de Entrar com Loengo (/v1/oauth/sessions), com token de jogador.
     if _CLIENT_PLATFORM.get(body.client) != release.platform:

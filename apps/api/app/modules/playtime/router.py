@@ -5,10 +5,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlalchemy import select
-from sqlalchemy.orm import selectinload
 
 from app.api.deps import CurrentUser, DbSession
+from app.db.loaders import load_releases, load_studios
 from app.db.models import Game
 from app.modules.catalog.schemas import GameSummary
 from app.modules.catalog.service import to_summary
@@ -67,10 +66,9 @@ async def get_my_playtime(
     by_day = await service.daily(session, user.id, days=days, tz=zone, game_id=game_id)
     games: list[Game] = []
     if stats:
-        result = await session.scalars(
-            select(Game).where(Game.id.in_(list(stats))).options(selectinload(Game.releases))
-        )
-        games = list(result)
+        games = list((await session.get_many(Game, stats)).values())
+        await load_releases(session, games)
+        await load_studios(session, games)
     items = [
         GamePlaytime(
             game=to_summary(g),

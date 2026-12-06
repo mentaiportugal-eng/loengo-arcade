@@ -5190,7 +5190,7 @@
             "description": "game_not_found"
           },
           "409": {
-            "description": "already_owned | game_is_free"
+            "description": "already_owned | game_is_free | order_pending"
           },
           "422": {
             "description": "invalid_mobile"

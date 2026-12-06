@@ -12,15 +12,15 @@ import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import jwt
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.db.enums import GameStatus
 from app.db.models import Game, GameLoginGrant, OAuthCode, Studio, User
+from app.db.store import Store, UniqueViolation, run_transaction
 
 GAME_TOKEN_AUDIENCE = "loengo-game"  # noqa: S105 - audiência JWT, não um segredo
 GAME_TOKEN_TTL_S = 3600
@@ -40,7 +40,7 @@ def is_valid_redirect_uri(uri: str) -> bool:
     return parts.scheme == "http" and parts.hostname in {"localhost", "127.0.0.1"}
 
 
-async def login_game(session: AsyncSession, game_id: uuid.UUID, user: User | None) -> Game | None:
+async def login_game(session: Store, game_id: uuid.UUID, user: User | None) -> Game | None:
     """Jogo publicado (ou do próprio estúdio, para testar antes de publicar)."""
     game = await session.get(Game, game_id)
     if game is None:
@@ -54,20 +54,22 @@ async def login_game(session: AsyncSession, game_id: uuid.UUID, user: User | Non
     return None
 
 
-async def find_grant(session: AsyncSession, user: User, game: Game) -> GameLoginGrant | None:
-    return await session.scalar(
-        select(GameLoginGrant).where(
-            GameLoginGrant.user_id == user.id, GameLoginGrant.game_id == game.id
-        )
-    )
+async def find_grant(session: Store, user: User, game: Game) -> GameLoginGrant | None:
+    return await session.query(GameLoginGrant).eq(user_id=user.id, game_id=game.id).first()
 
 
-async def ensure_grant(session: AsyncSession, user: User, game: Game) -> GameLoginGrant:
+async def ensure_grant(session: Store, user: User, game: Game) -> GameLoginGrant:
+    """Autorização do jogador para este jogo, criada (e gravada) se ainda não existir."""
     grant = await find_grant(session, user, game)
     if grant is None:
         grant = GameLoginGrant(id=uuid.uuid4(), user_id=user.id, game_id=game.id)
         session.add(grant)
-        await session.flush()
+        try:
+            await session.commit()
+        except UniqueViolation:  # outro pedido simultâneo criou-a primeiro
+            session.rollback()
+            grant = await find_grant(session, user, game)
+            assert grant is not None
     return grant
 
 
@@ -88,7 +90,7 @@ def with_query(uri: str, **params: str | None) -> str:
 
 
 async def create_code(
-    session: AsyncSession, user: User, game: Game, redirect_uri: str, code_challenge: str
+    session: Store, user: User, game: Game, redirect_uri: str, code_challenge: str
 ) -> str:
     code = secrets.token_urlsafe(32)
     session.add(
@@ -105,23 +107,30 @@ async def create_code(
 
 
 async def redeem_code(
-    session: AsyncSession, *, code: str, client_id: uuid.UUID, redirect_uri: str, verifier: str
-) -> OAuthCode | None:
-    """Código válido, por usar, do mesmo jogo e redirect, e com o verifier certo. Uso único."""
-    row = await session.scalar(
-        select(OAuthCode).where(OAuthCode.code_hash == _hash(code)).with_for_update()
-    )
-    if (
-        row is None
-        or row.used_at is not None
-        or row.expires_at <= datetime.now(UTC)
-        or row.game_id != client_id
-        or row.redirect_uri != redirect_uri
-        or not secrets.compare_digest(row.code_challenge, s256(verifier))
-    ):
-        return None
-    row.used_at = datetime.now(UTC)
-    return row
+    session: Store, *, code: str, client_id: uuid.UUID, redirect_uri: str, verifier: str
+) -> OAuthCode | Literal["suspended"] | None:
+    """Código válido, por usar, do mesmo jogo e redirect, e com o verifier certo. Uso único:
+    marcado como usado numa transação. Com o login do jogo suspenso, o código não é gasto."""
+    code_hash = _hash(code)
+
+    async def redeem(tx: Store) -> OAuthCode | Literal["suspended"] | None:
+        row = await tx.query(OAuthCode).eq(code_hash=code_hash).first()
+        if (
+            row is None
+            or row.used_at is not None
+            or row.expires_at <= datetime.now(UTC)
+            or row.game_id != client_id
+            or row.redirect_uri != redirect_uri
+            or not secrets.compare_digest(row.code_challenge, s256(verifier))
+        ):
+            return None
+        game = await tx.get(Game, row.game_id)
+        if game is not None and game.login_suspended_at is not None:
+            return "suspended"
+        row.used_at = datetime.now(UTC)
+        return row
+
+    return await run_transaction(session.client, redeem)
 
 
 def issue_token(settings: Settings, grant: GameLoginGrant) -> str:

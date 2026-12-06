@@ -1,4 +1,4 @@
-"""API na Vercel: URL do Neon, cron das sessões abandonadas e IP do cliente por cabeçalho."""
+"""API na Vercel: configuração do Firebase, cron das sessões abandonadas e IP do cliente."""
 
 from collections.abc import Iterator
 
@@ -8,31 +8,28 @@ from starlette.requests import Request
 
 from app.core.audit import client_ip
 from app.core.config import Settings, get_settings
+from app.db.store import make_client
 from tests.factories import create_game
 from tests.test_sessions import _get, _rewind_start, _start
 
 
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        (
-            "postgres://u:p@ep-x-pooler.neon.tech/db?sslmode=require&channel_binding=require",
-            "postgresql+asyncpg://u:p@ep-x-pooler.neon.tech/db?ssl=require",
-        ),
-        ("postgresql://u:p@h/db", "postgresql+asyncpg://u:p@h/db"),
-        ("postgresql+asyncpg://u:p@h/db", "postgresql+asyncpg://u:p@h/db"),
-    ],
-)
-def test_database_url_from_neon_is_normalized(raw: str, expected: str) -> None:
-    assert Settings(database_url=raw).database_url == expected
+def test_firebase_settings_from_vercel_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FIREBASE_PROJECT_ID", "loengo-prod")
+    monkeypatch.setenv("FIREBASE_SERVICE_ACCOUNT", '{"private_key": "segredo-123"}')
+    monkeypatch.delenv("LOENGO_FIREBASE_PROJECT_ID", raising=False)
+    monkeypatch.delenv("LOENGO_FIRESTORE_EMULATOR_HOST", raising=False)
+    settings = Settings(_env_file=None, env="dev")
+    assert settings.firebase_project_id == "loengo-prod"
+    assert settings.firebase_service_account is not None
+    assert "segredo-123" not in repr(settings)  # o JSON da conta de serviço é secreto
 
 
-def test_neon_database_url_env_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("LOENGO_DATABASE_URL", raising=False)
-    monkeypatch.setenv("DATABASE_URL", "postgres://u:p@neon.tech/db?sslmode=require")
-    assert (
-        Settings(_env_file=None).database_url == "postgresql+asyncpg://u:p@neon.tech/db?ssl=require"
+def test_emulator_is_refused_in_prod() -> None:
+    settings = get_settings().model_copy(
+        update={"env": "prod", "firestore_emulator_host": "localhost:8085"}
     )
+    with pytest.raises(RuntimeError, match="FIRESTORE_EMULATOR_HOST"):
+        make_client(settings)
 
 
 @pytest.fixture

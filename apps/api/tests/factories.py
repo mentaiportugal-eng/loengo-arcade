@@ -7,7 +7,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi.testclient import TestClient
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.security import hash_password
@@ -22,7 +21,7 @@ from app.db.enums import (
     UserRole,
 )
 from app.db.models import Game, GameBuild, PlatformRelease, Studio, User
-from app.db.session import get_sessionmaker
+from app.db.store import Store, get_client
 from app.modules.builds.desktop_publish import build_manifest, register_desktop_build
 from app.modules.builds.web_publish import PublishedFile
 
@@ -33,23 +32,24 @@ DESKTOP_FILES = [
 ]
 
 
-def run_db[T](fn: Callable[[AsyncSession], Awaitable[T]]) -> T:
+def run_db[T](fn: Callable[[Store], Awaitable[T]]) -> T:
+    """Corre `fn` com um Store novo e grava o que ficou pendente (como um commit)."""
+
     async def runner() -> T:
-        async with get_sessionmaker()() as session:
-            result = await fn(session)
-            await session.commit()
-            return result
+        store = Store(get_client())
+        result = await fn(store)
+        await store.commit()
+        return result
 
     return asyncio.run(runner())
 
 
 def create_user(email: str = "owner@example.ao", role: UserRole = UserRole.DEVELOPER) -> uuid.UUID:
-    async def go(s: AsyncSession) -> uuid.UUID:
+    async def go(s: Store) -> uuid.UUID:
         user = User(
             email=email, password_hash=hash_password(PASSWORD), display_name="Owner", role=role
         )
         s.add(user)
-        await s.flush()
         return user.id
 
     return run_db(go)
@@ -72,7 +72,7 @@ def create_game(
 ) -> dict[str, uuid.UUID]:
     """Cria estúdio (se preciso), jogo e releases. Devolve ids úteis."""
 
-    async def go(s: AsyncSession) -> dict[str, uuid.UUID]:
+    async def go(s: Store) -> dict[str, uuid.UUID]:
         owner = User(
             email=f"{slug}-owner@example.ao",
             password_hash="x",
@@ -80,10 +80,8 @@ def create_game(
             role=UserRole.DEVELOPER,
         )
         s.add(owner)
-        await s.flush()
         studio = Studio(name=f"Studio {slug}", slug=f"studio-{slug}", owner_id=owner.id)
         s.add(studio)
-        await s.flush()
         game = Game(
             studio_id=studio.id,
             slug=slug,
@@ -93,7 +91,6 @@ def create_game(
             published_at=datetime.now(UTC) if status == GameStatus.PUBLISHED else None,
         )
         s.add(game)
-        await s.flush()
         ids: dict[str, uuid.UUID] = {"game": game.id}
 
         if web:
@@ -104,7 +101,6 @@ def create_game(
                 status=ReleaseStatus.ACTIVE,
             )
             s.add(release)
-            await s.flush()
             build = GameBuild(
                 release_id=release.id,
                 version="1.0.0",
@@ -113,7 +109,6 @@ def create_game(
                 review_status=ReviewStatus.APPROVED if web_approved else ReviewStatus.PENDING,
             )
             s.add(build)
-            await s.flush()
             release.current_build_id = build.id
             ids["web_release"] = release.id
             ids["web_build"] = build.id
@@ -127,7 +122,6 @@ def create_game(
                 status=ReleaseStatus.ACTIVE,
             )
             s.add(release)
-            await s.flush()
             ids["web_release"] = release.id
 
         for os_, url in ((OperatingSystem.ANDROID, android_url), (OperatingSystem.IOS, ios_url)):
@@ -140,7 +134,6 @@ def create_game(
                     status=ReleaseStatus.ACTIVE,
                 )
                 s.add(release)
-                await s.flush()
                 ids[f"{os_.value}_release"] = release.id
 
         if desktop_os:
@@ -152,7 +145,6 @@ def create_game(
                 status=ReleaseStatus.ACTIVE,
             )
             s.add(release)
-            await s.flush()
             ids["desktop_release"] = release.id
             if desktop_build:
                 build_id = uuid.uuid4()

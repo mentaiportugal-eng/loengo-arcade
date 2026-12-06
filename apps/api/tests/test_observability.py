@@ -1,4 +1,4 @@
-"""Sentry/OpenTelemetry: desligados por omissão, sem PII, e com spans de HTTP e SQL."""
+"""Sentry/OpenTelemetry: desligados por omissão, sem PII, e com spans de HTTP."""
 
 import json
 import logging
@@ -9,7 +9,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
-from sqlalchemy import text
 
 from app.core import observability
 from app.core.config import Settings, get_settings
@@ -67,17 +66,11 @@ def exporter() -> Iterator[InMemorySpanExporter]:
     observability._otel_ready = False
 
 
-def test_otel_traces_http_requests_and_sql(exporter: InMemorySpanExporter) -> None:
+def test_otel_traces_http_requests(exporter: InMemorySpanExporter) -> None:
     app = FastAPI()
 
     @app.get("/ping")
     async def ping() -> dict[str, str | None]:
-        from app.db.session import get_engine
-
-        engine = get_engine()  # criado DEPOIS da instrumentação
-        async with engine.connect() as conn:
-            await conn.execute(text("SELECT 1"))
-        await engine.dispose()
         return {"trace_id": observability.current_trace_id()}
 
     @app.get("/health")
@@ -92,7 +85,6 @@ def test_otel_traces_http_requests_and_sql(exporter: InMemorySpanExporter) -> No
     spans = exporter.get_finished_spans()
     names = {s.name for s in spans}
     assert "GET /ping" in names
-    assert any(s.attributes and s.attributes.get("db.statement") == "SELECT 1" for s in spans)
     assert not any("/health" in s.name for s in spans)  # excluído
     assert trace_id and all(format(s.context.trace_id, "032x") == trace_id for s in spans)
     assert spans[0].resource.attributes["service.name"] == "loengo-api"

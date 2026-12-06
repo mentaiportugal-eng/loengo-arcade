@@ -16,20 +16,21 @@ preciso está em `infra/prod/`.
        API_DOMAIN ────────┘   │   └──────── PREVIEW_DOMAIN (builds por aprovar)
        STORAGE_DOMAIN ────────┘
                               │ rede interna (sem portas expostas)
-   ┌─────────┬─────────┬──────┴───┬──────────┬──────────┬─────────┐
-   │ api     │ worker  │ preview  │ postgres │ seaweedfs│ clamav  │ redis
-   └─────────┴─────────┴──────────┴──────────┴──────────┴─────────┘
-   (api, worker e preview usam a mesma imagem; "migrate" corre antes da api)
+   ┌─────────┬─────────┬──────┴───┬──────────┬─────────┐
+   │ api     │ worker  │ preview  │ seaweedfs│ clamav  │ redis
+   └────┬────┴────┬────┴────┬─────┴──────────┴─────────┘
+        └─────────┴─────────┴──── Firestore (Google Cloud, fora do servidor)
+   (api, worker e preview usam a mesma imagem)
 ```
 
 | Serviço | Função |
 |---|---|
 | `edge` | Caddy: HTTPS, app web estática, proxy para API, storage, preview e jogos |
-| `migrate` | `alembic upgrade head` em cada arranque; a API só arranca se correr bem |
 | `api` | FastAPI (`--workers` configurável) |
 | `worker` | Processa uploads de criadores: antivírus, validação, publicação |
 | `preview` | Pré-visualização de builds web por aprovar (origem isolada, sem rotas da API) |
-| `postgres` · `redis` · `seaweedfs` · `clamav` | Dados, rate limiting, ficheiros, antivírus |
+| `redis` · `seaweedfs` · `clamav` | Rate limiting, ficheiros, antivírus |
+| Firestore (Firebase) | Dados (contas, catálogo, bibliotecas, sessões, compras); ver [Firestore](#firestore-base-de-dados) |
 
 ## Requisitos
 
@@ -64,7 +65,7 @@ Todos os registos apontam (A/AAAA) para o IP do servidor:
 git clone <repositório> loengo && cd loengo/infra/prod
 
 ./scripts/init.sh        # cria .env (segredos aleatórios), chave de assinatura e config do storage
-nano .env                # domínios e ACME_EMAIL
+nano .env                # domínios, ACME_EMAIL e o Firebase (ver "Firestore" abaixo)
 
 docker compose up -d --build
 docker compose ps        # o clamav demora alguns minutos no primeiro arranque (assinaturas)
@@ -82,7 +83,61 @@ O `init.sh`:
 | Ficheiro | Porquê |
 |---|---|
 | `infra/prod/secrets/manifest-signing.pem` | Sem ela não se publicam builds desktop que os launchers já instalados aceitem. |
-| `infra/prod/.env` | Palavras-passe da base de dados, do storage e o segredo JWT. |
+| `infra/prod/.env` | Conta de serviço do Firebase, palavras-passe do storage e o segredo JWT. |
+
+## Firestore (base de dados)
+
+Os dados da plataforma estão no Firestore (modo nativo). A API acede-lhe com uma conta de
+serviço; os clientes (web, launcher) nunca falam com o Firestore diretamente, e as regras
+(`firestore.rules`) recusam todo o acesso que não venha da API.
+
+1. Em <https://console.firebase.google.com>: **Adicionar projeto** (o plano Spark, grátis,
+   chega para começar; não pede cartão).
+2. **Firestore Database → Criar base de dados**, modo de produção. A localização não se pode
+   mudar depois: `africa-south1` (Joanesburgo) é a mais próxima de Angola.
+3. Regras e índices compostos (a partir da raiz do repositório):
+
+   ```bash
+   npx firebase-tools login
+   npx firebase-tools deploy --only firestore --project <id-do-projeto>
+   ```
+
+   Sem os índices de `firestore.indexes.json`, algumas consultas falham em produção com
+   `FAILED_PRECONDITION` (o emulador não os exige). Ao acrescentar uma consulta com igualdade
+   num campo e ordem/intervalo noutro, acrescentar o índice lá.
+4. **Definições do projeto → Contas de serviço → Gerar nova chave privada**. O JSON é um
+   segredo: vai para `FIREBASE_SERVICE_ACCOUNT` (servidor: `infra/prod/.env`, numa só linha;
+   Vercel: variável de ambiente sensível). `FIREBASE_PROJECT_ID` é o id do projeto.
+
+Unicidade (emails, slugs, uma compra pendente por jogo…) é garantida pela coleção `_unique`:
+cada chave única ocupa um documento criado na mesma escrita atómica do documento que a usa.
+
+**Backups:** as exportações geridas (`gcloud firestore export`) e os backups agendados exigem
+o plano Blaze. No plano Spark não há backup automático dos dados.
+
+**Desenvolvimento:** `pnpm infra:up` arranca o emulador do Firestore (porta 8085, dados só em
+memória) e `LOENGO_FIRESTORE_EMULATOR_HOST=localhost:8085` liga a API a ele. Os testes usam o
+mesmo emulador (`pnpm api:test`).
+
+## API na Vercel
+
+A API também corre como função da Vercel (projeto com **Root Directory** `apps/api`; a
+configuração está em `apps/api/vercel.json`). O worker de uploads, o antivírus e o storage S3
+não correm na Vercel: sem eles, os uploads de builds pelos criadores ficam indisponíveis.
+
+| Variável | Valor |
+|---|---|
+| `LOENGO_ENV` | `prod` |
+| `LOENGO_JWT_SECRET` | segredo forte (sensível) |
+| `FIREBASE_PROJECT_ID` · `FIREBASE_SERVICE_ACCOUNT` | ver [Firestore](#firestore-base-de-dados) |
+| `CRON_SECRET` | segredo (sensível); a Vercel envia-o ao cron das sessões abandonadas |
+| `LOENGO_SESSION_REAPER_ENABLED` | `false` (o cron `/internal/cron/reap-sessions` faz esse trabalho) |
+| `LOENGO_RATE_LIMIT_BACKEND` | `memory` (sem Redis) |
+| `LOENGO_CLIENT_IP_HEADER` | `x-real-ip` |
+| `LOENGO_CORS_ORIGINS` · `LOENGO_PUBLIC_API_URL` | origem da app web |
+
+Sem domínio próprio, a app web (`loengo-web.vercel.app`) reencaminha `/v1/*` para a API
+(`apps/web/vercel.json`), por isso o cookie de sessão fica na mesma origem.
 
 ## Web na Vercel (opcional)
 
@@ -174,7 +229,8 @@ e publica um release ainda assinado com a antiga. Só depois muda `UPDATE_SIGNIN
 
 ## Mudança de nome: AnharaArcade → Loengo
 
-Só interessa a servidores instalados antes da mudança de nome. Mudaram: o projeto Compose
+Só interessa a servidores instalados antes da mudança de nome (e antes da passagem para o
+Firestore: os passos abaixo assumem a versão antiga, com Postgres). Mudaram: o projeto Compose
 (`anhara-prod` → `loengo-prod`, logo volumes novos e vazios), o utilizador e a base de dados
 Postgres (`loengo`), os buckets (`loengo-play`, `loengo-builds`, `loengo-uploads`), o prefixo das
 variáveis da API (`LOENGO_*`) e os contextos HMAC (tokens de preview/jogo e sessões em curso
@@ -199,8 +255,9 @@ cd loengo && git pull
 cd infra/prod && docker compose up -d --build
 ```
 
-As migrações correm automaticamente antes da nova API arrancar. Se uma migração falhar, a
-versão anterior da API continua a servir pedidos e o erro aparece em `docker compose logs migrate`.
+Não há migrações: o Firestore não tem esquema. Campos novos têm valor por omissão no modelo
+(`app/db/models`), por isso documentos antigos continuam a ler-se. Se a versão nova precisar de
+um índice composto novo, fazer o deploy de `firestore.indexes.json` **antes** de atualizar.
 
 ## Backups e reposição
 
@@ -210,21 +267,11 @@ versão anterior da API continua a servir pedidos e o erro aparece em `docker co
 #   15 3 * * *  cd /opt/loengo/infra/prod && ./scripts/backup.sh /srv/backups >> /var/log/loengo-backup.log 2>&1
 ```
 
-O script:
-- faz o dump da base de dados (`pg_dump --format=custom`);
+O script (os dados do Firestore ficam de fora; ver [Firestore](#firestore-base-de-dados)):
 - arquiva o volume do storage, com uma pausa de segundos no SeaweedFS para a cópia ficar consistente;
 - apaga backups com mais de 14 dias.
 
 Os ficheiros ficam só legíveis pelo dono. **Copia-os para fora do servidor.**
-
-Para repor a base de dados:
-
-```bash
-docker compose stop api worker preview
-docker compose exec -T postgres sh -c 'dropdb -U loengo loengo && createdb -U loengo loengo'
-docker compose exec -T postgres pg_restore -U loengo -d loengo --no-owner < loengo-db-<data>.dump
-docker compose up -d
-```
 
 Para repor o storage:
 
@@ -308,11 +355,10 @@ peça pode ser substituída por um serviço gerido sem alterar código:
 
 | Componente | Alternativa gerida | Variáveis |
 |---|---|---|
-| Postgres | Postgres gerido | `LOENGO_DATABASE_URL` |
 | SeaweedFS | S3 / Cloudflare R2 / Backblaze B2 | `LOENGO_S3_ENDPOINT_URL`, `LOENGO_S3_PUBLIC_ENDPOINT_URL` e chaves; CORS do bucket = `https://WEB_DOMAIN`; o bucket de jogos com leitura pública através de um CDN |
 | Redis | Redis gerido | `LOENGO_REDIS_URL` |
-| API | Várias réplicas atrás de um balanceador | o estado partilhado já está na BD/Redis |
-| Worker | Várias réplicas | a fila usa `SKIP LOCKED`, por isso um upload nunca é processado duas vezes |
+| API | Várias réplicas atrás de um balanceador | o estado partilhado já está no Firestore/Redis |
+| Worker | Várias réplicas | cada upload é reclamado numa transação do Firestore, por isso nunca é processado duas vezes |
 
 ## Testar a stack de produção localmente
 

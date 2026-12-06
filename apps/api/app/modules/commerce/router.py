@@ -12,7 +12,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 
 from app.api.deps import AppSettings, CurrentUser, DbSession
 from app.core.payments import (
@@ -25,6 +24,7 @@ from app.core.payments import (
 from app.core.ratelimit import limit
 from app.db.enums import GameStatus, OrderStatus
 from app.db.models import Game, Order
+from app.db.store import UniqueViolation
 from app.modules.commerce.service import (
     callback_signature,
     callback_url,
@@ -77,7 +77,7 @@ def _out(order: Order, game: Game) -> OrderOut:
     operation_id="createOrder",
     responses={
         404: {"description": "game_not_found"},
-        409: {"description": "already_owned | game_is_free"},
+        409: {"description": "already_owned | game_is_free | order_pending"},
         422: {"description": "invalid_mobile"},
         429: {"description": "rate_limited"},
         502: {"description": "payment_request_rejected | provider_auth_failed"},
@@ -95,10 +95,8 @@ async def create_order(
     request: Request,
 ) -> OrderOut:
     """Idempotente por jogo: se já houver uma compra pendente, devolve-a."""
-    game = await session.scalar(
-        select(Game).where(Game.id == game_id, Game.status == GameStatus.PUBLISHED)
-    )
-    if game is None:
+    game = await session.get(Game, game_id)
+    if game is None or game.status != GameStatus.PUBLISHED:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="game_not_found")
     if not game.is_paid:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="game_is_free")
@@ -110,13 +108,15 @@ async def create_order(
     if provider is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail="payments_unavailable")
 
-    pending_id = await session.scalar(
-        select(Order.id).where(
-            Order.user_id == user.id, Order.game_id == game.id, Order.status == OrderStatus.PENDING
-        )
+    pending_order = (
+        await session.query(Order)
+        .eq(user_id=user.id, game_id=game.id, status=OrderStatus.PENDING)
+        .first()
     )
-    if pending_id is not None:
-        pending = await refresh_order(session, settings, provider, pending_id, request, force=True)
+    if pending_order is not None:
+        pending = await refresh_order(
+            session, settings, provider, pending_order.id, request, force=True
+        )
         if pending is not None and pending.status == OrderStatus.PENDING:
             return _out(pending, game)
         if await owns_game(session, user, game):
@@ -132,7 +132,11 @@ async def create_order(
         mobile_masked=mask_mobile(mobile),
     )
     session.add(order)
-    await session.commit()  # reserva a "compra pendente" (índice único) antes de cobrar
+    try:
+        await session.commit()  # reserva a "compra pendente" (chave única) antes de cobrar
+    except UniqueViolation:  # outro pedido simultâneo criou-a primeiro
+        session.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="order_pending") from None
 
     try:
         order.provider_tx_id = await provider.create_payment(
@@ -158,14 +162,15 @@ async def create_order(
 
 @router.get("/v1/orders", operation_id="listMyOrders")
 async def list_orders(user: CurrentUser, session: DbSession) -> list[OrderOut]:
-    rows = await session.execute(
-        select(Order, Game)
-        .join(Game, Game.id == Order.game_id)
-        .where(Order.user_id == user.id)
-        .order_by(Order.created_at.desc())
+    orders = (
+        await session.query(Order)
+        .eq(user_id=user.id)
+        .order_by("created_at", desc=True)
         .limit(50)
+        .all()
     )
-    return [_out(order, game) for order, game in rows]
+    games = await session.get_many(Game, {o.game_id for o in orders})
+    return [_out(order, games[order.game_id]) for order in orders if order.game_id in games]
 
 
 @router.get(
@@ -182,8 +187,8 @@ async def get_order(
     request: Request,
 ) -> OrderOut:
     """Estado da compra; enquanto pendente, consulta o fornecedor (a UI faz polling)."""
-    owner = await session.scalar(select(Order.user_id).where(Order.id == order_id))
-    if owner is None or owner != user.id:
+    existing = await session.get(Order, order_id)
+    if existing is None or existing.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="order_not_found")
     order = await refresh_order(session, settings, provider, order_id, request)
     assert order is not None

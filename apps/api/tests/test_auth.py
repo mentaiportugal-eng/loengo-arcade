@@ -1,10 +1,9 @@
 from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
-from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import RefreshToken
+from app.db.store import Store
 from tests.factories import PASSWORD, auth_header, register, run_db
 
 
@@ -105,12 +104,9 @@ def test_refresh_reuse_after_grace_revokes_all_tokens(api: TestClient) -> None:
     old = tokens["refresh_token"]
     new = api.post("/v1/auth/refresh", json={"refresh_token": old}).json()["refresh_token"]
 
-    async def age_revocation(s: AsyncSession) -> None:
-        await s.execute(
-            update(RefreshToken)
-            .where(RefreshToken.revoked_at.is_not(None))
-            .values(revoked_at=datetime.now(UTC) - timedelta(minutes=5))
-        )
+    async def age_revocation(s: Store) -> None:
+        for token in await s.query(RefreshToken).where("revoked_at", "!=", None).all():
+            token.revoked_at = datetime.now(UTC) - timedelta(minutes=5)
 
     run_db(age_revocation)
 
@@ -122,10 +118,9 @@ def test_refresh_reuse_after_grace_revokes_all_tokens(api: TestClient) -> None:
 def test_expired_refresh_token_is_rejected(api: TestClient) -> None:
     tokens = register(api, "exp@example.ao", client="desktop")
 
-    async def expire(s: AsyncSession) -> None:
-        await s.execute(
-            update(RefreshToken).values(expires_at=datetime.now(UTC) - timedelta(seconds=1))
-        )
+    async def expire(s: Store) -> None:
+        for token in await s.query(RefreshToken).all():
+            token.expires_at = datetime.now(UTC) - timedelta(seconds=1)
 
     run_db(expire)
     response = api.post("/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]})
@@ -147,9 +142,8 @@ def test_logout_revokes_refresh_token(api: TestClient) -> None:
     again = api.post("/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]})
     assert again.status_code == 401
 
-    async def all_revoked(s: AsyncSession) -> bool:
-        rows = await s.scalars(select(RefreshToken.revoked_at))
-        return all(r is not None for r in rows)
+    async def all_revoked(s: Store) -> bool:
+        return all(t.revoked_at is not None for t in await s.query(RefreshToken).all())
 
     assert run_db(all_revoked)
 

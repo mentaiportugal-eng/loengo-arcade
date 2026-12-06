@@ -3,7 +3,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request, status
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select
 
 from app.api.deps import AppSettings, CurrentUser, DbSession, OptionalUser
 from app.core.play_access import paid_play_url
@@ -101,17 +100,16 @@ async def redirect_to_store(
 ) -> RedirectResponse:
     """Regista o clique e redireciona para a loja (Play Store / App Store / URL externo)
     ou para o site do estúdio (jogos web alojados fora)."""
-    release = await session.scalar(
-        select(PlatformRelease)
-        .join(Game, Game.id == PlatformRelease.game_id)
-        .where(
-            PlatformRelease.id == release_id,
-            PlatformRelease.platform.in_((Platform.MOBILE, Platform.WEB)),
-            PlatformRelease.status == ReleaseStatus.ACTIVE,
-            Game.status == GameStatus.PUBLISHED,
-        )
-    )
-    if release is None or release.store_url is None:
+    release = await session.get(PlatformRelease, release_id)
+    game = await session.get(Game, release.game_id) if release else None
+    if (
+        release is None
+        or game is None
+        or release.platform not in (Platform.MOBILE, Platform.WEB)
+        or release.status != ReleaseStatus.ACTIVE
+        or game.status != GameStatus.PUBLISHED
+        or release.store_url is None
+    ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="release_not_found")
 
     session.add(

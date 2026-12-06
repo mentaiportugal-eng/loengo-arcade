@@ -1,4 +1,4 @@
-"""Importa todos os modelos para registar as tabelas em Base.metadata (Alembic, testes)."""
+"""Documentos do Firestore (uma classe por coleção)."""
 
 from app.db.models.activity import LibraryEntry, OutboundClick, PlaySession
 from app.db.models.audit import AuditEvent

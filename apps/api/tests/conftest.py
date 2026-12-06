@@ -1,19 +1,20 @@
 """Fixtures de teste.
 
-Testes que precisam de base de dados usam o fixture `api` (ou `db`) e só correm com
-LOENGO_TEST_DATABASE_URL definido (CI, ou localmente com `pnpm infra:up`).
-Cada teste começa com as tabelas vazias.
+Testes que precisam de dados usam o fixture `api` (ou `db`) e só correm com o emulador do
+Firestore (LOENGO_TEST_FIRESTORE_EMULATOR_HOST, ex.: localhost:8085; `pnpm infra:up` ou CI).
+Cada teste começa com a base de dados vazia.
 """
 
-import asyncio
 import os
 import tempfile
+import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-TEST_DB_URL = os.environ.get("LOENGO_TEST_DATABASE_URL")
+EMULATOR = os.environ.get("LOENGO_TEST_FIRESTORE_EMULATOR_HOST")
+TEST_PROJECT = "loengo-test"
 # Chave de assinatura descartável, por execução de testes.
 TEST_SIGNING_KEY = Path(tempfile.mkdtemp(prefix="loengo-test-keys-")) / "signing.pem"
 
@@ -24,32 +25,28 @@ os.environ["LOENGO_MANIFEST_SIGNING_KEY_ID"] = "test-1"
 os.environ["LOENGO_REFRESH_COOKIE_SECURE"] = "false"  # TestClient usa http://testserver
 os.environ["LOENGO_SESSION_REAPER_ENABLED"] = "false"
 os.environ["LOENGO_RATE_LIMIT_BACKEND"] = "memory"
-if TEST_DB_URL:
-    os.environ["LOENGO_DATABASE_URL"] = TEST_DB_URL
+os.environ["LOENGO_FIREBASE_PROJECT_ID"] = TEST_PROJECT
+os.environ.pop("FIREBASE_SERVICE_ACCOUNT", None)
+if EMULATOR:
+    os.environ["LOENGO_FIRESTORE_EMULATOR_HOST"] = EMULATOR
 
-from alembic import command  # noqa: E402
-from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from sqlalchemy import text  # noqa: E402
 
 from app.core.object_store import get_object_store  # noqa: E402
 from app.core.ratelimit import MemoryLimiter, get_limiter  # noqa: E402
 from app.core.signing import generate_private_key_pem  # noqa: E402
-from app.db.base import Base  # noqa: E402
-from app.db.session import get_sessionmaker  # noqa: E402
 from app.main import create_app  # noqa: E402
 from tests.fakes import FakeObjectStore, FakeScanner  # noqa: E402
 
-API_DIR = Path(__file__).resolve().parents[1]
 generate_private_key_pem(TEST_SIGNING_KEY)
 
 
-def alembic_config(database_url: str) -> Config:
-    cfg = Config(str(API_DIR / "alembic.ini"))
-    cfg.set_main_option("script_location", str(API_DIR / "alembic"))
-    cfg.attributes["database_url"] = database_url
-    cfg.attributes["configure_logger"] = False
-    return cfg
+def clear_firestore() -> None:
+    """Apaga todos os documentos do emulador (API própria do emulador)."""
+    url = f"http://{EMULATOR}/emulator/v1/projects/{TEST_PROJECT}/databases/(default)/documents"
+    request = urllib.request.Request(url, method="DELETE")
+    with urllib.request.urlopen(request, timeout=10):  # noqa: S310
+        pass
 
 
 @pytest.fixture
@@ -57,20 +54,6 @@ def client() -> Iterator[TestClient]:
     """Cliente sem base de dados (health, CORS)."""
     with TestClient(create_app()) as c:
         yield c
-
-
-@pytest.fixture(scope="session")
-def migrated_db() -> None:
-    if not TEST_DB_URL:
-        pytest.skip("LOENGO_TEST_DATABASE_URL não definido")
-    command.upgrade(alembic_config(TEST_DB_URL), "head")
-
-
-async def _truncate_all() -> None:
-    tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
-    async with get_sessionmaker()() as session:
-        await session.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
-        await session.commit()
 
 
 @pytest.fixture(autouse=True)
@@ -81,8 +64,10 @@ def _reset_rate_limits() -> None:
 
 
 @pytest.fixture
-def db(migrated_db: None) -> Iterator[None]:
-    asyncio.run(_truncate_all())
+def db() -> Iterator[None]:
+    if not EMULATOR:
+        pytest.skip("LOENGO_TEST_FIRESTORE_EMULATOR_HOST não definido")
+    clear_firestore()
     yield
 
 

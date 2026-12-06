@@ -4,15 +4,14 @@ O feed mostra eventos de catálogo (jogo publicado, nova versão estável), nunc
 jogador fez: não há sistema de amigos/consentimento para expor atividade pessoal.
 """
 
-from collections.abc import Sequence
+import uuid
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import distinct, func, select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
-
 from app.db.enums import BuildChannel, GameStatus, ReviewStatus
+from app.db.loaders import load_releases, load_studios
 from app.db.models import Game, GameBuild, PlatformRelease, PlaySession, Studio
+from app.db.store import Store
 from app.modules.catalog.schemas import StudioRef
 from app.modules.catalog.service import to_summary
 from app.modules.hub.schemas import ActivityItem, HubOut, StudioOut, TrendingGame
@@ -26,68 +25,47 @@ def _studio_ref(studio: Studio) -> StudioRef:
     return StudioRef(name=studio.name, slug=studio.slug, verified=studio.verified)
 
 
-async def _published(session: AsyncSession, ids: Sequence[object]) -> dict[object, Game]:
-    if not ids:
-        return {}
-    games = await session.scalars(
-        select(Game)
-        .where(Game.id.in_(ids), Game.status == GameStatus.PUBLISHED)
-        .options(selectinload(Game.releases))
-    )
+async def _published_games(session: Store) -> dict[uuid.UUID, Game]:
+    """Todos os jogos publicados, com releases e estúdio (o catálogo é pequeno)."""
+    games = await session.query(Game).eq(status=GameStatus.PUBLISHED).all()
+    await load_releases(session, games)
+    await load_studios(session, games)
     return {g.id: g for g in games}
 
 
-async def build_hub(session: AsyncSession, now: datetime | None = None) -> HubOut:
+async def build_hub(session: Store, now: datetime | None = None) -> HubOut:
     since = (now or datetime.now(UTC)) - timedelta(days=WINDOW_DAYS)
+    games = await _published_games(session)
 
-    rows = (
-        await session.execute(
-            select(
-                PlaySession.game_id,
-                func.count().label("sessions"),
-                func.count(distinct(PlaySession.user_id)).label("players"),
-            )
-            .join(Game, Game.id == PlaySession.game_id)
-            .where(PlaySession.started_at >= since, Game.status == GameStatus.PUBLISHED)
-            .group_by(PlaySession.game_id)
-            .order_by(func.count().desc())
-            .limit(TRENDING_LIMIT)
-        )
-    ).all()
-    games = await _published(session, [r.game_id for r in rows])
+    recent = await session.query(PlaySession).where("started_at", ">=", since).all()
+    sessions = Counter(p.game_id for p in recent if p.game_id in games)
+    players: dict[uuid.UUID, set[uuid.UUID]] = {}
+    for play in recent:
+        if play.user_id is not None:
+            players.setdefault(play.game_id, set()).add(play.user_id)
     trending = [
-        TrendingGame(game=to_summary(games[r.game_id]), sessions=r.sessions, players=r.players)
-        for r in rows
-        if r.game_id in games
+        TrendingGame(
+            game=to_summary(games[game_id]), sessions=count, players=len(players.get(game_id, ()))
+        )
+        for game_id, count in sessions.most_common(TRENDING_LIMIT)
     ]
 
     # Destaque: o mais jogado da semana; sem atividade, o último publicado.
     featured = trending[0].game if trending else None
-    if featured is None:
-        newest = await session.scalar(
-            select(Game)
-            .where(Game.status == GameStatus.PUBLISHED)
-            .options(selectinload(Game.releases))
-            .order_by(Game.published_at.desc().nulls_last())
-            .limit(1)
-        )
-        featured = to_summary(newest) if newest else None
+    if featured is None and games:
+        oldest = datetime.min.replace(tzinfo=UTC)
+        newest = max(games.values(), key=lambda g: g.published_at or oldest)
+        featured = to_summary(newest)
 
     return HubOut(
         featured=featured,
         trending=trending,
-        activity=await _activity(session),
+        activity=await _activity(session, games),
         window_days=WINDOW_DAYS,
     )
 
 
-async def _activity(session: AsyncSession) -> list[ActivityItem]:
-    published = await session.scalars(
-        select(Game)
-        .where(Game.status == GameStatus.PUBLISHED, Game.published_at.is_not(None))
-        .order_by(Game.published_at.desc())
-        .limit(ACTIVITY_LIMIT)
-    )
+async def _activity(session: Store, games: dict[uuid.UUID, Game]) -> list[ActivityItem]:
     items = [
         ActivityItem(
             kind="game_published",
@@ -96,24 +74,22 @@ async def _activity(session: AsyncSession) -> list[ActivityItem]:
             game_title=g.title,
             studio=_studio_ref(g.studio),
         )
-        for g in published
+        for g in games.values()
         if g.published_at is not None
     ]
-    releases = await session.execute(
-        select(GameBuild, PlatformRelease, Game)
-        .join(PlatformRelease, PlatformRelease.id == GameBuild.release_id)
-        .join(Game, Game.id == PlatformRelease.game_id)
-        .where(
-            Game.status == GameStatus.PUBLISHED,
-            GameBuild.review_status == ReviewStatus.APPROVED,
-            GameBuild.channel == BuildChannel.STABLE,
-            GameBuild.published_at.is_not(None),
-        )
-        .order_by(GameBuild.published_at.desc())
-        .limit(ACTIVITY_LIMIT)
+    releases = {r.id: r for g in games.values() for r in g.releases}
+    builds = (
+        await session.query(GameBuild)
+        .eq(review_status=ReviewStatus.APPROVED, channel=BuildChannel.STABLE)
+        .order_by("published_at", desc=True)
+        .limit(ACTIVITY_LIMIT * 4)
+        .all()
     )
-    for build, release, game in releases:
-        assert build.published_at is not None
+    for build in builds:
+        release: PlatformRelease | None = releases.get(build.release_id)
+        if release is None or build.published_at is None:
+            continue
+        game = games[release.game_id]
         items.append(
             ActivityItem(
                 kind="build_released",
@@ -129,15 +105,12 @@ async def _activity(session: AsyncSession) -> list[ActivityItem]:
     return items[:ACTIVITY_LIMIT]
 
 
-async def list_studios(session: AsyncSession) -> list[StudioOut]:
-    rows = await session.execute(
-        select(Studio, func.count(Game.id))
-        .join(Game, Game.studio_id == Studio.id)
-        .where(Game.status == GameStatus.PUBLISHED)
-        .group_by(Studio.id)
-        .order_by(Studio.verified.desc(), func.count(Game.id).desc(), Studio.name)
-    )
+async def list_studios(session: Store) -> list[StudioOut]:
+    games = await session.query(Game).eq(status=GameStatus.PUBLISHED).all()
+    counts = Counter(g.studio_id for g in games)
+    studios = await session.get_many(Studio, counts)
+    ordered = sorted(studios.values(), key=lambda s: (not s.verified, -counts[s.id], s.name))
     return [
-        StudioOut(name=s.name, slug=s.slug, verified=s.verified, game_count=count)
-        for s, count in rows
+        StudioOut(name=s.name, slug=s.slug, verified=s.verified, game_count=counts[s.id])
+        for s in ordered
     ]

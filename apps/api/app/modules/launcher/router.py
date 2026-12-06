@@ -10,7 +10,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 
 from app.api.deps import AppSettings, CurrentUser, DbSession
 from app.core.signing import envelope
@@ -53,30 +52,23 @@ class DownloadUrlsOut(BaseModel):
 
 
 async def _require_library(session: DbSession, user: User, game_id: uuid.UUID) -> LibraryEntry:
-    entry = await session.scalar(
-        select(LibraryEntry).where(LibraryEntry.user_id == user.id, LibraryEntry.game_id == game_id)
-    )
+    entry = await session.query(LibraryEntry).eq(user_id=user.id, game_id=game_id).first()
     if entry is None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="not_in_library")
     return entry
 
 
 async def _target(session: DbSession, user: User, release_id: uuid.UUID) -> ChannelPick:
-    row = (
-        await session.execute(
-            select(PlatformRelease, Game)
-            .join(Game, Game.id == PlatformRelease.game_id)
-            .where(
-                PlatformRelease.id == release_id,
-                PlatformRelease.platform == Platform.DESKTOP,
-                PlatformRelease.status == ReleaseStatus.ACTIVE,
-                Game.status == GameStatus.PUBLISHED,
-            )
-        )
-    ).first()
-    if row is None:
+    release = await session.get(PlatformRelease, release_id)
+    game = await session.get(Game, release.game_id) if release else None
+    if (
+        release is None
+        or game is None
+        or release.platform != Platform.DESKTOP
+        or release.status != ReleaseStatus.ACTIVE
+        or game.status != GameStatus.PUBLISHED
+    ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="release_not_found")
-    release, game = row
     entry = await _require_library(session, user, game.id)
 
     async def load(build_id: uuid.UUID | None) -> GameBuild | None:
@@ -149,21 +141,18 @@ async def get_download_urls(
     if len(body.paths) > MAX_URLS_PER_REQUEST:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="too_many_paths")
 
-    row = (
-        await session.execute(
-            select(GameBuild, Game)
-            .join(PlatformRelease, PlatformRelease.id == GameBuild.release_id)
-            .join(Game, Game.id == PlatformRelease.game_id)
-            .where(
-                GameBuild.id == build_id,
-                PlatformRelease.platform == Platform.DESKTOP,
-                Game.status == GameStatus.PUBLISHED,
-            )
-        )
-    ).first()
-    if row is None or not installable(row[0]):
+    build = await session.get(GameBuild, build_id)
+    release = await session.get(PlatformRelease, build.release_id) if build else None
+    game = await session.get(Game, release.game_id) if release else None
+    if (
+        build is None
+        or release is None
+        or game is None
+        or release.platform != Platform.DESKTOP
+        or game.status != GameStatus.PUBLISHED
+        or not installable(build)
+    ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="build_not_found")
-    build, game = row
     await _require_library(session, user, game.id)
 
     assert build.manifest is not None

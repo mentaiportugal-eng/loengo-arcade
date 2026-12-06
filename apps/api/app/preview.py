@@ -16,7 +16,6 @@ from typing import Annotated
 from botocore.exceptions import ClientError
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
 
 from app.api.deps import AppSettings, DbSession
 from app.core.config import get_settings
@@ -71,21 +70,17 @@ async def paid_play(
     grant = verify_play_token(settings, token)
     if grant is None:
         raise not_found
-    row = (
-        await session.execute(
-            select(GameBuild, Game)
-            .join(PlatformRelease, PlatformRelease.id == GameBuild.release_id)
-            .join(Game, Game.id == PlatformRelease.game_id)
-            .where(
-                GameBuild.id == grant.build_id,
-                PlatformRelease.platform == Platform.WEB,
-                GameBuild.review_status == ReviewStatus.APPROVED,
-            )
-        )
-    ).first()
-    if row is None:
+    build = await session.get(GameBuild, grant.build_id)
+    release = await session.get(PlatformRelease, build.release_id) if build else None
+    game = await session.get(Game, release.game_id) if release else None
+    if (
+        build is None
+        or release is None
+        or game is None
+        or release.platform != Platform.WEB
+        or build.review_status != ReviewStatus.APPROVED
+    ):
         raise not_found
-    build, game = row
     # O token só vale na origem do próprio jogo (isolamento entre jogos).
     host = (request.headers.get("host") or "").split(":")[0]
     if host.split(".")[0] != game.slug or build.manifest is None:

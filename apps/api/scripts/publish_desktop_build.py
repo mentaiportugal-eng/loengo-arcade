@@ -11,14 +11,12 @@ import sys
 import uuid
 from pathlib import Path
 
-from sqlalchemy import select
-
 from app.core.config import get_settings
 from app.core.signing import SigningKeyMissingError, get_signer
 from app.core.storage import ensure_bucket, get_s3_client
 from app.db.enums import CpuArch, OperatingSystem, Platform
 from app.db.models import Game, GameBuild
-from app.db.session import get_engine, get_sessionmaker
+from app.db.store import Store, get_client
 from app.modules.builds.desktop_publish import build_manifest, register_desktop_build
 from app.modules.builds.sources import BuildValidationError, open_build_source
 from app.modules.builds.web_publish import (
@@ -45,50 +43,50 @@ async def publish_desktop_build(
 ) -> GameBuild:
     settings = get_settings()
     signer = get_signer()  # falha cedo se não houver chave
-    async with get_sessionmaker()() as session:
-        game = await session.scalar(select(Game).where(Game.slug == slug))
-        if game is None:
-            raise SystemExit(f"game not found: {slug}")
-        release = await get_or_create_release(session, game, Platform.DESKTOP, os)
-        await ensure_version_available(session, release, version)
+    session = Store(get_client())
+    game = await session.query(Game).eq(slug=slug).first()
+    if game is None:
+        raise SystemExit(f"game not found: {slug}")
+    release = await get_or_create_release(session, game, Platform.DESKTOP, os)
+    await ensure_version_available(session, release, version)
 
-        client = get_s3_client()
-        ensure_bucket(client, settings.s3_bucket_builds)
-        build_id = uuid.uuid4()
-        with open_build_source(source_path) as source:
-            require_entry(source, executable)
-            files = upload_files(
-                source,
-                uploader=S3Uploader(client, settings.s3_bucket_builds),
-                slug=game.slug,
-                build_id=build_id,
-            )
-        manifest = build_manifest(
-            game_id=game.id,
+    client = get_s3_client()
+    ensure_bucket(client, settings.s3_bucket_builds)
+    build_id = uuid.uuid4()
+    with open_build_source(source_path) as source:
+        require_entry(source, executable)
+        files = upload_files(
+            source,
+            uploader=S3Uploader(client, settings.s3_bucket_builds),
+            slug=game.slug,
             build_id=build_id,
-            version=version,
-            os=os,
-            arch=arch,
-            executable=executable,
-            args=args or [],
-            working_dir=working_dir,
-            files=files,
-            min_launcher_version=settings.min_launcher_version,
         )
-        build = await register_desktop_build(
-            session,
-            settings,
-            signer,
-            release=release,
-            game=game,
-            build_id=build_id,
-            version=version,
-            arch=arch,
-            manifest=manifest,
-            activate=activate,
-        )
-        await session.commit()
-        return build
+    manifest = build_manifest(
+        game_id=game.id,
+        build_id=build_id,
+        version=version,
+        os=os,
+        arch=arch,
+        executable=executable,
+        args=args or [],
+        working_dir=working_dir,
+        files=files,
+        min_launcher_version=settings.min_launcher_version,
+    )
+    build = await register_desktop_build(
+        session,
+        settings,
+        signer,
+        release=release,
+        game=game,
+        build_id=build_id,
+        version=version,
+        arch=arch,
+        manifest=manifest,
+        activate=activate,
+    )
+    await session.commit()
+    return build
 
 
 def main() -> None:
@@ -128,8 +126,6 @@ def main() -> None:
             sys.exit(f"error: {exc}")
         except BuildExistsError:
             sys.exit(f"version {args.version} already exists for {args.game} ({args.os})")
-        finally:
-            await get_engine().dispose()
         print(f"published {args.game} {build.version} {args.os}/{args.arch} id={build.id}")
 
     asyncio.run(run())

@@ -27,9 +27,9 @@ Ver **[docs/deployment.md](docs/deployment.md)**: arquitetura, DNS, primeira ins
 
 ```
 apps/
-  api/        FastAPI + SQLAlchemy 2 + Alembic (Python, gerido com uv)
+  api/        FastAPI + Firestore (Python, gerido com uv)
     app/modules/   auth · catalog · hub · library · commerce · sessions · builds · launcher · creator · admin
-    app/worker/    processamento de uploads (fila em Postgres, ClamAV, publicação)
+    app/worker/    processamento de uploads (fila no Firestore, ClamAV, publicação)
     scripts/       seed_dev · publish_web_build · publish_desktop_build · gen_signing_key · export_openapi
     samples/       jogo web (Kianda Catch) e build Linux de teste (Kalunga Quest)
   web/        React + Vite + react-router (catálogo, jogar, biblioteca, conta, portal /dev, revisão /admin)
@@ -41,7 +41,7 @@ packages/
               (hub, estúdios, comunidade) + abstração de runtime web/desktop
 infra/
   prod/                compose de produção, Caddyfile, edge.Dockerfile, scripts (init, backup)
-  docker-compose.yml   Postgres 18 · Redis 8 · SeaweedFS (S3) · Caddy (CDN de jogos) · ClamAV
+  docker-compose.yml   Emulador do Firestore · Redis 8 · SeaweedFS (S3) · Caddy (CDN de jogos) · ClamAV
   caddy/Caddyfile      <slug>.play.localhost:8080 → bucket loengo-play
   keys/                Chave Ed25519 de dev que assina manifestos (gerada, nunca versionada)
 ```
@@ -58,9 +58,8 @@ infra/
 pnpm install
 uv --directory apps/api sync
 
-pnpm infra:up                                  # Postgres, Redis, SeaweedFS, Caddy
+pnpm infra:up                                  # Firestore (emulador), Redis, SeaweedFS, Caddy
 cp apps/api/.env.example apps/api/.env
-pnpm api:migrate                               # alembic upgrade head
 pnpm api:seed                                  # utilizador dev, 3 jogos, build web + build Linux assinada
 
 pnpm dev:api        # http://localhost:8000  (docs em /docs)
@@ -243,8 +242,8 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build   # TypeScript
 pnpm api:lint && pnpm api:test                            # Python
 ```
 
-Os testes da API que precisam de base de dados correm quando `LOENGO_TEST_DATABASE_URL`
-está definido (`pnpm api:test` usa a BD `loengo_test` do docker-compose).
+Os testes da API que precisam de dados correm quando `LOENGO_TEST_FIRESTORE_EMULATOR_HOST`
+está definido (`pnpm api:test` usa o emulador do Firestore do docker-compose, em `localhost:8085`).
 
 ## Fluxo de contrato API → TypeScript
 

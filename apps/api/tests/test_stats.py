@@ -11,19 +11,20 @@ def _owner_headers(api: TestClient, game_id: str) -> dict[str, str]:
     """Transfere o estúdio do jogo de teste para um utilizador com login."""
     import asyncio  # noqa: F401
 
-    from sqlalchemy import select, update
-    from sqlalchemy.ext.asyncio import AsyncSession
-
     from app.db.models import Game, Studio, User
+    from app.db.store import Store
     from tests.factories import run_db
 
     tokens = register(api, "owner-stats@example.ao")
 
-    async def go(s: AsyncSession) -> None:
-        user_id = await s.scalar(select(User.id).where(User.email == "owner-stats@example.ao"))
-        studio_id = await s.scalar(select(Game.studio_id).where(Game.id == game_id))
-        await s.execute(update(Studio).where(Studio.id == studio_id).values(owner_id=user_id))
-        await s.execute(update(User).where(User.id == user_id).values(role=UserRole.DEVELOPER))
+    async def go(s: Store) -> None:
+        user = await s.query(User).eq(email="owner-stats@example.ao").one()
+        game = await s.get(Game, game_id)
+        assert game is not None
+        studio = await s.get(Studio, game.studio_id)
+        assert studio is not None
+        studio.owner_id = user.id
+        user.role = UserRole.DEVELOPER
 
     run_db(go)
     return auth_header(tokens["access_token"])

@@ -13,9 +13,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import IO, TYPE_CHECKING, Protocol
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.core.config import Settings
 from app.core.paths import is_safe_relative_path
 from app.db.enums import (
@@ -27,6 +24,7 @@ from app.db.enums import (
     ScanStatus,
 )
 from app.db.models import Game, GameBuild, PlatformRelease
+from app.db.store import Store
 from app.modules.builds.sources import BuildSource, BuildValidationError
 
 if TYPE_CHECKING:
@@ -108,44 +106,35 @@ class BuildExistsError(Exception):
 
 
 async def get_or_create_release(
-    session: AsyncSession, game: Game, platform: Platform, os: OperatingSystem
+    session: Store, game: Game, platform: Platform, os: OperatingSystem
 ) -> PlatformRelease:
-    release = await session.scalar(
-        select(PlatformRelease).where(
-            PlatformRelease.game_id == game.id,
-            PlatformRelease.platform == platform,
-            PlatformRelease.os == os,
-        )
+    release = (
+        await session.query(PlatformRelease).eq(game_id=game.id, platform=platform, os=os).first()
     )
     if release is None:
         release = PlatformRelease(
             game_id=game.id, platform=platform, os=os, status=ReleaseStatus.ACTIVE
         )
         session.add(release)
-        await session.flush()
     return release
 
 
-async def get_or_create_web_release(session: AsyncSession, game: Game) -> PlatformRelease:
+async def get_or_create_web_release(session: Store, game: Game) -> PlatformRelease:
     return await get_or_create_release(session, game, Platform.WEB, OperatingSystem.ANY)
 
 
-async def ensure_version_available(
-    session: AsyncSession, release: PlatformRelease, version: str
-) -> None:
-    exists = await session.scalar(
-        select(GameBuild.id).where(
-            GameBuild.release_id == release.id,
-            GameBuild.version == version,
-            GameBuild.channel == BuildChannel.STABLE,
-        )
+async def ensure_version_available(session: Store, release: PlatformRelease, version: str) -> None:
+    exists = (
+        await session.query(GameBuild)
+        .eq(release_id=release.id, version=version, channel=BuildChannel.STABLE)
+        .exists()
     )
-    if exists is not None:
+    if exists:
         raise BuildExistsError(version)
 
 
 async def register_web_build(
-    session: AsyncSession,
+    session: Store,
     settings: Settings,
     *,
     release: PlatformRelease,
@@ -182,7 +171,6 @@ async def register_web_build(
         published_at=now if review_status == ReviewStatus.APPROVED else None,
     )
     session.add(build)
-    await session.flush()
     if activate:
         release.current_build_id = build.id
         release.status = ReleaseStatus.ACTIVE

@@ -12,7 +12,6 @@ from app.core.config import get_settings
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.core.observability import init_observability
 from app.core.public_cors import PublicCorsMiddleware
-from app.db.session import get_engine, get_sessionmaker
 from app.modules.admin.router import router as admin_router
 from app.modules.auth.router import router as auth_router
 from app.modules.catalog.router import router as catalog_router
@@ -36,7 +35,6 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     if settings.session_reaper_enabled:
         reaper = asyncio.create_task(
             run_reaper(
-                get_sessionmaker(),
                 timeout_s=settings.session_timeout_s,
                 every_s=settings.session_heartbeat_interval_s,
             )
@@ -48,7 +46,6 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             reaper.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await reaper
-        await get_engine().dispose()
 
 
 def create_app() -> FastAPI:

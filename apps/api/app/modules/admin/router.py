@@ -2,13 +2,12 @@
 
 import asyncio
 import uuid
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
-from sqlalchemy.orm import selectinload
 
 from app.api.deps import AppSettings, CurrentUser, DbSession
 from app.core.audit import record
@@ -23,6 +22,7 @@ from app.db.enums import (
     SessionEndReason,
     UserRole,
 )
+from app.db.loaders import load_releases
 from app.db.models import (
     AuditEvent,
     Game,
@@ -52,33 +52,35 @@ async def require_admin(user: CurrentUser) -> User:
 
 
 Admin = Annotated[User, Depends(require_admin)]
+
+
+async def _studio_and_owner(session: DbSession, game: Game) -> tuple[Studio, User]:
+    studio = await session.get(Studio, game.studio_id)
+    owner = await session.get(User, studio.owner_id) if studio else None
+    assert studio is not None and owner is not None
+    return studio, owner
+
+
 router = APIRouter(prefix="/v1/admin", tags=["admin"])
 
 
 @router.get("/review", operation_id="getReviewQueue")
 async def review_queue(_admin: Admin, session: DbSession, settings: AppSettings) -> ReviewQueueOut:
-    games = (
-        await session.execute(
-            select(Game, Studio, User)
-            .join(Studio, Studio.id == Game.studio_id)
-            .join(User, User.id == Studio.owner_id)
-            .where(Game.status == GameStatus.IN_REVIEW)
-            .options(selectinload(Game.releases))
-            .order_by(Game.updated_at)
-        )
-    ).all()
-    builds = (
-        await session.execute(
-            select(GameBuild, PlatformRelease, Game)
-            .join(PlatformRelease, PlatformRelease.id == GameBuild.release_id)
-            .join(Game, Game.id == PlatformRelease.game_id)
-            .where(
-                GameBuild.review_status == ReviewStatus.PENDING,
-                GameBuild.scan_status != ScanStatus.INFECTED,
-            )
-            .order_by(GameBuild.created_at)
-        )
-    ).all()
+    in_review = await session.query(Game).eq(status=GameStatus.IN_REVIEW).all()
+    in_review.sort(key=lambda g: g.updated_at)
+    await load_releases(session, in_review)
+    games = [(g, *await _studio_and_owner(session, g)) for g in in_review]
+    pending = await session.query(GameBuild).eq(review_status=ReviewStatus.PENDING).all()
+    pending = sorted(
+        (b for b in pending if b.scan_status != ScanStatus.INFECTED), key=lambda b: b.created_at
+    )
+    releases = await session.get_many(PlatformRelease, {b.release_id for b in pending})
+    owners = await session.get_many(Game, {r.game_id for r in releases.values()})
+    builds = [
+        (b, releases[b.release_id], owners[releases[b.release_id].game_id])
+        for b in pending
+        if b.release_id in releases and releases[b.release_id].game_id in owners
+    ]
     return ReviewQueueOut(
         games=[
             ReviewGameItem(
@@ -114,19 +116,11 @@ async def review_queue(_admin: Admin, session: DbSession, settings: AppSettings)
 async def review_game(
     game_id: uuid.UUID, body: ReviewIn, admin: Admin, session: DbSession, request: Request
 ) -> ReviewGameItem:
-    row = (
-        await session.execute(
-            select(Game, Studio, User)
-            .join(Studio, Studio.id == Game.studio_id)
-            .join(User, User.id == Studio.owner_id)
-            .where(Game.id == game_id)
-            .options(selectinload(Game.releases))
-            .with_for_update(of=Game)
-        )
-    ).first()
-    if row is None:
+    game = await session.get(Game, game_id)
+    if game is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="game_not_found")
-    game, studio, owner = row
+    await load_releases(session, [game])
+    studio, owner = await _studio_and_owner(session, game)
     if game.status != GameStatus.IN_REVIEW:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="not_in_review")
     if body.decision == "approve":
@@ -145,7 +139,6 @@ async def review_game(
         note=body.note,
     )
     await session.commit()
-    await session.refresh(game)  # updated_at é gerado pela BD
     return ReviewGameItem(
         id=game.id,
         slug=game.slug,
@@ -174,18 +167,11 @@ async def review_build(
     request: Request,
     store: Annotated[ObjectStore, Depends(get_object_store)],
 ) -> ReviewBuildItem:
-    row = (
-        await session.execute(
-            select(GameBuild, PlatformRelease, Game)
-            .join(PlatformRelease, PlatformRelease.id == GameBuild.release_id)
-            .join(Game, Game.id == PlatformRelease.game_id)
-            .where(GameBuild.id == build_id)
-            .with_for_update(of=GameBuild)
-        )
-    ).first()
-    if row is None:
+    build = await session.get(GameBuild, build_id)
+    release = await session.get(PlatformRelease, build.release_id) if build else None
+    game = await session.get(Game, release.game_id) if release else None
+    if build is None or release is None or game is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="build_not_found")
-    build, release, game = row
     if build.review_status != ReviewStatus.PENDING:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="not_pending_review")
     if body.decision == "approve":
@@ -252,15 +238,12 @@ async def list_audit(
     target_id: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
 ) -> list[AuditEventOut]:
-    stmt = (
-        select(AuditEvent, User.email)
-        .outerjoin(User, User.id == AuditEvent.actor_id)
-        .order_by(AuditEvent.created_at.desc())
-        .limit(limit)
-    )
+    query = session.query(AuditEvent)
     if target_id is not None:
-        stmt = stmt.where(AuditEvent.target_id == target_id)
-    rows = (await session.execute(stmt)).all()
+        query = query.eq(target_id=target_id)
+    events = await query.order_by("created_at", desc=True).limit(limit).all()
+    actors = await session.get_many(User, {e.actor_id for e in events})
+    rows = [(e, actors[e.actor_id].email if e.actor_id in actors else None) for e in events]
     return [
         AuditEventOut(
             id=e.id,
@@ -308,54 +291,50 @@ async def _login_rows(
     session: DbSession, game_id: uuid.UUID | None = None
 ) -> list[GameLoginAdminOut]:
     since = datetime.now(UTC) - timedelta(days=STUDIO_STATS_DAYS)
-    players = (
-        select(GameLoginGrant.game_id, func.count().label("n"))
-        .group_by(GameLoginGrant.game_id)
-        .subquery()
-    )
-    studio = (
-        select(
-            PlaySession.game_id,
-            func.count().label("n"),
-            func.coalesce(func.sum(PlaySession.duration_s), 0).label("seconds"),
-        )
-        .where(PlaySession.client == SessionClient.STUDIO, PlaySession.started_at >= since)
-        .group_by(PlaySession.game_id)
-        .subquery()
-    )
-    stmt = (
-        select(Game, Studio.name, players.c.n, studio.c.n, studio.c.seconds)
-        .join(Studio, Studio.id == Game.studio_id)
-        .outerjoin(players, players.c.game_id == Game.id)
-        .outerjoin(studio, studio.c.game_id == Game.id)
-        .order_by(Game.login_suspended_at.desc().nulls_last(), Game.title)
-    )
     if game_id is not None:
-        stmt = stmt.where(Game.id == game_id)
+        one = await session.get(Game, game_id)
+        games = [one] if one else []
     else:
         # Só os jogos que usam o login (ou que foram suspensos).
-        stmt = stmt.where(
-            or_(
-                func.cardinality(Game.login_redirect_uris) > 0,
-                players.c.n.is_not(None),
-                Game.login_suspended_at.is_not(None),
-            )
-        )
+        granted = {g.game_id for g in await session.query(GameLoginGrant).all()}
+        games = [
+            g
+            for g in await session.query(Game).all()
+            if g.login_redirect_uris or g.id in granted or g.login_suspended_at is not None
+        ]
+    ids = [g.id for g in games]
+    grants = await session.query(GameLoginGrant).where("game_id", "in", ids).all()
+    players = Counter(g.game_id for g in grants)
+    plays = (
+        await session.query(PlaySession)
+        .eq(client=SessionClient.STUDIO)
+        .where("started_at", ">=", since)
+        .all()
+    )
+    plays = [p for p in plays if p.game_id in set(ids)]
+    sessions = Counter(p.game_id for p in plays)
+    seconds: Counter[uuid.UUID] = Counter()
+    for play in plays:
+        seconds[play.game_id] += play.duration_s or 0
+    studios = await session.get_many(Studio, {g.studio_id for g in games})
+    oldest = datetime.min.replace(tzinfo=UTC)
+    games.sort(key=lambda g: g.title)
+    games.sort(key=lambda g: g.login_suspended_at or oldest, reverse=True)
     return [
         GameLoginAdminOut(
             game_id=game.id,
             game_slug=game.slug,
             game_title=game.title,
             game_status=game.status,
-            studio_name=studio_name,
+            studio_name=studios[game.studio_id].name if game.studio_id in studios else "",
             redirect_uris=game.login_redirect_uris,
-            players=n_players or 0,
-            studio_sessions_30d=n_sessions or 0,
-            studio_playtime_s_30d=int(seconds or 0),
+            players=players[game.id],
+            studio_sessions_30d=sessions[game.id],
+            studio_playtime_s_30d=seconds[game.id],
             suspended_at=game.login_suspended_at,
             suspended_reason=game.login_suspended_reason,
         )
-        for game, studio_name, n_players, n_sessions, seconds in await session.execute(stmt)
+        for game in games
     ]
 
 
@@ -366,7 +345,7 @@ async def list_game_login(_admin: Admin, session: DbSession) -> list[GameLoginAd
 
 
 async def _locked_game(session: DbSession, game_id: uuid.UUID) -> Game:
-    game = await session.scalar(select(Game).where(Game.id == game_id).with_for_update())
+    game = await session.get(Game, game_id)
     if game is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="game_not_found")
     return game
@@ -386,14 +365,10 @@ async def suspend_game_login(
     game.login_suspended_at = now
     game.login_suspended_reason = body.reason
     # As sessões reportadas pelo estúdio que estão abertas fecham já (no último sinal).
-    open_sessions = await session.scalars(
-        select(PlaySession)
-        .where(
-            PlaySession.game_id == game.id,
-            PlaySession.client == SessionClient.STUDIO,
-            PlaySession.ended_at.is_(None),
-        )
-        .with_for_update()
+    open_sessions = (
+        await session.query(PlaySession)
+        .eq(game_id=game.id, client=SessionClient.STUDIO, ended_at=None)
+        .all()
     )
     for play in open_sessions:
         await finish_session(

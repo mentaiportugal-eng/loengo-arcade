@@ -12,7 +12,6 @@ rand() { openssl rand -base64 48 | tr -d '/+=\n' | cut -c1-"$1"; }
 if [[ ! -f .env ]]; then
   cp .env.example .env
   sed -i \
-    -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(rand 32)|" \
     -e "s|^LOENGO_JWT_SECRET=.*|LOENGO_JWT_SECRET=$(rand 64)|" \
     -e "s|^S3_ACCESS_KEY=.*|S3_ACCESS_KEY=loengo$(rand 12)|" \
     -e "s|^S3_SECRET_KEY=.*|S3_SECRET_KEY=$(rand 40)|" \

@@ -1,9 +1,8 @@
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.enums import GameStatus, OperatingSystem
 from app.db.models import OutboundClick
+from app.db.store import Store
 from tests.factories import create_game, run_db
 
 ANDROID = "https://play.google.com/store/apps/details?id=ao.test.game"
@@ -105,8 +104,8 @@ def test_store_redirect_records_click(api: TestClient) -> None:
     assert response.headers["location"] == ANDROID
     assert response.headers["cache-control"] == "no-store"
 
-    async def clicks(s: AsyncSession) -> int:
-        return int(await s.scalar(select(func.count()).select_from(OutboundClick)) or 0)
+    async def clicks(s: Store) -> int:
+        return await s.query(OutboundClick).count()
 
     assert run_db(clicks) == 1
 

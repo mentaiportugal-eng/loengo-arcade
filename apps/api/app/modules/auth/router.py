@@ -7,6 +7,7 @@ from app.api.deps import AppSettings, CurrentUser, DbSession
 from app.core.audit import record
 from app.core.config import Settings
 from app.core.ratelimit import by_login_email, limit
+from app.db.store import UniqueViolation
 from app.modules.auth import service
 from app.modules.auth.schemas import (
     ClientKind,
@@ -92,7 +93,10 @@ async def register(
         actor_id=user.id,
         request=request,
     )
-    await session.commit()
+    try:
+        await session.commit()
+    except UniqueViolation:  # corrida entre dois registos com o mesmo email
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="email_taken") from None
     return _token_response(response, settings, issued, body.client)
 
 

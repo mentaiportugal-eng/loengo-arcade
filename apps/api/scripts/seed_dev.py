@@ -15,12 +15,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NotRequired, TypedDict
 
-from sqlalchemy import select
-
 from app.core.security import hash_password
 from app.db.enums import CpuArch, GameStatus, OperatingSystem, Platform, ReleaseStatus, UserRole
 from app.db.models import Game, PlatformRelease, Studio, User
-from app.db.session import get_engine, get_sessionmaker
+from app.db.store import Store, get_client
 from scripts.gen_signing_key import ensure_dev_signing_key
 from scripts.publish_desktop_build import publish_desktop_build
 from scripts.publish_web_build import publish_web_build
@@ -153,77 +151,73 @@ GAMES: list[GameSpec] = [
 ]
 
 
+async def _release(
+    session: Store, slug: str, platform: Platform, os: OperatingSystem | None = None
+) -> PlatformRelease | None:
+    game = await session.query(Game).eq(slug=slug).first()
+    if game is None:
+        return None
+    query = session.query(PlatformRelease).eq(game_id=game.id, platform=platform)
+    if os is not None:
+        query = query.eq(os=os)
+    return await query.first()
+
+
 async def seed() -> None:
-    async with get_sessionmaker()() as session:
-        user = await session.scalar(select(User).where(User.email == DEV_EMAIL))
-        if user is None:
-            user = User(
-                email=DEV_EMAIL,
-                password_hash=hash_password(DEV_PASSWORD),
-                display_name="Dev Loengo",
-                role=UserRole.ADMIN,
-            )
-            session.add(user)
-            await session.flush()
-
-        studio = await session.scalar(select(Studio).where(Studio.slug == "estudio-demo"))
-        if studio is None:
-            studio = Studio(
-                name="Estúdio Demo", slug="estudio-demo", owner_id=user.id, verified=True
-            )
-            session.add(studio)
-            await session.flush()
-
-        for spec in GAMES:
-            if await session.scalar(select(Game.id).where(Game.slug == spec["slug"])) is not None:
-                continue
-            owner = studio
-            if "studio" in spec:
-                ref = spec["studio"]
-                found = await session.scalar(select(Studio).where(Studio.slug == ref["slug"]))
-                if found is None:
-                    found = Studio(name=ref["name"], slug=ref["slug"], owner_id=user.id)
-                    session.add(found)
-                    await session.flush()
-                owner = found
-            game = Game(
-                studio_id=owner.id,
-                cover_url=spec.get("cover_url"),
-                age_rating=spec.get("age_rating"),
-                slug=spec["slug"],
-                title=spec["title"],
-                short_description=spec["short_description"],
-                description=spec["description"],
-                genres=spec["genres"],
-                tags=spec["tags"],
-                status=GameStatus.PUBLISHED,
-                published_at=datetime.now(UTC),
-            )
-            session.add(game)
-            await session.flush()
-            for rel in spec["releases"]:
-                session.add(PlatformRelease(game_id=game.id, status=ReleaseStatus.ACTIVE, **rel))
-        await session.commit()
-
-        web_to_publish = []
-        for slug in SAMPLE_WEB_GAMES:
-            web_release = await session.scalar(
-                select(PlatformRelease)
-                .join(Game)
-                .where(Game.slug == slug, PlatformRelease.platform == Platform.WEB)
-            )
-            if web_release is None or web_release.current_build_id is None:
-                web_to_publish.append(slug)
-        linux_release = await session.scalar(
-            select(PlatformRelease)
-            .join(Game)
-            .where(
-                Game.slug == "kalunga-quest",
-                PlatformRelease.platform == Platform.DESKTOP,
-                PlatformRelease.os == OperatingSystem.LINUX,
-            )
+    session = Store(get_client())
+    user = await session.query(User).eq(email=DEV_EMAIL).first()
+    if user is None:
+        user = User(
+            email=DEV_EMAIL,
+            password_hash=hash_password(DEV_PASSWORD),
+            display_name="Dev Loengo",
+            role=UserRole.ADMIN,
         )
-        needs_linux_build = linux_release is None or linux_release.current_build_id is None
+        session.add(user)
+
+    studio = await session.query(Studio).eq(slug="estudio-demo").first()
+    if studio is None:
+        studio = Studio(name="Estúdio Demo", slug="estudio-demo", owner_id=user.id, verified=True)
+        session.add(studio)
+
+    for spec in GAMES:
+        if await session.query(Game).eq(slug=spec["slug"]).exists():
+            continue
+        owner = studio
+        if "studio" in spec:
+            ref = spec["studio"]
+            found = await session.query(Studio).eq(slug=ref["slug"]).first()
+            if found is None:
+                found = Studio(name=ref["name"], slug=ref["slug"], owner_id=user.id)
+                session.add(found)
+            owner = found
+        game = Game(
+            studio_id=owner.id,
+            cover_url=spec.get("cover_url"),
+            age_rating=spec.get("age_rating"),
+            slug=spec["slug"],
+            title=spec["title"],
+            short_description=spec["short_description"],
+            description=spec["description"],
+            genres=spec["genres"],
+            tags=spec["tags"],
+            status=GameStatus.PUBLISHED,
+            published_at=datetime.now(UTC),
+        )
+        session.add(game)
+        for rel in spec["releases"]:
+            session.add(PlatformRelease(game_id=game.id, status=ReleaseStatus.ACTIVE, **rel))
+    await session.commit()
+
+    web_to_publish = []
+    for slug in SAMPLE_WEB_GAMES:
+        web_release = await _release(session, slug, Platform.WEB)
+        if web_release is None or web_release.current_build_id is None:
+            web_to_publish.append(slug)
+    linux_release = await _release(
+        session, "kalunga-quest", Platform.DESKTOP, OperatingSystem.LINUX
+    )
+    needs_linux_build = linux_release is None or linux_release.current_build_id is None
 
     for slug in web_to_publish:
         build = await publish_web_build(
@@ -251,13 +245,7 @@ async def seed() -> None:
 
 
 def main() -> None:
-    async def run() -> None:
-        try:
-            await seed()
-        finally:
-            await get_engine().dispose()
-
-    asyncio.run(run())
+    asyncio.run(seed())
 
 
 if __name__ == "__main__":

@@ -2,15 +2,15 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.enums import GameStatus, SessionClient
 from app.db.models import PlaySession
+from app.db.store import Store
 from tests.factories import create_game, run_db
 
 
 def _sessions(game_id: uuid.UUID, release_id: uuid.UUID, count: int, *, days_ago: int = 0) -> None:
-    async def go(session: AsyncSession) -> None:
+    async def go(session: Store) -> None:
         started = datetime.now(UTC) - timedelta(days=days_ago)
         for _ in range(count):
             session.add(

@@ -1,13 +1,12 @@
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from urllib.parse import urlsplit
-
-from sqlalchemy import Select, and_, exists, func, or_, select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.core.config import Settings
 from app.db.enums import GameStatus, Platform, ReleaseStatus, ReviewStatus
+from app.db.loaders import load_game, load_releases, load_studios
 from app.db.models import Game, GameBuild, PlatformRelease, Studio
+from app.db.store import Store
 from app.modules.catalog.schemas import (
     DesktopReleaseOut,
     GameDetail,
@@ -25,21 +24,18 @@ MAX_PAGE_SIZE = 50
 _PLATFORM_ORDER = {Platform.WEB: 0, Platform.DESKTOP: 1, Platform.MOBILE: 2}
 
 
-def _escape_like(term: str) -> str:
-    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-
-
 def _active_releases(game: Game) -> list[PlatformRelease]:
     releases = [r for r in game.releases if r.status == ReleaseStatus.ACTIVE]
     return sorted(releases, key=lambda r: (_PLATFORM_ORDER[r.platform], r.os.value))
 
 
-def _published_games() -> Select[Game]:
-    return select(Game).where(Game.status == GameStatus.PUBLISHED)
+def _matches(game: Game, term: str) -> bool:
+    term = term.casefold()
+    return term in game.title.casefold() or term in game.short_description.casefold()
 
 
 async def list_games(
-    session: AsyncSession,
+    session: Store,
     *,
     q: str | None,
     platform: Platform | None,
@@ -47,36 +43,31 @@ async def list_games(
     limit: int,
     offset: int,
 ) -> tuple[Sequence[Game], int]:
-    stmt = _published_games()
-    if q:
-        pattern = f"%{_escape_like(q.strip())}%"
-        stmt = stmt.where(
-            or_(
-                Game.title.ilike(pattern, escape="\\"),
-                Game.short_description.ilike(pattern, escape="\\"),
-            )
-        )
+    """Catálogo publicado. O Firestore não pesquisa texto nem faz joins: os jogos publicados
+    são lidos de uma vez e filtrados aqui (o catálogo é pequeno; rever com milhares de jogos).
+    """
+    query = session.query(Game).eq(status=GameStatus.PUBLISHED)
     if studio:
-        stmt = stmt.where(Game.studio.has(Studio.slug == studio))
+        studio_doc = await session.query(Studio).eq(slug=studio).first()
+        if studio_doc is None:
+            return [], 0
+        query = query.eq(studio_id=studio_doc.id)
+    games = await query.all()
+    if q and q.strip():
+        games = [g for g in games if _matches(g, q.strip())]
+    await load_releases(session, games)
     if platform is not None:
-        stmt = stmt.where(
-            exists().where(
-                and_(
-                    PlatformRelease.game_id == Game.id,
-                    PlatformRelease.platform == platform,
-                    PlatformRelease.status == ReleaseStatus.ACTIVE,
-                )
-            )
-        )
-
-    total = await session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-    games = await session.scalars(
-        stmt.options(selectinload(Game.releases))
-        .order_by(Game.published_at.desc().nulls_last(), Game.title)
-        .limit(min(limit, MAX_PAGE_SIZE))
-        .offset(offset)
-    )
-    return games.all(), total
+        games = [
+            g
+            for g in games
+            if any(r.platform == platform and r.status == ReleaseStatus.ACTIVE for r in g.releases)
+        ]
+    oldest = datetime.min.replace(tzinfo=UTC)
+    games.sort(key=lambda g: g.title)
+    games.sort(key=lambda g: g.published_at or oldest, reverse=True)
+    page = games[offset : offset + min(limit, MAX_PAGE_SIZE)]
+    await load_studios(session, page)
+    return page, len(games)
 
 
 def to_summary(game: Game) -> GameSummary:
@@ -103,15 +94,11 @@ def to_summary(game: Game) -> GameSummary:
     )
 
 
-async def get_published_game(session: AsyncSession, slug: str) -> Game | None:
-    return await session.scalar(
-        _published_games()
-        .where(Game.slug == slug)
-        .options(
-            selectinload(Game.releases).selectinload(PlatformRelease.current_build),
-            selectinload(Game.releases).selectinload(PlatformRelease.beta_build),
-        )
-    )
+async def get_published_game(session: Store, slug: str) -> Game | None:
+    game = await session.query(Game).eq(slug=slug, status=GameStatus.PUBLISHED).first()
+    if game is None:
+        return None
+    return await load_game(session, game, with_builds=True)
 
 
 def store_kind(url: str) -> StoreKind:
@@ -179,7 +166,7 @@ def to_release_out(settings: Settings, game: Game, release: PlatformRelease) -> 
                 min_requirements=release.min_requirements,
             )
         case Platform.MOBILE:
-            assert release.store_url is not None  # garantido por CHECK na BD
+            assert release.store_url is not None  # validado ao criar a release
             return MobileReleaseOut(
                 id=release.id,
                 os=release.os,
@@ -188,9 +175,8 @@ def to_release_out(settings: Settings, game: Game, release: PlatformRelease) -> 
             )
 
 
-async def to_detail(session: AsyncSession, settings: Settings, game: Game) -> GameDetail:
-    studio = await session.get(Studio, game.studio_id)
-    assert studio is not None
+async def to_detail(session: Store, settings: Settings, game: Game) -> GameDetail:
+    studio = game.studio
     return GameDetail(
         id=game.id,
         slug=game.slug,

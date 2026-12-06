@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
-# Backup da base de dados (pg_dump comprimido) e do object storage (snapshot do volume).
+# Backup do object storage (snapshot do volume). Os dados estão no Firestore: exportações
+# geridas pela Google (gcloud firestore export, requer o plano Blaze) — ver docs/deployment.md.
 # Uso: ./scripts/backup.sh [diretório]   (por omissão: ./backups). Agendar com cron/systemd.
 set -euo pipefail
-umask 077 # os backups contêm hashes de passwords e dados pessoais
+umask 077 # os ficheiros podem conter builds privadas
 cd "$(dirname "$0")/.."
 dest="${1:-backups}"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$dest"
-
-docker compose exec -T postgres pg_dump -U loengo --format=custom loengo > "$dest/loengo-db-$stamp.dump"
-echo "→ base de dados: $dest/loengo-db-$stamp.dump"
 
 # Ficheiros: cópia consistente do volume do SeaweedFS (pausa breve do serviço de storage).
 docker compose pause seaweedfs

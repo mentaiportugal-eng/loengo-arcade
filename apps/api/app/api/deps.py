@@ -4,14 +4,13 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
 from app.core.security import decode_access_token
 from app.db.models import User
-from app.db.session import get_session
+from app.db.store import Store, get_store
 
-DbSession = Annotated[AsyncSession, Depends(get_session)]
+DbSession = Annotated[Store, Depends(get_store)]
 AppSettings = Annotated[Settings, Depends(get_settings)]
 
 _bearer = HTTPBearer(auto_error=False, description="Access token JWT (Authorization: Bearer …)")

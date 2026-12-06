@@ -7,28 +7,29 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column
-
-from app.db.base import Base, CreatedAtMixin, UUIDPkMixin
+from app.db.store import CreatedDoc
 
 
-class OAuthCode(UUIDPkMixin, CreatedAtMixin, Base):
-    __tablename__ = "oauth_codes"
+class OAuthCode(CreatedDoc):
+    collection = "oauth_codes"
 
-    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
-    game_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"))
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    redirect_uri: Mapped[str] = mapped_column(String(2048))
-    code_challenge: Mapped[str] = mapped_column(String(128))
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    code_hash: str
+    game_id: uuid.UUID
+    user_id: uuid.UUID
+    redirect_uri: str
+    code_challenge: str
+    expires_at: datetime
+    used_at: datetime | None = None
+
+    def unique_keys(self) -> dict[str, str]:
+        return {"code_hash": self.code_hash}
 
 
-class GameLoginGrant(UUIDPkMixin, CreatedAtMixin, Base):
-    __tablename__ = "game_login_grants"
+class GameLoginGrant(CreatedDoc):
+    collection = "game_login_grants"
 
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    game_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"))
+    user_id: uuid.UUID
+    game_id: uuid.UUID
 
-    __table_args__ = (UniqueConstraint("user_id", "game_id"),)
+    def unique_keys(self) -> dict[str, str]:
+        return {"user_game": f"{self.user_id}|{self.game_id}"}

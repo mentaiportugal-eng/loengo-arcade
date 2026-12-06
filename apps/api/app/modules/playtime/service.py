@@ -11,22 +11,24 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import ColumnElement, Integer, cast, func, select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.db.models import PlaySession
+from app.db.store import Store
 
 DEFAULT_TZ = "Africa/Luanda"
+# Uma sessão aberta há mais do que isto já foi fechada pelo reaper (sem heartbeat): no gráfico
+# diário basta ler as sessões que começaram até este tempo antes da janela.
+MAX_SESSION = timedelta(days=1)
 
 
-def _seconds() -> ColumnElement[int]:
+def seconds(play: PlaySession) -> int:
     """Duração de uma sessão: a registada no fecho, ou até ao último heartbeat se ainda aberta."""
-    open_s = func.extract("epoch", PlaySession.last_heartbeat_at - PlaySession.started_at)
-    return func.greatest(func.coalesce(PlaySession.duration_s, cast(open_s, Integer)), 0)
+    if play.duration_s is not None:
+        return max(play.duration_s, 0)
+    return max(int((play.last_heartbeat_at - play.started_at).total_seconds()), 0)
 
 
-def _last_seen() -> ColumnElement[datetime]:
-    return func.coalesce(PlaySession.ended_at, PlaySession.last_heartbeat_at)
+def last_seen(play: PlaySession) -> datetime:
+    return play.ended_at or play.last_heartbeat_at
 
 
 @dataclass(frozen=True)
@@ -39,32 +41,23 @@ class GameStat:
 
 
 async def per_game(
-    session: AsyncSession, user_id: uuid.UUID, game_ids: Iterable[uuid.UUID] | None = None
+    session: Store, user_id: uuid.UUID, game_ids: Iterable[uuid.UUID] | None = None
 ) -> dict[uuid.UUID, GameStat]:
-    stmt = (
-        select(
-            PlaySession.game_id,
-            func.sum(_seconds()).label("total"),
-            func.count().label("sessions"),
-            func.min(PlaySession.started_at).label("first"),
-            func.max(_last_seen()).label("last"),
-            func.bool_or(PlaySession.ended_at.is_(None)).label("open"),
-        )
-        .where(PlaySession.user_id == user_id)
-        .group_by(PlaySession.game_id)
-    )
+    query = session.query(PlaySession).eq(user_id=user_id)
     if game_ids is not None:
-        stmt = stmt.where(PlaySession.game_id.in_(list(game_ids)))
-    rows = await session.execute(stmt)
+        query = query.where("game_id", "in", list(game_ids))
+    by_game: dict[uuid.UUID, list[PlaySession]] = {}
+    for play in await query.all():
+        by_game.setdefault(play.game_id, []).append(play)
     return {
-        r.game_id: GameStat(
-            total_s=int(r.total or 0),
-            sessions=r.sessions,
-            first_played_at=r.first,
-            last_played_at=r.last,
-            playing_now=bool(r.open),
+        game_id: GameStat(
+            total_s=sum(seconds(p) for p in plays),
+            sessions=len(plays),
+            first_played_at=min(p.started_at for p in plays),
+            last_played_at=max(last_seen(p) for p in plays),
+            playing_now=any(p.ended_at is None for p in plays),
         )
-        for r in rows
+        for game_id, plays in by_game.items()
     }
 
 
@@ -87,7 +80,7 @@ def split_by_day(
 
 
 async def daily(
-    session: AsyncSession,
+    session: Store,
     user_id: uuid.UUID,
     *,
     days: int,
@@ -99,10 +92,12 @@ async def daily(
     last_day = now.astimezone(tz).date()
     first_day = last_day - timedelta(days=days - 1)
     window_start = datetime.combine(first_day, time(), tzinfo=tz)
-    stmt = select(PlaySession.started_at, _last_seen().label("end")).where(
-        PlaySession.user_id == user_id, _last_seen() >= window_start
+    query = (
+        session.query(PlaySession)
+        .eq(user_id=user_id)
+        .where("started_at", ">=", window_start - MAX_SESSION)
     )
     if game_id is not None:
-        stmt = stmt.where(PlaySession.game_id == game_id)
-    rows = await session.execute(stmt)
-    return split_by_day(((r.started_at, r.end) for r in rows), tz, first_day, last_day)
+        query = query.eq(game_id=game_id)
+    plays = [p for p in await query.all() if last_seen(p) >= window_start]
+    return split_by_day(((p.started_at, last_seen(p)) for p in plays), tz, first_day, last_day)

@@ -2,10 +2,9 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
-from sqlalchemy import update
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import PlaySession
+from app.db.store import Store
 from app.modules.sessions.service import reap_stale_sessions
 from tests.factories import auth_header, create_game, register, run_db
 
@@ -25,19 +24,17 @@ def _start(api: TestClient, release_id: uuid.UUID, headers: dict[str, str] | Non
 
 
 def _rewind_start(session_id: str, seconds: int) -> None:
-    async def go(s: AsyncSession) -> None:
+    async def go(s: Store) -> None:
         past = datetime.now(UTC) - timedelta(seconds=seconds)
-        await s.execute(
-            update(PlaySession)
-            .where(PlaySession.id == uuid.UUID(session_id))
-            .values(started_at=past, last_heartbeat_at=past)
-        )
+        play = await s.get(PlaySession, session_id)
+        assert play is not None
+        play.started_at = play.last_heartbeat_at = past
 
     run_db(go)
 
 
 def _get(session_id: str) -> PlaySession:
-    async def go(s: AsyncSession) -> PlaySession:
+    async def go(s: Store) -> PlaySession:
         play = await s.get(PlaySession, uuid.UUID(session_id))
         assert play is not None
         return play
@@ -107,7 +104,7 @@ def test_reaper_closes_stale_sessions(api: TestClient) -> None:
     fresh = _start(api, ids["web_release"])
     _rewind_start(stale, 600)
 
-    async def reap(s: AsyncSession) -> int:
+    async def reap(s: Store) -> int:
         return await reap_stale_sessions(s, timeout_s=180)
 
     assert run_db(reap) == 1

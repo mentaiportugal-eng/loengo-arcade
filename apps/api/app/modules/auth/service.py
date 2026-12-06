@@ -2,10 +2,6 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, update
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.core.config import Settings
 from app.core.security import (
     create_access_token,
@@ -16,6 +12,7 @@ from app.core.security import (
     verify_password,
 )
 from app.db.models import RefreshToken, User
+from app.db.store import Store, run_transaction
 
 # Dois pedidos de refresh simultâneos com o mesmo token (ex.: dois separadores) não devem
 # ser tratados como roubo. Dentro desta janela, a reutilização só é recusada.
@@ -41,27 +38,19 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
-async def register_user(
-    session: AsyncSession, *, email: str, password: str, display_name: str
-) -> User:
+async def register_user(session: Store, *, email: str, password: str, display_name: str) -> User:
     email = normalize_email(email)
-    exists = await session.scalar(select(User.id).where(func.lower(User.email) == email))
-    if exists is not None:
+    # O email é guardado normalizado. Uma corrida entre dois registos com o mesmo email é
+    # apanhada pela chave única no commit (UniqueViolation → 409 no router).
+    if await session.query(User).eq(email=email).exists():
         raise EmailTakenError
     user = User(email=email, password_hash=hash_password(password), display_name=display_name)
     session.add(user)
-    try:
-        await session.flush()
-    except IntegrityError as exc:  # corrida entre dois registos com o mesmo email
-        await session.rollback()
-        raise EmailTakenError from exc
     return user
 
 
-async def authenticate(session: AsyncSession, *, email: str, password: str) -> User | None:
-    user = await session.scalar(
-        select(User).where(func.lower(User.email) == normalize_email(email))
-    )
+async def authenticate(session: Store, *, email: str, password: str) -> User | None:
+    user = await session.query(User).eq(email=normalize_email(email)).first()
     if not verify_password(user.password_hash if user else None, password):
         return None
     assert user is not None
@@ -71,7 +60,7 @@ async def authenticate(session: AsyncSession, *, email: str, password: str) -> U
 
 
 async def _create_refresh_token(
-    session: AsyncSession, settings: Settings, user: User, device_name: str | None
+    session: Store, settings: Settings, user: User, device_name: str | None
 ) -> tuple[RefreshToken, str]:
     plain = new_refresh_token()
     row = RefreshToken(
@@ -81,12 +70,11 @@ async def _create_refresh_token(
         expires_at=datetime.now(UTC) + timedelta(days=settings.refresh_token_ttl_days),
     )
     session.add(row)
-    await session.flush()
     return row, plain
 
 
 async def issue_tokens(
-    session: AsyncSession, settings: Settings, user: User, *, device_name: str | None = None
+    session: Store, settings: Settings, user: User, *, device_name: str | None = None
 ) -> IssuedTokens:
     _, plain = await _create_refresh_token(session, settings, user, device_name)
     return IssuedTokens(
@@ -96,60 +84,55 @@ async def issue_tokens(
     )
 
 
-async def rotate_refresh_token(
-    session: AsyncSession, settings: Settings, plain: str
-) -> IssuedTokens:
+async def rotate_refresh_token(session: Store, settings: Settings, plain: str) -> IssuedTokens:
     """Troca um refresh token válido por um novo par. O antigo fica revogado.
 
     Reutilização de um token já rodado (fora da janela de tolerância) indica roubo:
-    revogam-se TODOS os refresh tokens do utilizador.
+    revogam-se TODOS os refresh tokens do utilizador. A troca corre numa transação: dois
+    pedidos com o mesmo token nunca recebem os dois um token novo.
     """
-    now = datetime.now(UTC)
-    token = await session.scalar(
-        select(RefreshToken)
-        .where(RefreshToken.token_hash == hash_refresh_token(plain))
-        .with_for_update()
-    )
-    if token is None:
-        raise InvalidRefreshTokenError
+    token_hash = hash_refresh_token(plain)
 
-    if token.revoked_at is not None:
-        if token.replaced_by_id is not None and now - token.revoked_at > REUSE_GRACE:
-            await revoke_all_for_user(session, token.user_id)
-            await session.commit()
-        raise InvalidRefreshTokenError
-
-    if token.expires_at <= now:
-        raise InvalidRefreshTokenError
-
-    user = await session.get(User, token.user_id)
-    if user is None:
-        raise InvalidRefreshTokenError
-
-    new_row, plain_new = await _create_refresh_token(session, settings, user, token.device_name)
-    token.revoked_at = now
-    token.replaced_by_id = new_row.id
-    return IssuedTokens(
-        user=user,
-        access_token=create_access_token(settings, user.id, user.role.value),
-        refresh_token=plain_new,
-    )
-
-
-async def revoke_refresh_token(session: AsyncSession, plain: str) -> None:
-    await session.execute(
-        update(RefreshToken)
-        .where(
-            RefreshToken.token_hash == hash_refresh_token(plain),
-            RefreshToken.revoked_at.is_(None),
+    async def rotate(tx: Store) -> IssuedTokens | uuid.UUID | None:
+        now = datetime.now(UTC)
+        token = await tx.query(RefreshToken).eq(token_hash=token_hash).first()
+        if token is None:
+            return None
+        if token.revoked_at is not None:
+            if token.replaced_by_id is not None and now - token.revoked_at > REUSE_GRACE:
+                return token.user_id  # reutilização: revogar tudo, fora da transação
+            return None
+        if token.expires_at <= now:
+            return None
+        user = await tx.get(User, token.user_id)
+        if user is None:
+            return None
+        new_row, plain_new = await _create_refresh_token(tx, settings, user, token.device_name)
+        token.revoked_at = now
+        token.replaced_by_id = new_row.id
+        return IssuedTokens(
+            user=user,
+            access_token=create_access_token(settings, user.id, user.role.value),
+            refresh_token=plain_new,
         )
-        .values(revoked_at=func.now())
-    )
+
+    result = await run_transaction(session.client, rotate)
+    if isinstance(result, uuid.UUID):
+        await revoke_all_for_user(session, result)
+        await session.commit()
+        raise InvalidRefreshTokenError
+    if result is None:
+        raise InvalidRefreshTokenError
+    return result
 
 
-async def revoke_all_for_user(session: AsyncSession, user_id: uuid.UUID) -> None:
-    await session.execute(
-        update(RefreshToken)
-        .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
-        .values(revoked_at=func.now())
-    )
+async def revoke_refresh_token(session: Store, plain: str) -> None:
+    token = await session.query(RefreshToken).eq(token_hash=hash_refresh_token(plain)).first()
+    if token is not None and token.revoked_at is None:
+        token.revoked_at = datetime.now(UTC)
+
+
+async def revoke_all_for_user(session: Store, user_id: uuid.UUID) -> None:
+    now = datetime.now(UTC)
+    for token in await session.query(RefreshToken).eq(user_id=user_id, revoked_at=None).all():
+        token.revoked_at = now

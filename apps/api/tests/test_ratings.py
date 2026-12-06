@@ -2,11 +2,10 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import update
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import hash_password
 from app.db.models import User
+from app.db.store import Store
 from tests.factories import PASSWORD, auth_header, create_game, register, run_db
 
 
@@ -91,12 +90,9 @@ def test_studio_cannot_rate_own_game(api: TestClient) -> None:
     ids = create_game("meu-jogo", web=True)
     owner_email = "meu-jogo-owner@example.ao"
 
-    async def set_password(s: AsyncSession) -> None:
-        await s.execute(
-            update(User)
-            .where(User.email == owner_email)
-            .values(password_hash=hash_password(PASSWORD))
-        )
+    async def set_password(s: Store) -> None:
+        user = await s.query(User).eq(email=owner_email).one()
+        user.password_hash = hash_password(PASSWORD)
 
     run_db(set_password)
     login = api.post("/v1/auth/login", json={"email": owner_email, "password": PASSWORD})

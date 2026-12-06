@@ -20,12 +20,12 @@ from urllib.parse import parse_qsl, urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import ValidationError
-from sqlalchemy import delete, select
 
 from app.api.deps import AppSettings, CurrentUser, DbSession, OptionalUser
 from app.core.config import Settings
 from app.core.ratelimit import limit
 from app.db.enums import SessionClient, SessionEndReason
+from app.db.loaders import load_studios
 from app.db.models import Game, GameLoginGrant, User
 from app.modules.gamelogin import service
 from app.modules.gamelogin.schemas import (
@@ -107,6 +107,7 @@ async def get_login_client(
     """Dados para o ecrã "Entrar com Loengo" (valida o jogo e o redirect)."""
     game = await _client(session, client_id, redirect_uri, user)
     granted = user is not None and await service.find_grant(session, user, game) is not None
+    await load_studios(session, [game])
     return LoginClientOut(
         client_id=game.id,
         game_title=game.title,
@@ -192,16 +193,13 @@ async def token(request: Request, session: DbSession, settings: AppSettings) -> 
         verifier=body.code_verifier,
     )
     if row is None:
-        await session.rollback()
         raise _bad("invalid_grant")
+    if row == "suspended":
+        raise _suspended()
     user = await session.get(User, row.user_id)
     game = await session.get(Game, row.game_id)
     assert user is not None and game is not None
-    if game.login_suspended_at is not None:
-        await session.rollback()
-        raise _suspended()
     grant = await service.ensure_grant(session, user, game)
-    await session.commit()
     return await _token(session, settings, grant, user)
 
 
@@ -273,15 +271,15 @@ async def me(
 @router.get("/grants", operation_id="listGameLogins")
 async def list_grants(session: DbSession, user: CurrentUser) -> list[GrantOut]:
     """Jogos a que o jogador deu acesso com "Entrar com Loengo"."""
-    rows = await session.execute(
-        select(GameLoginGrant, Game)
-        .join(Game, Game.id == GameLoginGrant.game_id)
-        .where(GameLoginGrant.user_id == user.id)
-        .order_by(GameLoginGrant.created_at.desc())
-    )
+    grants = await session.query(GameLoginGrant).eq(user_id=user.id).all()
+    games = await session.get_many(Game, {g.game_id for g in grants})
+    grants.sort(key=lambda g: g.created_at, reverse=True)
     return [
-        GrantOut(game_id=g.id, game_title=g.title, game_slug=g.slug, granted_at=grant.created_at)
-        for grant, g in rows
+        GrantOut(
+            game_id=game.id, game_title=game.title, game_slug=game.slug, granted_at=grant.created_at
+        )
+        for grant in grants
+        if (game := games.get(grant.game_id)) is not None
     ]
 
 
@@ -290,11 +288,8 @@ async def list_grants(session: DbSession, user: CurrentUser) -> list[GrantOut]:
 )
 async def revoke(game_id: uuid.UUID, session: DbSession, user: CurrentUser) -> None:
     """O jogador retira o acesso de um jogo: os tokens desse jogo deixam de valer."""
-    await session.execute(
-        delete(GameLoginGrant).where(
-            GameLoginGrant.user_id == user.id, GameLoginGrant.game_id == game_id
-        )
-    )
+    for grant in await session.query(GameLoginGrant).eq(user_id=user.id, game_id=game_id).all():
+        session.delete(grant)
     await session.commit()
 
 

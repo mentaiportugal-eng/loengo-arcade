@@ -6,18 +6,17 @@ import base64
 import json
 import math
 import uuid
+from datetime import timedelta
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import update
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.signing import get_signer
 from app.db.enums import UploadStatus, UserRole
 from app.db.models import BuildUpload, User
-from app.db.session import get_sessionmaker
+from app.db.store import Store, get_client
 from app.worker.jobs import WorkerDeps, claim_next, expire_stale_uploads, process_upload
 from tests.factories import auth_header, register, run_db
 from tests.fakes import EICAR, FakeObjectStore, FakeScanner, make_zip
@@ -29,7 +28,7 @@ DESKTOP_ZIP = make_zip(
 
 
 def worker_deps(store: FakeObjectStore, scanner: FakeScanner | None) -> WorkerDeps:
-    return WorkerDeps(get_settings(), get_sessionmaker(), store, scanner, get_signer())
+    return WorkerDeps(get_settings(), lambda: Store(get_client()), store, scanner, get_signer())
 
 
 def run_worker_once(store: FakeObjectStore, scanner: FakeScanner | None) -> UploadStatus | None:
@@ -42,8 +41,9 @@ def run_worker_once(store: FakeObjectStore, scanner: FakeScanner | None) -> Uplo
 
 
 def make_admin(email: str) -> None:
-    async def go(s: AsyncSession) -> None:
-        await s.execute(update(User).where(User.email == email).values(role=UserRole.ADMIN))
+    async def go(s: Store) -> None:
+        user = await s.query(User).eq(email=email).one()
+        user.role = UserRole.ADMIN
 
     run_db(go)
 
@@ -324,12 +324,9 @@ def test_abandoned_uploads_expire(portal: TestClient, store: FakeObjectStore) ->
         headers=dev,
     ).json()
 
-    async def age(s: AsyncSession) -> None:
-        await s.execute(
-            update(BuildUpload).values(
-                created_at=BuildUpload.created_at - __import__("datetime").timedelta(days=3)
-            )
-        )
+    async def age(s: Store) -> None:
+        for upload in await s.query(BuildUpload).all():
+            upload.created_at -= timedelta(days=3)
 
     run_db(age)
     assert asyncio.run(expire_stale_uploads(worker_deps(store, None))) == 1
@@ -458,12 +455,10 @@ def test_manifest_of_creator_desktop_build_is_signed(
     upload_build(portal, dev, store, game["releases"][0]["id"], DESKTOP_ZIP, executable="bin/game")
     run_worker_once(store, scanner)
 
-    async def manifest(s: AsyncSession) -> tuple[dict[str, Any], str]:
-        from sqlalchemy import select
-
+    async def manifest(s: Store) -> tuple[dict[str, Any], str]:
         from app.db.models import GameBuild
 
-        build = (await s.scalars(select(GameBuild))).one()
+        build = await s.query(GameBuild).one()
         assert build.manifest and build.manifest_sig
         return build.manifest, build.manifest_sig
 

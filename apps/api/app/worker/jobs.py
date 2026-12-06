@@ -1,8 +1,8 @@
 """Processamento de uploads de builds (corre no worker, fora da API).
 
-Fila = tabela build_uploads. Um worker reclama um upload com
-SELECT … FOR UPDATE SKIP LOCKED (vários workers em paralelo sem duplicar trabalho);
-jobs "processing" de um worker que morreu são reclamados de novo após o timeout.
+Fila = coleção build_uploads. Um worker reclama um upload numa transação do Firestore
+(vários workers em paralelo sem duplicar trabalho); jobs "processing" de um worker que
+morreu são reclamados de novo após o timeout.
 
 Pipeline: download do zip → tamanho → antivírus → validação do zip → publicação da
 build (web: bucket público; desktop: bucket privado + manifesto assinado) como
@@ -15,11 +15,9 @@ import os
 import tempfile
 import uuid
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-
-from sqlalchemy import select, text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.audit import record
 from app.core.config import Settings
@@ -28,6 +26,7 @@ from app.core.scanner import Scanner
 from app.core.signing import ManifestSigner
 from app.db.enums import BuildChannel, CpuArch, Platform, ReviewStatus, ScanStatus, UploadStatus
 from app.db.models import BuildUpload, Game, PlatformRelease
+from app.db.store import Store, run_transaction
 from app.modules.builds.desktop_publish import build_manifest, register_desktop_build
 from app.modules.builds.sources import BuildValidationError, ZipBuildSource
 from app.modules.builds.web_publish import (
@@ -52,7 +51,7 @@ class RejectUpload(Exception):
 @dataclass(frozen=True, slots=True)
 class WorkerDeps:
     settings: Settings
-    sessionmaker: async_sessionmaker[AsyncSession]
+    new_store: Callable[[], Store]
     store: ObjectStore
     scanner: Scanner | None
     signer: ManifestSigner | None
@@ -60,93 +59,97 @@ class WorkerDeps:
 
 async def claim_next(deps: WorkerDeps) -> uuid.UUID | None:
     stale = datetime.now(UTC) - timedelta(seconds=deps.settings.worker_job_timeout_s)
-    async with deps.sessionmaker() as session:
-        row = (
-            await session.execute(
-                text(
-                    """
-                    UPDATE build_uploads
-                       SET status = 'processing', locked_at = now(),
-                           attempts = attempts + 1, updated_at = now()
-                     WHERE id = (
-                           SELECT id FROM build_uploads
-                            WHERE status = 'uploaded'
-                               OR (status = 'processing' AND locked_at < :stale)
-                            ORDER BY created_at
-                            FOR UPDATE SKIP LOCKED
-                            LIMIT 1)
-                 RETURNING id
-                    """
-                ),
-                {"stale": stale},
-            )
-        ).first()
-        await session.commit()
-        return row[0] if row else None
+
+    async def claim(tx: Store) -> uuid.UUID | None:
+        queued = (
+            await tx.query(BuildUpload)
+            .eq(status=UploadStatus.UPLOADED)
+            .order_by("created_at")
+            .limit(1)
+            .all()
+        )
+        abandoned = (
+            await tx.query(BuildUpload)
+            .eq(status=UploadStatus.PROCESSING)
+            .where("locked_at", "<", stale)
+            .order_by("locked_at")
+            .limit(1)
+            .all()
+        )
+        candidates = sorted(queued + abandoned, key=lambda u: u.created_at)
+        if not candidates:
+            return None
+        upload = candidates[0]
+        upload.status = UploadStatus.PROCESSING
+        upload.locked_at = datetime.now(UTC)
+        upload.attempts += 1
+        return upload.id
+
+    return await run_transaction(deps.new_store().client, claim)
 
 
 async def process_upload(deps: WorkerDeps, upload_id: uuid.UUID) -> UploadStatus:
     settings = deps.settings
-    async with deps.sessionmaker() as session:
-        upload = await session.get(BuildUpload, upload_id, with_for_update=True)
-        if upload is None or upload.status != UploadStatus.PROCESSING:
-            return upload.status if upload else UploadStatus.FAILED
-        release = await session.get(PlatformRelease, upload.release_id)
-        game = await session.get(Game, release.game_id) if release else None
-        if release is None or game is None:
-            upload.status, upload.error = UploadStatus.FAILED, "release_missing"
-            await session.commit()
-            return upload.status
+    session = deps.new_store()
+    upload = await session.get(BuildUpload, upload_id)
+    if upload is None or upload.status != UploadStatus.PROCESSING:
+        return upload.status if upload else UploadStatus.FAILED
+    release = await session.get(PlatformRelease, upload.release_id)
+    game = await session.get(Game, release.game_id) if release else None
+    if release is None or game is None:
+        upload.status, upload.error = UploadStatus.FAILED, "release_missing"
+        await session.commit()
+        return upload.status
 
-        try:
-            build_id = await _publish(deps, session, upload, release, game)
-        except RejectUpload as rejected:
-            log.info("upload %s rejected: %s", upload.id, rejected)
-            upload.status = UploadStatus.REJECTED
-            upload.error, upload.detail = rejected.code, rejected.detail[:2000]
-            record(
-                session,
-                "upload.rejected",
-                target_type="upload",
-                target_id=upload.id,
-                code=rejected.code,
-                detail=rejected.detail[:500],
-            )
-            await session.commit()
-            await _delete_raw(deps, upload)
-            return upload.status
-        except Exception as exc:
-            log.exception("upload %s failed (attempt %d)", upload.id, upload.attempts)
-            await session.rollback()
-            upload = await session.get(BuildUpload, upload_id, with_for_update=True)
-            assert upload is not None
-            final = upload.attempts >= settings.worker_max_attempts
-            upload.status = UploadStatus.FAILED if final else UploadStatus.UPLOADED
-            upload.error, upload.detail = "internal_error", str(exc)[:2000]
-            upload.locked_at = None
-            await session.commit()
-            return upload.status
-
-        upload.status = UploadStatus.READY
-        upload.build_id = build_id
-        upload.error = upload.detail = None
-        upload.locked_at = None
+    try:
+        build_id = await _publish(deps, session, upload, release, game)
+    except RejectUpload as rejected:
+        log.info("upload %s rejected: %s", upload.id, rejected)
+        upload.status = UploadStatus.REJECTED
+        upload.error, upload.detail = rejected.code, rejected.detail[:2000]
         record(
             session,
-            "upload.ready",
+            "upload.rejected",
             target_type="upload",
             target_id=upload.id,
-            build_id=str(build_id),
+            code=rejected.code,
+            detail=rejected.detail[:500],
         )
         await session.commit()
-        log.info("upload %s ready as build %s", upload.id, build_id)
+        await _delete_raw(deps, upload)
+        return upload.status
+    except Exception as exc:
+        log.exception("upload %s failed (attempt %d)", upload.id, upload.attempts)
+        session = deps.new_store()  # descarta o que ficou a meio
+        upload = await session.get(BuildUpload, upload_id)
+        assert upload is not None
+        final = upload.attempts >= settings.worker_max_attempts
+        upload.status = UploadStatus.FAILED if final else UploadStatus.UPLOADED
+        upload.error, upload.detail = "internal_error", str(exc)[:2000]
+        upload.locked_at = None
+        await session.commit()
+        return upload.status
+
+    upload.status = UploadStatus.READY
+    upload.build_id = build_id
+    upload.error = upload.detail = None
+    upload.locked_at = None
+    record(
+        session,
+        "upload.ready",
+        target_type="upload",
+        target_id=upload.id,
+        build_id=str(build_id),
+    )
+    await session.commit()
+    log.info("upload %s ready as build %s", upload.id, build_id)
     await _delete_raw(deps, upload)
     return UploadStatus.READY
 
 
 async def _publish(
     deps: WorkerDeps,
-    session: AsyncSession,
+    session: Store,
     upload: BuildUpload,
     release: PlatformRelease,
     game: Game,
@@ -273,27 +276,24 @@ async def _delete_raw(deps: WorkerDeps, upload: BuildUpload) -> None:
 async def expire_stale_uploads(deps: WorkerDeps) -> int:
     """Uploads nunca concluídos: aborta o multipart (liberta espaço) e marca expirados."""
     cutoff = datetime.now(UTC) - timedelta(hours=deps.settings.upload_expiry_hours)
-    async with deps.sessionmaker() as session:
-        stale = (
-            await session.scalars(
-                select(BuildUpload)
-                .where(
-                    BuildUpload.status == UploadStatus.PENDING_UPLOAD,
-                    BuildUpload.created_at < cutoff,
-                )
-                .with_for_update(skip_locked=True)
-                .limit(100)
+    session = deps.new_store()
+    stale = (
+        await session.query(BuildUpload)
+        .eq(status=UploadStatus.PENDING_UPLOAD)
+        .where("created_at", "<", cutoff)
+        .order_by("created_at")
+        .limit(100)
+        .all()
+    )
+    for upload in stale:
+        if upload.multipart_upload_id:
+            await asyncio.to_thread(
+                deps.store.abort_multipart,
+                deps.settings.s3_bucket_uploads,
+                upload.object_key,
+                upload.multipart_upload_id,
             )
-        ).all()
-        for upload in stale:
-            if upload.multipart_upload_id:
-                await asyncio.to_thread(
-                    deps.store.abort_multipart,
-                    deps.settings.s3_bucket_uploads,
-                    upload.object_key,
-                    upload.multipart_upload_id,
-                )
-            upload.status = UploadStatus.EXPIRED
-            upload.multipart_upload_id = None
-        await session.commit()
-        return len(stale)
+        upload.status = UploadStatus.EXPIRED
+        upload.multipart_upload_id = None
+    await session.commit()
+    return len(stale)
