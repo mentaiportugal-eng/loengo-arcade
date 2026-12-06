@@ -12,6 +12,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams, type Locatio
 import { LoengoLogo } from "@loengo/ui";
 
 import { useAuth } from "../auth/AuthProvider";
+import { GoogleButton } from "../auth/GoogleButton";
 
 export type AuthMode = "login" | "register";
 
@@ -149,6 +150,7 @@ function LoginForm({ onDone }: { onDone: () => void }) {
   return (
     <>
       <h1 id="auth-title">Entrar</h1>
+      <GoogleButton mode="login" onDone={onDone} />
       <form onSubmit={onSubmit}>
         <label>
           Email
@@ -189,6 +191,7 @@ function RegisterForm({ onDone }: { onDone: () => void }) {
   return (
     <>
       <h1 id="auth-title">Criar conta</h1>
+      <GoogleButton mode="register" onDone={onDone} />
       <form onSubmit={onSubmit}>
         <label>
           Nome

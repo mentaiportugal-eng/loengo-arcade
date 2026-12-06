@@ -1378,6 +1378,42 @@
         "title": "GameUpdateIn",
         "type": "object"
       },
+      "GoogleLoginIn": {
+        "properties": {
+          "client": {
+            "default": "web",
+            "enum": [
+              "web",
+              "desktop"
+            ],
+            "title": "Client",
+            "type": "string"
+          },
+          "credential": {
+            "maxLength": 4096,
+            "minLength": 20,
+            "title": "Credential",
+            "type": "string"
+          },
+          "device_name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Name"
+          }
+        },
+        "required": [
+          "credential"
+        ],
+        "title": "GoogleLoginIn",
+        "type": "object"
+      },
       "GrantOut": {
         "description": "Um jogo a que o jogador deu acesso (para o poder retirar).",
         "properties": {
@@ -3785,6 +3821,70 @@
         "summary": "Review Queue",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/v1/auth/google": {
+      "post": {
+        "description": "Entrar (ou criar conta) com Google. Uma conta com o mesmo email fica ligada.",
+        "operationId": "loginWithGoogle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleLoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            },
+            "description": "Conta criada"
+          },
+          "401": {
+            "description": "invalid_google_token · google_email_unverified"
+          },
+          "404": {
+            "description": "google_login_disabled"
+          },
+          "409": {
+            "description": "google_account_mismatch · account_conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "rate_limited"
+          }
+        },
+        "summary": "Login Google",
+        "tags": [
+          "auth"
         ]
       }
     },

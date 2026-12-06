@@ -9,13 +9,19 @@ class User(TimestampedDoc):
     collection = "users"
 
     email: str
-    password_hash: str
+    # None = conta só com login Google (sem palavra-passe).
+    password_hash: str | None = None
+    # "sub" da conta Google ligada (estável; o email da conta Google pode mudar).
+    google_sub: str | None = None
     display_name: str
     role: UserRole = UserRole.PLAYER
     country: str = "AO"
 
     def unique_keys(self) -> dict[str, str]:
-        return {"email": self.email.lower()}
+        keys = {"email": self.email.lower()}
+        if self.google_sub:
+            keys["google_sub"] = self.google_sub
+        return keys
 
 
 class Studio(TimestampedDoc):

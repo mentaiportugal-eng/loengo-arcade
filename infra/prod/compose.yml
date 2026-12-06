@@ -20,6 +20,8 @@ x-app: &app
     # Firestore (projeto Firebase): o JSON da conta de serviço vem do .env (uma linha).
     FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?set FIREBASE_PROJECT_ID}
     FIREBASE_SERVICE_ACCOUNT: ${FIREBASE_SERVICE_ACCOUNT:?set FIREBASE_SERVICE_ACCOUNT}
+    # Login com Google (opcional; vazio = desligado).
+    GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     LOENGO_REDIS_URL: redis://redis:6379/0
     LOENGO_JWT_SECRET: ${LOENGO_JWT_SECRET}
     LOENGO_REFRESH_COOKIE_SECURE: "true"
@@ -61,6 +63,7 @@ services:
         VITE_API_URL: https://${API_DOMAIN}
         VITE_SENTRY_DSN: ${WEB_SENTRY_DSN:-}
         VITE_APP_VERSION: ${APP_VERSION:-latest}
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     restart: unless-stopped
     ports:
       - "80:80"

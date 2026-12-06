@@ -38,6 +38,13 @@ class LoginIn(BaseModel):
     device_name: DeviceName | None = None
 
 
+class GoogleLoginIn(BaseModel):
+    # ID token (JWT) devolvido pelo botão "Sign in with Google".
+    credential: Annotated[str, Field(min_length=20, max_length=4096)]
+    client: ClientKind = "web"
+    device_name: DeviceName | None = None
+
+
 class RefreshIn(BaseModel):
     """Desktop envia o refresh token no corpo; a web usa o cookie httpOnly (corpo vazio)."""
 

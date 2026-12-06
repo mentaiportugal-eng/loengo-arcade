@@ -2,15 +2,17 @@ from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import AppSettings, CurrentUser, DbSession
 from app.core.audit import record
 from app.core.config import Settings
 from app.core.ratelimit import by_login_email, limit
 from app.db.store import UniqueViolation
-from app.modules.auth import service
+from app.modules.auth import google, service
 from app.modules.auth.schemas import (
     ClientKind,
+    GoogleLoginIn,
     LoginIn,
     RefreshIn,
     RegisterIn,
@@ -118,6 +120,61 @@ async def login(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="invalid_credentials")
     issued = await service.issue_tokens(session, settings, user, device_name=body.device_name)
     await session.commit()
+    return _token_response(response, settings, issued, body.client)
+
+
+@router.post(
+    "/auth/google",
+    operation_id="loginWithGoogle",
+    responses={
+        201: {"model": TokenOut, "description": "Conta criada"},
+        401: {"description": "invalid_google_token · google_email_unverified"},
+        404: {"description": "google_login_disabled"},
+        409: {"description": "google_account_mismatch · account_conflict"},
+        429: {"description": "rate_limited"},
+    },
+    dependencies=[Depends(limit("login_ip", 20, 60))],
+)
+async def login_google(
+    body: GoogleLoginIn,
+    response: Response,
+    session: DbSession,
+    settings: AppSettings,
+    request: Request,
+) -> TokenOut:
+    """Entrar (ou criar conta) com Google. Uma conta com o mesmo email fica ligada."""
+    if not settings.google_client_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="google_login_disabled")
+    try:
+        identity = await run_in_threadpool(
+            google.verify_id_token, body.credential, settings.google_client_id
+        )
+    except google.InvalidGoogleTokenError:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="invalid_google_token") from None
+    try:
+        user, created = await service.login_with_google(session, identity)
+    except service.GoogleEmailUnverifiedError:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, detail="google_email_unverified"
+        ) from None
+    except service.GoogleAccountMismatchError:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="google_account_mismatch") from None
+    issued = await service.issue_tokens(session, settings, user, device_name=body.device_name)
+    if created:
+        record(
+            session,
+            "user.register",
+            target_type="user",
+            target_id=user.id,
+            actor_id=user.id,
+            request=request,
+            method="google",
+        )
+        response.status_code = status.HTTP_201_CREATED
+    try:
+        await session.commit()
+    except UniqueViolation:  # dois primeiros logins em simultâneo
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="account_conflict") from None
     return _token_response(response, settings, issued, body.client)
 
 

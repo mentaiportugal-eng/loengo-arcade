@@ -50,6 +50,12 @@ class Settings(BaseSettings):
         default=None,
         validation_alias=AliasChoices("LOENGO_GCP_SERVICE_ACCOUNT", "GCP_SERVICE_ACCOUNT"),
     )
+    # Login com Google: ID do cliente OAuth (tipo "Aplicação Web") da Google Cloud. É público
+    # (a web usa o mesmo valor em VITE_GOOGLE_CLIENT_ID). Sem valor, o endpoint dá 404.
+    google_client_id: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("LOENGO_GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_ID"),
+    )
     # Cron da Vercel (Authorization: Bearer <CRON_SECRET>). Sem valor, o endpoint não existe.
     cron_secret: str | None = Field(
         default=None, validation_alias=AliasChoices("LOENGO_CRON_SECRET", "CRON_SECRET")
@@ -158,6 +164,7 @@ class Settings(BaseSettings):
         "firestore_emulator_host",
         "gcp_workload_identity_provider",
         "gcp_service_account",
+        "google_client_id",
         mode="before",
     )
     @classmethod

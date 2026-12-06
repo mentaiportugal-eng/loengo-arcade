@@ -163,6 +163,32 @@ segredos guardados. Na consola Google Cloud do projeto:
 Sem domínio próprio, a app web (`loengo-web.vercel.app`) reencaminha `/v1/*` para a API
 (`apps/web/vercel.json`), por isso o cookie de sessão fica na mesma origem.
 
+## Login com Google
+
+O botão "Continuar com Google" (modal de entrar/criar conta) usa o Google Identity Services:
+a Google entrega ao browser um ID token, e a API (`POST /v1/auth/google`) valida-o (assinatura,
+emissor, audiência = o nosso client id, validade) e devolve uma sessão Loengo normal.
+
+- Primeira vez: cria uma conta sem palavra-passe. Se já existir uma conta com o mesmo email
+  (verificado pela Google), fica ligada a essa conta; a palavra-passe continua a funcionar.
+- A ligação é pelo identificador da conta Google (`sub`), não pelo email.
+
+Configuração (uma vez, na Google Cloud do projeto `loengo-prod`):
+
+1. **Google Auth Platform → Branding**: nome da app "Loengo", email de suporte; público
+   **Externo**. Em **Público**, publicar a app (com os escopos básicos não precisa de revisão).
+2. **Google Auth Platform → Clientes → Criar cliente**, tipo **Aplicação Web**. Em
+   **Origens JavaScript autorizadas**: `https://loengo-web.vercel.app` (e depois
+   `https://loengo.ao`), e para desenvolvimento `http://localhost` e `http://localhost:5173`.
+   Não precisa de URIs de redirecionamento nem do segredo do cliente.
+3. O **ID do cliente** (`…apps.googleusercontent.com`, público) vai para:
+   - API (`loengo-api`): `GOOGLE_CLIENT_ID`;
+   - Web (`loengo-web`): `VITE_GOOGLE_CLIENT_ID` (lido no build: fazer redeploy).
+   - Servidor próprio: `GOOGLE_CLIENT_ID` no `infra/prod/.env` (serve aos dois).
+
+Sem o ID do cliente, o botão não aparece e o endpoint responde 404. A CSP da web já permite
+`https://accounts.google.com/gsi/`.
+
 ## Web na Vercel (opcional)
 
 A app web pode ser servida pela Vercel em vez do Caddy (o API, o worker e o resto continuam

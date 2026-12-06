@@ -177,6 +177,34 @@
   display: grid;
   gap: 0.3rem;
 }
+.auth-google {
+  display: grid;
+  gap: 0.75rem;
+}
+.auth-google-button {
+  display: flex;
+  justify-content: center;
+  min-height: 44px; /* evita salto enquanto o botão da Google carrega */
+}
+.auth-google-status {
+  margin: 0;
+  text-align: center;
+  color: var(--baga-text-2);
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--baga-text-2);
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--baga-border);
+}
 .auth-switch {
   margin: 0;
   color: var(--baga-text-2);

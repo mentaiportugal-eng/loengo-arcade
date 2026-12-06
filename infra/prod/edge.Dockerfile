@@ -22,6 +22,8 @@ ARG VITE_API_URL
 # Opcionais: erros do browser para o Sentry.
 ARG VITE_SENTRY_DSN=
 ARG VITE_APP_VERSION=
+# Opcional: botão "Continuar com Google" (ID do cliente OAuth, público).
+ARG VITE_GOOGLE_CLIENT_ID=
 RUN test -n "$VITE_API_URL" || (echo "VITE_API_URL build arg is required" && exit 1)
 RUN pnpm --filter @loengo/web build
 

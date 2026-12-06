@@ -11,6 +11,8 @@ interface AuthContextValue {
   ready: boolean;
   login(email: string, password: string): Promise<string | null>;
   register(email: string, password: string, displayName: string): Promise<string | null>;
+  /** ID token devolvido pelo botão da Google. */
+  loginWithGoogle(credential: string): Promise<string | null>;
   logout(): Promise<void>;
 }
 
@@ -19,6 +21,11 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 const ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials: "Email ou palavra-passe incorretos.",
   email_taken: "Já existe uma conta com este email.",
+  invalid_google_token: "O login com Google falhou. Tenta novamente.",
+  google_email_unverified: "O email desta conta Google não está verificado.",
+  google_account_mismatch: "Este email já está ligado a outra conta Google.",
+  account_conflict: "Não foi possível concluir o pedido. Tenta novamente.",
+  google_login_disabled: "O login com Google não está disponível.",
 };
 
 function describeError(error: unknown): string {
@@ -53,6 +60,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async register(email, password, displayName) {
       const { data, error } = await authApi.POST("/v1/auth/register", {
         body: { email, password, display_name: displayName, client: "web" },
+      });
+      if (!data) return describeError(error);
+      applyTokens(data);
+      return null;
+    },
+    async loginWithGoogle(credential) {
+      const { data, error } = await authApi.POST("/v1/auth/google", {
+        body: { credential, client: "web" },
       });
       if (!data) return describeError(error);
       applyTokens(data);

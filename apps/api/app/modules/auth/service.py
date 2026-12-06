@@ -13,6 +13,7 @@ from app.core.security import (
 )
 from app.db.models import RefreshToken, User
 from app.db.store import Store, run_transaction
+from app.modules.auth.google import GoogleIdentity
 
 # Dois pedidos de refresh simultâneos com o mesmo token (ex.: dois separadores) não devem
 # ser tratados como roubo. Dentro desta janela, a reutilização só é recusada.
@@ -25,6 +26,14 @@ class EmailTakenError(Exception):
 
 class InvalidRefreshTokenError(Exception):
     pass
+
+
+class GoogleEmailUnverifiedError(Exception):
+    pass
+
+
+class GoogleAccountMismatchError(Exception):
+    """O email já pertence a uma conta ligada a OUTRA conta Google."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,9 +63,38 @@ async def authenticate(session: Store, *, email: str, password: str) -> User | N
     if not verify_password(user.password_hash if user else None, password):
         return None
     assert user is not None
+    assert user.password_hash is not None
     if password_needs_rehash(user.password_hash):
         user.password_hash = hash_password(password)
     return user
+
+
+def _display_name_from(identity: GoogleIdentity) -> str:
+    name = (identity.name or identity.email.split("@", 1)[0]).strip()[:64]
+    return name if len(name) >= 2 else "Jogador"
+
+
+async def login_with_google(session: Store, identity: GoogleIdentity) -> tuple[User, bool]:
+    """Conta ligada à identidade Google: existente, ligada agora pelo email, ou nova.
+
+    Devolve (utilizador, criado). Ligar a uma conta existente pelo email só acontece com o
+    email verificado pela Google; a partir daí a ligação é pelo "sub", que não muda.
+    """
+    user = await session.query(User).eq(google_sub=identity.sub).first()
+    if user is not None:
+        return user, False
+    if not identity.email_verified:
+        raise GoogleEmailUnverifiedError
+    email = normalize_email(identity.email)
+    user = await session.query(User).eq(email=email).first()
+    if user is not None:
+        if user.google_sub is not None:
+            raise GoogleAccountMismatchError
+        user.google_sub = identity.sub
+        return user, False
+    user = User(email=email, google_sub=identity.sub, display_name=_display_name_from(identity))
+    session.add(user)
+    return user, True
 
 
 async def _create_refresh_token(
