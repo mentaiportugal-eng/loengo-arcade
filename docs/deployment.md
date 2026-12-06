@@ -105,9 +105,12 @@ serviço; os clientes (web, launcher) nunca falam com o Firestore diretamente, e
    Sem os índices de `firestore.indexes.json`, algumas consultas falham em produção com
    `FAILED_PRECONDITION` (o emulador não os exige). Ao acrescentar uma consulta com igualdade
    num campo e ordem/intervalo noutro, acrescentar o índice lá.
-4. **Definições do projeto → Contas de serviço → Gerar nova chave privada**. O JSON é um
-   segredo: vai para `FIREBASE_SERVICE_ACCOUNT` (servidor: `infra/prod/.env`, numa só linha;
-   Vercel: variável de ambiente sensível). `FIREBASE_PROJECT_ID` é o id do projeto.
+4. Credenciais da API. `FIREBASE_PROJECT_ID` é o id do projeto.
+   - **Na Vercel, sem chaves** (organizações Google Cloud novas proíbem chaves de contas de
+     serviço): ver [Credenciais sem chaves](#credenciais-sem-chaves-vercel--google-cloud).
+   - **No servidor próprio:** **Definições do projeto → Contas de serviço → Gerar nova chave
+     privada**. O JSON é um segredo e vai para `FIREBASE_SERVICE_ACCOUNT` em
+     `infra/prod/.env`, numa só linha.
 
 Unicidade (emails, slugs, uma compra pendente por jogo…) é garantida pela coleção `_unique`:
 cada chave única ocupa um documento criado na mesma escrita atómica do documento que a usa.
@@ -129,12 +132,33 @@ não correm na Vercel: sem eles, os uploads de builds pelos criadores ficam indi
 |---|---|
 | `LOENGO_ENV` | `prod` |
 | `LOENGO_JWT_SECRET` | segredo forte (sensível) |
-| `FIREBASE_PROJECT_ID` · `FIREBASE_SERVICE_ACCOUNT` | ver [Firestore](#firestore-base-de-dados) |
+| `FIREBASE_PROJECT_ID` | id do projeto Firebase |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` · `GCP_SERVICE_ACCOUNT` | ver [Credenciais sem chaves](#credenciais-sem-chaves-vercel--google-cloud) |
 | `CRON_SECRET` | segredo (sensível); a Vercel envia-o ao cron das sessões abandonadas |
 | `LOENGO_SESSION_REAPER_ENABLED` | `false` (o cron `/internal/cron/reap-sessions` faz esse trabalho) |
 | `LOENGO_RATE_LIMIT_BACKEND` | `memory` (sem Redis) |
 | `LOENGO_CLIENT_IP_HEADER` | `x-real-ip` |
 | `LOENGO_CORS_ORIGINS` · `LOENGO_PUBLIC_API_URL` | origem da app web |
+
+### Credenciais sem chaves (Vercel → Google Cloud)
+
+Em cada pedido a Vercel dá à função um token OIDC de curta duração; a Google troca-o por um
+token de acesso da conta de serviço do Firebase (Workload Identity Federation). Não há
+segredos guardados. Na consola Google Cloud do projeto:
+
+1. **APIs e serviços → Ativar**: *IAM Service Account Credentials API* e *Security Token
+   Service API*.
+2. **IAM e administrador → Federação de identidade da carga de trabalho → Criar pool**
+   (id `vercel`) com um fornecedor **OpenID Connect** (id `vercel`):
+   - Emissor: `https://oidc.vercel.com/<slug-da-equipa-vercel>`
+   - Públicos permitidos: `https://vercel.com/<slug-da-equipa-vercel>`
+   - Mapeamento: `google.subject` = `assertion.sub`
+   - Condição: `assertion.sub == "owner:<slug>:project:loengo-api:environment:production"`
+3. No pool: **Conceder acesso → Representação de conta de serviço**, conta
+   `firebase-adminsdk-…@<projeto>.iam.gserviceaccount.com`, só para o `subject` acima.
+4. Na Vercel (`loengo-api`): `GCP_WORKLOAD_IDENTITY_PROVIDER` =
+   `projects/<número-do-projeto>/locations/global/workloadIdentityPools/vercel/providers/vercel`
+   e `GCP_SERVICE_ACCOUNT` = o email da conta de serviço.
 
 Sem domínio próprio, a app web (`loengo-web.vercel.app`) reencaminha `/v1/*` para a API
 (`apps/web/vercel.json`), por isso o cookie de sessão fica na mesma origem.

@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import random
 import uuid
 import weakref
 from collections.abc import Awaitable, Callable, Iterable, Sequence
@@ -125,6 +126,16 @@ def make_client(settings: Settings) -> AsyncClient:
         return AsyncClient(
             project=settings.firebase_project_id,
             credentials=AnonymousCredentials(),  # type: ignore[no-untyped-call]
+            database=settings.firestore_database,
+        )
+    if settings.gcp_workload_identity_provider and settings.gcp_service_account:
+        from app.core.gcp_oidc import workload_identity_credentials
+
+        return AsyncClient(
+            project=settings.firebase_project_id,
+            credentials=workload_identity_credentials(
+                settings.gcp_workload_identity_provider, settings.gcp_service_account
+            ),
             database=settings.firestore_database,
         )
     if settings.firebase_service_account:
@@ -462,8 +473,15 @@ class Store:
             self._original[key] = doc.to_firestore()
 
 
+TX_ATTEMPTS = 8
+
+
 async def run_transaction[T](client: AsyncClient, fn: Callable[[Store], Awaitable[T]]) -> T:
-    """Corre `fn` numa transação do Firestore (repetida se houver conflito)."""
+    """Corre `fn` numa transação do Firestore, repetida se houver conflito.
+
+    Entre tentativas espera um pouco (exponencial, com variação aleatória): sem isso, pedidos
+    que disputam o mesmo documento voltam a colidir logo a seguir.
+    """
 
     @async_transactional
     async def body(transaction: AsyncTransaction) -> T:
@@ -472,10 +490,17 @@ async def run_transaction[T](client: AsyncClient, fn: Callable[[Store], Awaitabl
         store._write_into(transaction)
         return result
 
-    try:
-        return await body(client.transaction(max_attempts=10))
-    except (gexc.AlreadyExists, gexc.Conflict) as exc:
-        raise UniqueViolation(str(exc)) from exc
+    for attempt in range(TX_ATTEMPTS):
+        try:
+            return await body(client.transaction(max_attempts=1))
+        except (gexc.AlreadyExists, gexc.Conflict) as exc:
+            raise UniqueViolation(str(exc)) from exc
+        except (ValueError, gexc.Aborted):
+            # ValueError: a biblioteca embrulha o Aborted ao esgotar as tentativas internas.
+            if attempt == TX_ATTEMPTS - 1:
+                raise
+            await asyncio.sleep(random.uniform(0, 0.05 * 2**attempt))  # noqa: S311
+    raise AssertionError("inalcançável")
 
 
 async def get_store() -> Store:

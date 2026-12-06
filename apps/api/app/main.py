@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import __version__
 from app.api import health, internal
 from app.core.config import get_settings
+from app.core.gcp_oidc import VercelOidcMiddleware
 from app.core.logging import RequestIdMiddleware, configure_logging
 from app.core.observability import init_observability
 from app.core.public_cors import PublicCorsMiddleware
@@ -76,6 +77,8 @@ def create_app() -> FastAPI:
     )
     # Mais exterior: o request id existe para todo o pedido (incluindo CORS e erros).
     app.add_middleware(RequestIdMiddleware)
+    if settings.gcp_workload_identity_provider:
+        app.add_middleware(VercelOidcMiddleware)
     app.include_router(health.router)
     app.include_router(internal.router)
     app.include_router(auth_router)

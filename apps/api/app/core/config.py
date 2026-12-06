@@ -37,6 +37,19 @@ class Settings(BaseSettings):
         default=None,
         validation_alias=AliasChoices("LOENGO_FIRESTORE_EMULATOR_HOST", "FIRESTORE_EMULATOR_HOST"),
     )
+    # Sem chaves (Vercel): Workload Identity Federation com o OIDC da Vercel, que se faz passar
+    # pela conta de serviço. Ver app/core/gcp_oidc.py e docs/deployment.md.
+    #   projects/<número>/locations/global/workloadIdentityPools/<pool>/providers/<id>
+    gcp_workload_identity_provider: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "LOENGO_GCP_WORKLOAD_IDENTITY_PROVIDER", "GCP_WORKLOAD_IDENTITY_PROVIDER"
+        ),
+    )
+    gcp_service_account: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("LOENGO_GCP_SERVICE_ACCOUNT", "GCP_SERVICE_ACCOUNT"),
+    )
     # Cron da Vercel (Authorization: Bearer <CRON_SECRET>). Sem valor, o endpoint não existe.
     cron_secret: str | None = Field(
         default=None, validation_alias=AliasChoices("LOENGO_CRON_SECRET", "CRON_SECRET")
@@ -143,6 +156,8 @@ class Settings(BaseSettings):
         "client_ip_header",
         "firebase_service_account",
         "firestore_emulator_host",
+        "gcp_workload_identity_provider",
+        "gcp_service_account",
         mode="before",
     )
     @classmethod
