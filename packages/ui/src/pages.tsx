@@ -9,10 +9,11 @@ import { createContext, useContext, useEffect, useState, type DependencyList, ty
 import type { ApiClient, Schemas } from "@loengo/api-client";
 
 import { GameGrid, GameGridSkeleton } from "./GameCard";
+import { GameSearch } from "./GameSearch";
 import { ActivityFeed, FeaturedCarousel, FeaturedHero, plural } from "./Hub";
 import { IconCheck, IconMonitor } from "./icons";
 import { AppLink, useRuntime } from "./runtime";
-import { ModeSwitch, Panel, PlatformTabs, SearchBox, type HubMode, type PlatformFilter } from "./Shell";
+import { ModeSwitch, Panel, PlatformTabs, type HubMode, type PlatformFilter } from "./Shell";
 
 type Hub = Schemas["HubOut"];
 
@@ -110,7 +111,7 @@ export function HubPage({
   return (
     <>
       <div className="baga-topbar">
-        <SearchBox value={q} onChange={(value) => onQuery({ ...query, q: value })} />
+        <GameSearch client={client} value={q} onSubmit={(value) => onQuery({ ...query, q: value })} />
         <div className="baga-topbar-end">
           <ModeSwitch
             value={mode}

@@ -14,65 +14,93 @@ type GameSummary = Schemas["GameSummary"];
 const SLIDE_MS = 7000;
 
 /**
- * Palco do topo: carrossel com os últimos jogos publicados. Avança sozinho, pára quando o rato
- * ou o foco estão no palco (e com "reduzir movimento"), e tem setas e pontos para navegar.
+ * Palco do topo: carrossel com os últimos jogos publicados. Os diapositivos deslizam lado a
+ * lado e avançam sozinhos; pára com o rato ou o foco no palco e com o separador escondido.
+ * As setas ficam sobre o banner e só aparecem ao passar o rato (sempre, em ecrãs táteis).
+ * Com "reduzir movimento", troca sem deslizar.
  */
 export function FeaturedCarousel({ games }: { games: GameSummary[] }) {
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [hidden, setHidden] = useState(() => typeof document !== "undefined" && document.hidden);
   const count = games.length;
-  const current = Math.min(index, count - 1);
+  const current = Math.min(index, Math.max(count - 1, 0));
+  const paused = hovered || focused || hidden;
+
+  useEffect(() => {
+    const onVisibility = () => setHidden(document.hidden);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
 
   useEffect(() => {
     if (count < 2 || paused) return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const timer = setTimeout(() => setIndex((i) => (i + 1) % count), SLIDE_MS);
     return () => clearTimeout(timer);
   }, [count, paused, current]);
 
-  const game = games[current];
-  if (!game) return null;
+  if (count === 0) return null;
   const go = (step: number) => setIndex((current + step + count) % count);
   return (
     <section
       className="baga-carousel"
       aria-roledescription="carrossel"
       aria-label="Jogos publicados recentemente"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setPaused(false)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setFocused(false)}
       onKeyDown={(e) => {
         if (e.key === "ArrowLeft") go(-1);
         if (e.key === "ArrowRight") go(1);
       }}
     >
-      <FeaturedHero
-        key={game.id}
-        game={game}
-        eyebrow={current === 0 ? "Novidade" : "Publicado recentemente"}
-        label={`${current + 1} de ${count}`}
-      />
-      {count > 1 && (
-        <div className="baga-carousel-nav">
-          <button type="button" className="baga-carousel-arrow" aria-label="Jogo anterior" onClick={() => go(-1)}>
-            <IconChevronLeft width={18} height={18} />
-          </button>
-          <div className="baga-carousel-dots">
-            {games.map((g, i) => (
-              <button
-                key={g.id}
-                type="button"
-                aria-label={`${g.title} (${i + 1} de ${count})`}
-                aria-current={i === current}
-                className={i === current ? "active" : ""}
-                onClick={() => setIndex(i)}
+      <div className="baga-carousel-viewport">
+        <div className="baga-carousel-track" style={{ transform: `translateX(-${current * 100}%)` }}>
+          {games.map((game, i) => (
+            <div key={game.id} className="baga-carousel-slide" inert={i !== current} aria-hidden={i !== current}>
+              <FeaturedHero
+                game={game}
+                eyebrow={i === 0 ? "Novidade" : "Publicado recentemente"}
+                label={`${i + 1} de ${count}`}
               />
-            ))}
-          </div>
-          <button type="button" className="baga-carousel-arrow" aria-label="Jogo seguinte" onClick={() => go(1)}>
-            <IconChevronRight width={18} height={18} />
-          </button>
+            </div>
+          ))}
+        </div>
+        {count > 1 && (
+          <>
+            <button
+              type="button"
+              className="baga-carousel-arrow baga-carousel-arrow--prev"
+              aria-label="Jogo anterior"
+              onClick={() => go(-1)}
+            >
+              <IconChevronLeft width={22} height={22} />
+            </button>
+            <button
+              type="button"
+              className="baga-carousel-arrow baga-carousel-arrow--next"
+              aria-label="Jogo seguinte"
+              onClick={() => go(1)}
+            >
+              <IconChevronRight width={22} height={22} />
+            </button>
+          </>
+        )}
+      </div>
+      {count > 1 && (
+        <div className="baga-carousel-dots">
+          {games.map((g, i) => (
+            <button
+              key={g.id}
+              type="button"
+              aria-label={`${g.title} (${i + 1} de ${count})`}
+              aria-current={i === current}
+              className={i === current ? "active" : ""}
+              onClick={() => setIndex(i)}
+            />
+          ))}
         </div>
       )}
     </section>

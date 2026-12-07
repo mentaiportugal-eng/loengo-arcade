@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { IconSearch } from "./icons";
 import { LoengoLogo } from "./Logo";
 import { AppLink } from "./runtime";
 
@@ -77,15 +76,6 @@ export function ProfileCard({ name, status, children }: { name: string; status: 
       <strong>{name}</strong>
       <span className="subtle">{status}</span>
       {children}
-    </div>
-  );
-}
-
-export function SearchBox({ value, onChange }: { value: string; onChange: (q: string) => void }) {
-  return (
-    <div className="baga-search" role="search">
-      <IconSearch />
-      <input type="search" placeholder="Pesquisar jogos…" aria-label="Pesquisar jogos" value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }

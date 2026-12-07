@@ -2,6 +2,7 @@ export { ApiStatus } from "./ApiStatus";
 export * from "./Badge";
 export * from "./Cover";
 export * from "./GameCard";
+export * from "./GameSearch";
 export * from "./Hub";
 export * from "./icons";
 export * from "./Logo";

@@ -845,6 +845,79 @@ button.baga-nav-item:hover:not(:disabled) {
   width: 100%;
   padding-left: 2.2rem !important;
 }
+/* Lista de resultados por baixo da caixa de pesquisa. */
+.baga-search-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  overflow: hidden;
+  border: 1px solid var(--baga-border-strong);
+  border-radius: var(--baga-radius-lg);
+  background: var(--baga-surface-2);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.45);
+}
+.baga-search-results ul {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+}
+.baga-search-results li {
+  border-radius: var(--baga-radius);
+}
+.baga-search-results li.active {
+  background: var(--baga-surface-3);
+}
+.baga-search-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.baga-search-cover {
+  flex: none;
+  width: 36px;
+  overflow: hidden;
+  border-radius: var(--baga-radius-sm);
+}
+.baga-search-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.baga-search-text strong {
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.baga-search-text span {
+  color: var(--baga-text-3);
+  font-size: 0.85em;
+}
+.baga-search-status {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--baga-text-3);
+}
+.baga-search-all {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 10px 16px;
+  border: 0;
+  border-top: 1px solid var(--baga-border);
+  border-radius: 0;
+  background: none;
+  color: var(--baga-accent);
+  text-align: left;
+}
+.baga-search-all:hover {
+  background: var(--baga-surface-3);
+}
 
 .baga-topbar-end {
   margin-left: auto;
@@ -1091,46 +1164,87 @@ button.baga-switch[aria-checked="true"]:hover:not(:disabled) {
   background: linear-gradient(90deg, rgb(10 8 9 / 88%) 0%, rgb(10 8 9 / 70%) 60%, rgb(10 8 9 / 0%) 100%);
   text-shadow: 0 1px 12px rgb(0 0 0 / 45%);
 }
-/* Carrossel do topo: um palco de cada vez, com setas e pontos por baixo. */
+/* Carrossel do topo: os diapositivos deslizam lado a lado; setas sobre o banner, ao passar o rato. */
 .baga-carousel {
   margin-bottom: 40px;
 }
-.baga-carousel .baga-stage {
-  /* Todos os diapositivos com a mesma altura: as setas não saltam ao mudar. */
-  min-height: 380px;
-  margin-bottom: 12px;
-  animation: baga-slide-in 360ms ease-out;
+.baga-carousel-viewport {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--baga-radius-lg);
 }
-@keyframes baga-slide-in {
-  from {
-    opacity: 0.35;
+.baga-carousel-track {
+  display: flex;
+  transition: transform 700ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: transform;
+}
+.baga-carousel-slide {
+  display: flex;
+  flex: 0 0 100%;
+  min-width: 0;
+}
+.baga-carousel .baga-stage {
+  /* Todos os diapositivos com a mesma altura (a pista estica-os). */
+  flex: 1;
+  min-height: 380px;
+  margin: 0;
+}
+@media (min-width: 981px) {
+  /* Espaço para a seta da esquerda não tapar o texto. */
+  .baga-carousel .baga-stage-content {
+    padding-left: 84px;
   }
-  to {
+}
+.baga-carousel-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 999px;
+  background: rgb(15 12 10 / 0.45);
+  color: #fff;
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transform: translateY(-50%) scale(0.9);
+  transition: opacity 200ms ease, transform 200ms ease, background 150ms ease;
+}
+.baga-carousel-arrow--prev {
+  left: 16px;
+}
+.baga-carousel-arrow--next {
+  right: 16px;
+}
+.baga-carousel-arrow:hover {
+  background: rgb(15 12 10 / 0.7);
+}
+.baga-carousel-viewport:hover .baga-carousel-arrow,
+.baga-carousel-arrow:focus-visible {
+  opacity: 1;
+  transform: translateY(-50%) scale(1);
+}
+@media (hover: none) {
+  .baga-carousel-arrow {
     opacity: 1;
+    transform: translateY(-50%);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .baga-carousel .baga-stage {
-    animation: none;
+  .baga-carousel-track,
+  .baga-carousel-arrow {
+    transition: none;
   }
-}
-.baga-carousel-nav {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
-.baga-carousel-arrow {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border-radius: 999px;
 }
 .baga-carousel-dots {
   display: flex;
+  justify-content: center;
   gap: 6px;
+  margin-top: 12px;
 }
 .baga-carousel-dots button {
   width: 8px;
@@ -1141,7 +1255,7 @@ button.baga-switch[aria-checked="true"]:hover:not(:disabled) {
   border-radius: 999px;
   background: var(--baga-text-3);
   opacity: 0.5;
-  transition: width 200ms ease, opacity 200ms ease;
+  transition: width 300ms ease, opacity 300ms ease;
 }
 .baga-carousel-dots button.active {
   width: 22px;
