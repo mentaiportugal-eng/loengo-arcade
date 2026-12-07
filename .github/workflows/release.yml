@@ -94,8 +94,15 @@ jobs:
       - name: Instaladores e ficheiros de auto-update
         shell: bash
         run: |
+          extra=()
+          if [ -z "$CSC_LINK" ]; then
+            # Sem certificado: variáveis vazias fazem o electron-builder procurar um ficheiro "".
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            # macOS: assinatura ad-hoc. Sem nenhuma, o Apple Silicon diz que a app está danificada.
+            [ "${{ matrix.target }}" = "--mac" ] && extra+=(-c.mac.identity=-)
+          fi
           pnpm --filter @loengo/desktop exec electron-builder --config electron-builder.yml ${{ matrix.target }} --publish never \
-            -c.publish.provider=github -c.publish.owner="${GITHUB_REPOSITORY%/*}" -c.publish.repo="${GITHUB_REPOSITORY#*/}"
+            -c.publish.provider=github -c.publish.owner="${GITHUB_REPOSITORY%/*}" -c.publish.repo="${GITHUB_REPOSITORY#*/}" "${extra[@]}"
       - uses: actions/upload-artifact@v4
         with:
           name: launcher-${{ matrix.os }}
