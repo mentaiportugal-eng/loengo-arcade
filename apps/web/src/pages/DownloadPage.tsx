@@ -2,6 +2,9 @@
  * Baixar o Loengo Launcher: deteta o sistema do visitante e sugere o instalador certo; mostra
  * também todas as versões (Windows, macOS, Linux), com tamanho e SHA-256 para verificar.
  */
+import { useEffect } from "react";
+import { useLocation } from "react-router";
+
 import type { Schemas } from "@loengo/api-client";
 import { IconDownload, IconMonitor, IconShield } from "@loengo/ui";
 
@@ -96,6 +99,11 @@ export function DownloadPage() {
     if (!data) throw new Error("load_failed");
     return data;
   }, []);
+  // /download#windows (ex.: vindo da página do launcher): os cartões só existem depois de carregar.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (state.status === "ok" && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
+  }, [state.status, hash]);
 
   return (
     <section className="download">
@@ -249,6 +257,7 @@ function SystemCard({
   const current = DESKTOP_OS === system.name;
   return (
     <article
+      id={system.key}
       className={current ? "download-system is-current" : "download-system"}
       aria-current={current || undefined}
     >
