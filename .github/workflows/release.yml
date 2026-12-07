@@ -126,6 +126,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+          # Este job não instala o pnpm: sem a cache automática do packageManager.
+          package-manager-cache: false
       - uses: actions/download-artifact@v4
         with:
           path: dist
