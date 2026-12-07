@@ -26,7 +26,7 @@ def test_game_preview_has_open_graph_tags_escaped(api: TestClient) -> None:
     response = api.get("/v1/seo/games/kianda")
     assert response.status_code == 200
     html = response.text
-    title = "Kianda &quot;&amp; &lt;b&gt;&quot; — Loengo"
+    title = "Kianda &quot;&amp; &lt;b&gt;&quot; - Loengo"
     assert f'<meta property="og:title" content="{title}">' in html
     assert '<meta property="og:description" content="Ondas de Luanda.">' in html
     assert '<meta property="og:url" content="http://localhost:5173/games/kianda">' in html

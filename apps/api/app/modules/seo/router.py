@@ -23,7 +23,7 @@ from app.modules.catalog.schemas import SLUG_PATTERN
 router = APIRouter(prefix="/v1/seo", include_in_schema=False)
 
 SITE_NAME = "Loengo"
-DEFAULT_TITLE = "Loengo — Plataforma de jogos"
+DEFAULT_TITLE = "Loengo - Plataforma de jogos"
 DEFAULT_DESCRIPTION = "Jogos feitos em Angola, num só lugar. No browser, no PC e no telemóvel."
 # Páginas públicas fixas (as privadas e as de conta não entram).
 STATIC_PAGES = (
@@ -105,7 +105,7 @@ async def game_preview(
         )
         return HTMLResponse(html, status_code=404, headers={"Cache-Control": CACHE})
     html = _preview_html(
-        title=f"{game.title} — {SITE_NAME}",
+        title=f"{game.title} - {SITE_NAME}",
         description=game.short_description or DEFAULT_DESCRIPTION,
         url=f"{base}/games/{game.slug}",
         image=_safe_image(game.banner_url) or _safe_image(game.cover_url) or default_image,

@@ -90,7 +90,7 @@ function safeImage(url: string | null | undefined): string | null {
 export function useSeo({ title, description, path, image, noindex = false, jsonLd }: SeoOptions) {
   const json = jsonLd ? JSON.stringify(jsonLd) : null;
   useEffect(() => {
-    const fullTitle = title ? `${title} — ${SITE_NAME}` : `${SITE_NAME} — Plataforma de jogos`;
+    const fullTitle = title ? `${title} - ${SITE_NAME}` : `${SITE_NAME} - Plataforma de jogos`;
     const desc = clip(description || DEFAULT_DESCRIPTION);
     const url = path !== undefined && !noindex ? `${SITE_URL}${path}` : null;
     document.title = fullTitle;
