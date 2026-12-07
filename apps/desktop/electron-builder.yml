@@ -64,7 +64,13 @@ deb:
 
 mac:
   # zip: o auto-update no macOS (Squirrel.Mac) usa o zip, não o dmg.
-  target: [dmg, zip]
+  # arm64 (Apple Silicon) e x64 (Intel): um instalador para cada, com a arquitetura no nome.
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+  artifactName: ${productName}-${version}-${arch}.${ext}
   files:
     - "!node_modules/koffi/**"
     - "!node_modules/@koromix/**"

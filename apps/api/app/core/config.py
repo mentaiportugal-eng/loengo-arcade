@@ -96,6 +96,8 @@ class Settings(BaseSettings):
     # --- Builds Desktop ----------------------------------------------------------
     # Chave privada Ed25519 (PEM) que assina os manifestos. Em produção: segredo/KMS.
     manifest_signing_key_path: Path = REPO_ROOT / "infra" / "keys" / "manifest-signing-dev.pem"
+    # Alternativa ao ficheiro (ex.: Vercel, sem disco): o PEM inteiro numa variável de ambiente.
+    manifest_signing_key: SecretStr | None = None
     manifest_signing_key_id: str = "dev-1"
     min_launcher_version: str = "0.1.0"
     # Página /download: pasta (URL, com "/" no fim) com os instaladores do launcher e o

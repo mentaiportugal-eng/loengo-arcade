@@ -79,6 +79,15 @@ def generate_private_key_pem(path: Path) -> Ed25519PrivateKey:
     return key
 
 
+def load_private_key_pem(
+    pem: bytes, source: str = "LOENGO_MANIFEST_SIGNING_KEY"
+) -> Ed25519PrivateKey:
+    key = serialization.load_pem_private_key(pem, password=None)
+    if not isinstance(key, Ed25519PrivateKey):
+        raise SigningKeyMissingError(f"{source} is not an Ed25519 private key")
+    return key
+
+
 def load_private_key(path: Path) -> Ed25519PrivateKey:
     if not path.is_file():
         raise SigningKeyMissingError(
@@ -94,7 +103,11 @@ def load_private_key(path: Path) -> Ed25519PrivateKey:
 def signer_from_settings(settings: Settings) -> ManifestSigner:
     return ManifestSigner(
         key_id=settings.manifest_signing_key_id,
-        private_key=load_private_key(settings.manifest_signing_key_path),
+        private_key=(
+            load_private_key_pem(settings.manifest_signing_key.get_secret_value().encode())
+            if settings.manifest_signing_key
+            else load_private_key(settings.manifest_signing_key_path)
+        ),
     )
 
 

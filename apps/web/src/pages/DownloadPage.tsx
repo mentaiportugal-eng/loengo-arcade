@@ -32,14 +32,15 @@ const SYSTEMS: {
     name: "Windows",
     requirement: "Windows 10 ou 11, 64 bits",
     install:
-      "Abre o instalador e segue os passos. Não precisa de permissões de administrador.",
+      "Abre o instalador e segue os passos. Não precisa de permissões de administrador. O instalador ainda não tem assinatura digital: se o Windows mostrar «O Windows protegeu o PC», carrega em «Mais informações» e depois em «Executar mesmo assim».",
     checksum: "Get-FileHash -Algorithm SHA256",
   },
   {
     key: "macos",
     name: "macOS",
     requirement: "macOS 11 ou mais recente",
-    install: "Abre o .dmg e arrasta o Loengo para a pasta Aplicações.",
+    install:
+      "Abre o .dmg e arrasta o Loengo para a pasta Aplicações. A app ainda não está registada na Apple: se o macOS disser que não a consegue verificar, abre Definições do Sistema → Privacidade e Segurança e carrega em «Abrir mesmo assim».",
     checksum: "shasum -a 256",
   },
   {
