@@ -7,6 +7,7 @@
 import type { AuthUser, Result } from "@loengo/core";
 
 import { ApiError, apiRequest, errorCode, type TokenOut } from "../api";
+import { browserLogin, type BrowserLoginDeps } from "./browser-login";
 import type { TokenStore } from "./token-store";
 
 const REFRESH_MARGIN_MS = 30_000;
@@ -39,6 +40,25 @@ export class AuthService {
 
   register(email: string, password: string, displayName: string): Promise<Result<AuthUser>> {
     return this.authenticate("/v1/auth/register", { email, password, display_name: displayName });
+  }
+
+  /** Entrar pelo browser do sistema (email ou Google, como na web). Ver browser-login.ts. */
+  async loginWithBrowser(deps: Omit<BrowserLoginDeps, "exchange">): Promise<Result<AuthUser>> {
+    try {
+      await browserLogin({
+        ...deps,
+        exchange: async (code, verifier) => {
+          const tokens = await apiRequest<TokenOut>("/v1/auth/launcher/token", {
+            method: "POST",
+            body: { code, code_verifier: verifier, device_name: this.deviceName },
+          });
+          await this.apply(tokens);
+        },
+      });
+      return { ok: true, value: this.user! };
+    } catch (err) {
+      return { ok: false, error: errorCode(err, "auth_failed") };
+    }
   }
 
   async logout(): Promise<void> {

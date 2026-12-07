@@ -7,6 +7,7 @@ Disallow: /account
 Disallow: /notifications
 Disallow: /play/
 Disallow: /oauth/
+Disallow: /launcher-login
 Disallow: /admin/
 Disallow: /dev/games/
 Disallow: /*?auth=

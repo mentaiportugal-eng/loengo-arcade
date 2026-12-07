@@ -41,7 +41,7 @@ import { DownloadsView } from "./DownloadsView";
 import { GameView } from "./GameView";
 import { LauncherView } from "./LauncherView";
 import { LibraryView } from "./LibraryView";
-import { LoginView } from "./LoginView";
+import { AuthModal, type AuthMode } from "./AuthModal";
 import { WindowFrame } from "./TitleBar";
 import { useLauncher } from "./useLauncher";
 
@@ -65,14 +65,9 @@ export function App() {
       </WindowFrame>
     );
   }
-  if (!user) {
-    return (
-      <WindowFrame title="Entrar">
-        <LoginView onAuthenticated={setUser} />
-      </WindowFrame>
-    );
-  }
-  return <Shell user={user} appInfo={appInfo} onLogout={() => setUser(null)} />;
+  // Como na web: abre sempre nos jogos; entrar é um popup (links "/login") e só é pedido para o que
+  // precisa de conta (biblioteca, tempo de jogo, instalar, comprar).
+  return <Shell user={user} appInfo={appInfo} onUser={setUser} />;
 }
 
 /**
@@ -90,10 +85,12 @@ function useNavigation() {
   return { path, pathname: url.pathname, params: url.searchParams, canGoBack: stack.length > 1, navigate, back };
 }
 
-function Shell({ user, appInfo, onLogout }: { user: AuthUser; appInfo: AppInfo; onLogout: () => void }) {
+function Shell({ user, appInfo, onUser }: { user: AuthUser | null; appInfo: AppInfo; onUser: (user: AuthUser | null) => void }) {
   const nav = useNavigation();
   const launcher = useLauncher();
   const [notice, setNotice] = useState<string | null>(null);
+  /** Popup de entrar / criar conta (os links "/login" e "/register" abrem-no). */
+  const [authMode, setAuthMode] = useState<AuthMode | null>(null);
 
   const report = useCallback((outcome: { ok: boolean; error?: string } | void) => {
     if (outcome && !outcome.ok) setNotice(describeError(outcome.error ?? "unknown"));
@@ -137,13 +134,14 @@ function Shell({ user, appInfo, onLogout }: { user: AuthUser; appInfo: AppInfo; 
         className={className}
         onClick={(event) => {
           event.preventDefault();
-          nav.navigate(to);
+          if (to === "/login" || to === "/register") setAuthMode(to === "/login" ? "login" : "register");
+          else nav.navigate(to);
         }}
       >
         {children}
       </a>
     ),
-    [nav],
+    [nav, setAuthMode],
   );
 
   const hubQuery = parseHubQuery(nav.params);
@@ -159,11 +157,11 @@ function Shell({ user, appInfo, onLogout }: { user: AuthUser; appInfo: AppInfo; 
   let content;
   if (nav.pathname.startsWith("/games/")) {
     const slug = decodeURIComponent(nav.pathname.slice("/games/".length));
-    content = <GameView key={slug} slug={slug} appInfo={appInfo} launcher={launcher} />;
+    content = <GameView key={slug} slug={slug} appInfo={appInfo} launcher={launcher} signedIn={Boolean(user)} />;
   } else if (nav.pathname === "/library") {
-    content = <LibraryView launcher={launcher} />;
+    content = user ? <LibraryView launcher={launcher} /> : <SignInPrompt text="Entra para veres os teus jogos e o que instalaste." />;
   } else if (nav.pathname === "/playtime") {
-    content = <PlaytimePage client={api} />;
+    content = user ? <PlaytimePage client={api} /> : <SignInPrompt text="Entra para veres o teu tempo de jogo." />;
   } else if (nav.pathname === "/studios") {
     content = <StudiosPage client={api} selected={nav.params.get("studio")} />;
   } else if (nav.pathname === "/community") {
@@ -223,18 +221,31 @@ function Shell({ user, appInfo, onLogout }: { user: AuthUser; appInfo: AppInfo; 
                     ]}
                   />
                   <div className="baga-sidebar-footer">
-                    <ProfileCard name={user.display_name} status={<PlayedHours />}>
-                      <button
-                        type="button"
-                        className="btn-ghost btn-sm btn-block"
-                        onClick={async () => {
-                          await window.loengo.auth.logout();
-                          onLogout();
-                        }}
-                      >
-                        <IconLogout width={14} height={14} /> Sair
-                      </button>
-                    </ProfileCard>
+                    {user ? (
+                      <ProfileCard name={user.display_name} status={<PlayedHours />}>
+                        <button
+                          type="button"
+                          className="btn-ghost btn-sm btn-block"
+                          onClick={async () => {
+                            await window.loengo.auth.logout();
+                            onUser(null);
+                            nav.navigate("/");
+                          }}
+                        >
+                          <IconLogout width={14} height={14} /> Sair
+                        </button>
+                      </ProfileCard>
+                    ) : (
+                      <div className="baga-profile baga-profile--guest">
+                        <span className="subtle">Entra para guardar jogos, instalar e comprar.</span>
+                        <AppLink to="/login" className="btn btn-primary btn-block">
+                          Entrar
+                        </AppLink>
+                        <AppLink to="/register" className="btn btn-ghost btn-block">
+                          Criar conta
+                        </AppLink>
+                      </div>
+                    )}
                   </div>
                 </>
               }
@@ -251,6 +262,14 @@ function Shell({ user, appInfo, onLogout }: { user: AuthUser; appInfo: AppInfo; 
               )}
               {content}
             </AppShell>
+            <AuthModal
+              mode={user ? null : authMode}
+              onClose={() => setAuthMode(null)}
+              onAuthenticated={(signedIn) => {
+                onUser(signedIn);
+                setAuthMode(null);
+              }}
+            />
           </HubProvider>
         </LinkProvider>
       </RuntimeProvider>
@@ -324,3 +343,15 @@ function Aside({
   );
 }
 
+
+/** Páginas que precisam de conta, sem sessão: explica e leva ao login. */
+function SignInPrompt({ text }: { text: string }) {
+  return (
+    <div className="baga-empty signin-prompt">
+      <p>{text}</p>
+      <AppLink to="/login" className="btn btn-primary">
+        Entrar
+      </AppLink>
+    </div>
+  );
+}

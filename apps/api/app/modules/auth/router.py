@@ -1,18 +1,29 @@
+import base64
+import hashlib
+import hmac
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
+from urllib.parse import urlencode
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request, Response, status
+from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import AppSettings, CurrentUser, DbSession
 from app.core.audit import record
 from app.core.config import Settings
 from app.core.ratelimit import by_login_email, limit
+from app.core.security import hash_refresh_token, new_refresh_token
+from app.db.models import LauncherAuthCode, User
 from app.db.store import UniqueViolation
 from app.modules.auth import google, service
 from app.modules.auth.schemas import (
     ClientKind,
+    CodeChallenge,
     GoogleLoginIn,
+    LauncherCodeIn,
+    LauncherCodeOut,
+    LauncherTokenIn,
     LoginIn,
     PasswordChangeIn,
     RefreshIn,
@@ -28,6 +39,9 @@ REFRESH_COOKIE = "loengo_rt"
 COOKIE_PATH = "/v1/auth"
 
 RefreshCookie = Annotated[str | None, Cookie(alias=REFRESH_COOKIE)]
+
+# O código do launcher só tem de sobreviver ao redirect para 127.0.0.1 e à troca.
+LAUNCHER_CODE_TTL_S = 120
 
 
 def _set_refresh_cookie(response: Response, settings: Settings, token: str) -> None:
@@ -276,3 +290,94 @@ async def change_password(
 @router.get("/me", operation_id="getMe")
 async def me(user: CurrentUser) -> UserOut:
     return UserOut.model_validate(user)
+
+
+# --- Entrar no launcher pelo browser ------------------------------------------------------
+# 1. O launcher abre no browser do sistema /v1/auth/launcher/start (com o code_challenge, a porta
+#    local onde espera e um state), que redireciona para a página /launcher-login da web.
+# 2. Na web, com sessão (email, Google, …), o jogador confirma: a web pede um código de uso único
+#    (POST /code) e redireciona para http://127.0.0.1:{porta}/callback?code&state.
+# 3. O launcher troca o código pelos seus tokens (POST /token) com o code_verifier, que nunca
+#    saiu dele: quem intercetar o código não o consegue usar.
+
+
+@router.get(
+    "/auth/launcher/start",
+    operation_id="startLauncherLogin",
+    status_code=status.HTTP_302_FOUND,
+    response_class=RedirectResponse,
+)
+async def start_launcher_login(
+    settings: AppSettings,
+    code_challenge: CodeChallenge,
+    port: Annotated[int, Query(ge=1024, le=65535)],
+    state: Annotated[str, Query(pattern=r"^[A-Za-z0-9_-]{16,64}$")],
+) -> RedirectResponse:
+    query = urlencode({"code_challenge": code_challenge, "port": port, "state": state})
+    return RedirectResponse(
+        f"{settings.public_web_url.rstrip('/')}/launcher-login?{query}",
+        status_code=status.HTTP_302_FOUND,
+    )
+
+
+@router.post(
+    "/auth/launcher/code",
+    operation_id="createLauncherCode",
+    responses={429: {"description": "rate_limited"}},
+    dependencies=[Depends(limit("launcher_code_ip", 20, 60))],
+)
+async def create_launcher_code(
+    body: LauncherCodeIn, user: CurrentUser, session: DbSession, settings: AppSettings
+) -> LauncherCodeOut:
+    code = new_refresh_token()
+    session.add(
+        LauncherAuthCode(
+            code_hash=hash_refresh_token(code),
+            user_id=user.id,
+            code_challenge=body.code_challenge,
+            expires_at=datetime.now(UTC) + timedelta(seconds=LAUNCHER_CODE_TTL_S),
+        )
+    )
+    await session.commit()
+    return LauncherCodeOut(code=code, expires_in=LAUNCHER_CODE_TTL_S)
+
+
+@router.post(
+    "/auth/launcher/token",
+    operation_id="exchangeLauncherCode",
+    responses={400: {"description": "invalid_code"}, 429: {"description": "rate_limited"}},
+    dependencies=[Depends(limit("login_ip", 20, 60))],
+)
+async def exchange_launcher_code(
+    body: LauncherTokenIn,
+    response: Response,
+    session: DbSession,
+    settings: AppSettings,
+    request: Request,
+) -> TokenOut:
+    invalid = HTTPException(status.HTTP_400_BAD_REQUEST, detail="invalid_code")
+    grant = (
+        await session.query(LauncherAuthCode).eq(code_hash=hash_refresh_token(body.code)).first()
+    )
+    if grant is None or grant.used_at is not None or grant.expires_at <= datetime.now(UTC):
+        raise invalid
+    digest = hashlib.sha256(body.code_verifier.encode()).digest()
+    challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+    if not hmac.compare_digest(challenge, grant.code_challenge):
+        raise invalid
+    grant.used_at = datetime.now(UTC)  # uso único, mesmo que algo falhe a seguir
+    user = await session.get(User, grant.user_id)
+    if user is None:
+        await session.commit()
+        raise invalid
+    issued = await service.issue_tokens(session, settings, user, device_name=body.device_name)
+    record(
+        session,
+        "user.launcher_login",
+        target_type="user",
+        target_id=user.id,
+        actor_id=user.id,
+        request=request,
+    )
+    await session.commit()
+    return _token_response(response, settings, issued, "desktop")

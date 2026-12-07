@@ -4,6 +4,7 @@ import { z } from "zod";
 import { IPC_CHANNELS, type AppInfo, type InstalledGame } from "@loengo/core/ipc";
 
 import type { AuthService } from "./auth/auth-service";
+import { cancelBrowserLogin } from "./auth/browser-login";
 import type { SavedLoginService } from "./auth/saved-login";
 import { API_URL, currentOs, devServerUrl } from "./env";
 import { openWebGame } from "./game-window";
@@ -97,6 +98,20 @@ export function registerIpcHandlers(deps: {
   handle(IPC_CHANNELS.authSavedLogin, z.tuple([]), () => savedLogin.info());
   handle(IPC_CHANNELS.authLoginSaved, z.tuple([]), () => savedLogin.loginSaved());
   handle(IPC_CHANNELS.authForgetSaved, z.tuple([]), () => savedLogin.forget());
+  handle(IPC_CHANNELS.authLoginBrowser, z.tuple([]), () =>
+    auth.loginWithBrowser({
+      apiUrl: API_URL,
+      openExternal: (url) => shell.openExternal(url),
+      focus: () => {
+        // Volta à janela do launcher quando o browser devolve a sessão.
+        const win = BrowserWindow.getAllWindows().find((w) => isTrustedRendererUrl(w.webContents.getURL(), devServerUrl()));
+        if (win?.isMinimized()) win.restore();
+        win?.focus();
+        app.focus({ steal: true });
+      },
+    }),
+  );
+  handle(IPC_CHANNELS.authCancelBrowser, z.tuple([]), () => cancelBrowserLogin());
   handle(IPC_CHANNELS.authLogout, z.tuple([]), async () => {
     runner.stopAll();
     await auth.logout();

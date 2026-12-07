@@ -14,6 +14,7 @@ import { AccountPage } from "./pages/AccountPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { AuthRedirect } from "./pages/AuthPages";
 import { AuthorizePage } from "./pages/AuthorizePage";
+import { LauncherLoginPage } from "./pages/LauncherLoginPage";
 import { CatalogPage } from "./pages/CatalogPage";
 import { CommunityPage } from "./pages/CommunityPage";
 import { GamePage } from "./pages/GamePage";
@@ -48,6 +49,7 @@ const router = createBrowserRouter([
       { path: "/login", element: <AuthRedirect mode="login" /> },
       { path: "/register", element: <AuthRedirect mode="register" /> },
       { path: "/oauth/authorize", element: <AuthorizePage /> },
+      { path: "/launcher-login", element: <LauncherLoginPage /> },
       { path: "/dev", element: <DevHomePage /> },
       { path: "/dev/games/:id", element: <DevGamePage /> },
       { path: "/dev/docs", element: <DocsPage /> },

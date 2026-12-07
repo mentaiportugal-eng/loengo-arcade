@@ -9,7 +9,7 @@ from app.db.models.media import GameImage
 from app.db.models.ratings import GameRating
 from app.db.models.social import Notification, StudioFollow
 from app.db.models.uploads import BuildUpload
-from app.db.models.users import RefreshToken, Studio, StudioMember, User
+from app.db.models.users import LauncherAuthCode, RefreshToken, Studio, StudioMember, User
 
 __all__ = [
     "AuditEvent",
@@ -20,6 +20,7 @@ __all__ = [
     "GameLoginGrant",
     "GamePlayer",
     "GameRating",
+    "LauncherAuthCode",
     "LibraryEntry",
     "Notification",
     "OAuthCode",

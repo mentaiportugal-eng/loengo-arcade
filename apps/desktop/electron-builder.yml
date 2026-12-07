@@ -11,6 +11,10 @@ files:
   - out/**/*
   - package.json
 asar: true
+# Ícone das janelas no Windows/Linux (BrowserWindow.icon): fica em resources/icon.png.
+extraResources:
+  - from: build/icon.png
+    to: icon.png
 # koffi (FFI para Job Objects no Windows) é a única dependência de runtime: binário nativo
 # fora do asar. Nos outros SO não é usado e não entra no instalador.
 asarUnpack:
@@ -48,6 +52,9 @@ nsis:
 linux:
   target: [AppImage, deb]
   category: Game
+  # O app_id da janela (Wayland) vem do desktopName do package.json (loengo.desktop): o atalho
+  # instalado tem de ter o mesmo nome, senão a dock mostra um ícone genérico.
+  syncDesktopName: true
   files:
     - "!node_modules/koffi/**"
     - "!node_modules/@koromix/**"

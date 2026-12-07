@@ -1657,6 +1657,38 @@
         "title": "JoinStudioIn",
         "type": "object"
       },
+      "LauncherCodeIn": {
+        "properties": {
+          "code_challenge": {
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Code Challenge",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code_challenge"
+        ],
+        "title": "LauncherCodeIn",
+        "type": "object"
+      },
+      "LauncherCodeOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "expires_in"
+        ],
+        "title": "LauncherCodeOut",
+        "type": "object"
+      },
       "LauncherDownloadsOut": {
         "properties": {
           "available": {
@@ -1757,6 +1789,39 @@
           "sha256"
         ],
         "title": "LauncherFileOut",
+        "type": "object"
+      },
+      "LauncherTokenIn": {
+        "properties": {
+          "code": {
+            "maxLength": 128,
+            "minLength": 20,
+            "title": "Code",
+            "type": "string"
+          },
+          "code_verifier": {
+            "pattern": "^[A-Za-z0-9._~-]{43,128}$",
+            "title": "Code Verifier",
+            "type": "string"
+          },
+          "device_name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Name"
+          }
+        },
+        "required": [
+          "code",
+          "code_verifier"
+        ],
+        "title": "LauncherTokenIn",
         "type": "object"
       },
       "LibraryEntryOut": {
@@ -4395,6 +4460,159 @@
           }
         },
         "summary": "Login Google",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/launcher/code": {
+      "post": {
+        "operationId": "createLauncherCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LauncherCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LauncherCodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "rate_limited"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Launcher Code",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/launcher/start": {
+      "get": {
+        "operationId": "startLauncherLogin",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code_challenge",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{43}$",
+              "title": "Code Challenge",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "port",
+            "required": true,
+            "schema": {
+              "maximum": 65535,
+              "minimum": 1024,
+              "title": "Port",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{16,64}$",
+              "title": "State",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Launcher Login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/launcher/token": {
+      "post": {
+        "operationId": "exchangeLauncherCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LauncherTokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "invalid_code"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "rate_limited"
+          }
+        },
+        "summary": "Exchange Launcher Code",
         "tags": [
           "auth"
         ]

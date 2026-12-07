@@ -17,7 +17,7 @@ import type { Outcome } from "@loengo/core";
 
 import { apiRequest, errorCode, getGame, type PlayAccessOut } from "./api";
 import type { AuthService } from "./auth/auth-service";
-import { isE2E } from "./env";
+import { isE2E, windowIcon } from "./env";
 import { sameOrigin, setNavigationPolicy } from "./hardening";
 import { assertSecureWebPreferences, secureWebPreferences } from "./security";
 import { trackSession } from "./sessions";
@@ -69,6 +69,7 @@ export async function openWebGame(slug: string, auth: AuthService): Promise<Outc
       height: 800,
       title: game.title,
       show: !isE2E(),
+      icon: windowIcon(),
       autoHideMenuBar: true,
       webPreferences,
     });
@@ -108,6 +109,7 @@ async function openSiteWindow(slug: string, title: string, releaseId: string, si
     height: 800,
     title,
     show: !isE2E(),
+    icon: windowIcon(),
     autoHideMenuBar: true,
     webPreferences,
   });

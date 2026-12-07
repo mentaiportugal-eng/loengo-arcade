@@ -3,7 +3,7 @@ import path from "node:path";
 import type { LauncherEvent, WindowState } from "@loengo/core/ipc";
 import { BrowserWindow } from "electron";
 
-import { devServerUrl, isE2E } from "./env";
+import { devServerUrl, isE2E, windowIcon } from "./env";
 import { setNavigationPolicy } from "./hardening";
 import { APP_ORIGIN, assertSecureWebPreferences, isTrustedRendererUrl, secureWebPreferences } from "./security";
 
@@ -18,6 +18,7 @@ export function createMainWindow(): BrowserWindow {
     minHeight: 600,
     show: false,
     title: "Loengo",
+    icon: windowIcon(),
     // Barra de título desenhada pela UI (Baga System). No macOS mantêm-se os semáforos nativos.
     ...(process.platform === "darwin"
       ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 14, y: 12 } }

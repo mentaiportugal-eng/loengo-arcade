@@ -1,6 +1,7 @@
 {
   "name": "@loengo/desktop",
   "productName": "Loengo",
+  "desktopName": "loengo.desktop",
   "version": "0.1.0",
   "private": true,
   "description": "Loengo desktop launcher",

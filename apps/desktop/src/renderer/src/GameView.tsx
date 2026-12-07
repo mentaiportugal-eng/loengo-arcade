@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 
 import type { Schemas } from "@loengo/api-client";
 import type { AppInfo, VerifyReport } from "@loengo/core";
-import { CoverArt, coverColors, GameBadges, GamePlaytimeLine, GameRating, RatingScore, IconCheck, IconPlay, IconStop, VerifiedBadge } from "@loengo/ui";
+import { AppLink, coverColors, GameBadges, safeImage, StageArt, GamePlaytimeLine, GameRating, RatingScore, IconCheck, IconPlay, IconStop, VerifiedBadge } from "@loengo/ui";
 
 import { api, describeError, formatBytes } from "./api";
 import { BuyPanel } from "./Purchase";
@@ -17,10 +17,13 @@ export function GameView({
   slug,
   appInfo,
   launcher,
+  signedIn,
 }: {
   slug: string;
   appInfo: AppInfo;
   launcher: Launcher;
+  /** Sem conta: vê-se e joga-se na web, mas instalar e comprar pedem login. */
+  signedIn: boolean;
 }) {
   const [game, setGame] = useState<Schemas["GameDetail"] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -35,9 +38,9 @@ export function GameView({
   const gameId = game?.id;
   const paid = (game?.price_minor ?? 0) > 0;
   useEffect(() => {
-    if (!gameId || !paid) return;
+    if (!gameId || !paid || !signedIn) return;
     void api.GET("/v1/library").then(({ data }) => setOwned(data?.some((e) => e.game.id === gameId) ?? false));
-  }, [gameId, paid]);
+  }, [gameId, paid, signedIn]);
 
   if (!game) return <p>A carregar…</p>;
   // Jogos pagos: até a compra estar confirmada, não se instala nem se joga.
@@ -55,12 +58,15 @@ export function GameView({
     if (!result.ok) setMessage(describeError(result.error ?? "unknown"));
   }
 
+  const banner = safeImage(game.banner_url);
   return (
     <article className="game-view">
-      <header className="baga-stage baga-stage--game" style={{ "--stage-bg": coverColors(game.slug).bg } as CSSProperties}>
-        <div className="baga-stage-art" aria-hidden="true">
-          <CoverArt slug={game.slug} title={game.title} coverUrl={game.cover_url} showTitle={false} />
-        </div>
+      {/* Como na web: o banner largo (5:2) quando existe; senão, a capa sobre a cor do jogo. */}
+      <header
+        className={banner ? "baga-stage baga-stage--game baga-stage--banner" : "baga-stage baga-stage--game"}
+        style={{ "--stage-bg": coverColors(game.slug).bg } as CSSProperties}
+      >
+        <StageArt game={game} banner={banner} />
         <div className="baga-stage-content">
           <span className="baga-eyebrow">{game.studio.name}</span>
           <h1>{game.title}</h1>
@@ -85,7 +91,12 @@ export function GameView({
       <GamePlaytimeLine client={api} gameId={game.id} />
       <p className="game-description">{game.description || game.short_description}</p>
       {message && <p role="alert">{message}</p>}
-      {paid && owned === false && <BuyPanel game={game} onPaid={markOwned} />}
+      {paid && !signedIn && (
+        <p className="muted">
+          <AppLink to="/login">Entra</AppLink> para comprar este jogo.
+        </p>
+      )}
+      {paid && signedIn && owned === false && <BuyPanel game={game} onPaid={markOwned} />}
 
       {web?.platform === "web" && web.external_url && (
         <section>
@@ -112,7 +123,13 @@ export function GameView({
       {desktop.length > 0 && (
         <section>
           <h2>Desktop (PC)</h2>
-          {locked && !launcher.installed.some((g) => g.gameId === game.id) ? (
+          {ownDesktop && !signedIn && !launcher.installed.some((g) => g.gameId === game.id) ? (
+            <p>
+              <AppLink to="/login" className="btn btn-primary">
+                Entrar para instalar
+              </AppLink>
+            </p>
+          ) : locked && !launcher.installed.some((g) => g.gameId === game.id) ? (
             <p className="muted">Compra o jogo para o instalar.</p>
           ) : ownDesktop ? (
             <DesktopActions game={game} release={ownDesktop} launcher={launcher} run={run} setMessage={setMessage} />

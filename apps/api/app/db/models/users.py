@@ -85,3 +85,23 @@ class RefreshToken(CreatedDoc):
 
     def unique_keys(self) -> dict[str, str]:
         return {"token_hash": self.token_hash}
+
+
+class LauncherAuthCode(CreatedDoc):
+    """Código de uso único para entrar no launcher pelo browser (RFC 8252 + PKCE).
+
+    A web (com sessão) cria-o e entrega-o ao launcher pelo redirect para 127.0.0.1; o launcher
+    troca-o por tokens com o code_verifier, que nunca sai dele. Guarda-se só o hash do código.
+    """
+
+    collection = "launcher_auth_codes"
+
+    code_hash: str
+    user_id: uuid.UUID
+    # base64url(SHA-256(code_verifier)), sem padding.
+    code_challenge: str
+    expires_at: datetime
+    used_at: datetime | None = None
+
+    def unique_keys(self) -> dict[str, str]:
+        return {"code_hash": self.code_hash}

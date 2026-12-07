@@ -21,6 +21,8 @@ export const IPC_CHANNELS = {
   authSavedLogin: "auth:saved-login",
   authLoginSaved: "auth:login-saved",
   authForgetSaved: "auth:forget-saved",
+  authLoginBrowser: "auth:login-browser",
+  authCancelBrowser: "auth:cancel-browser",
 
   gamesInstalled: "games:installed",
   gamesInstall: "games:install",
@@ -158,6 +160,10 @@ export interface LoengoDesktopApi {
     loginSaved(): Promise<Result<AuthUser>>;
     /** Esquece o email e a palavra-passe guardados. */
     forgetSaved(): Promise<void>;
+    /** Entra pelo browser do sistema (email ou Google, na página da web). */
+    loginWithBrowser(): Promise<Result<AuthUser>>;
+    /** Desiste do login pelo browser em curso. */
+    cancelBrowserLogin(): Promise<void>;
     logout(): Promise<void>;
     /** Access token válido (renovado se necessário) ou null. */
     getAccessToken(): Promise<string | null>;

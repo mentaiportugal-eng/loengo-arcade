@@ -68,3 +68,24 @@ class TokenOut(BaseModel):
     # Só preenchido para clientes desktop (a web recebe-o em cookie httpOnly).
     refresh_token: str | None = None
     user: UserOut
+
+
+# --- Entrar no launcher pelo browser (RFC 8252 + PKCE S256) -----------------------------
+
+CodeChallenge = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
+
+
+class LauncherCodeIn(BaseModel):
+    code_challenge: CodeChallenge
+
+
+class LauncherCodeOut(BaseModel):
+    code: str
+    expires_in: int
+
+
+class LauncherTokenIn(BaseModel):
+    code: Annotated[str, StringConstraints(min_length=20, max_length=128)]
+    # RFC 7636: 43 a 128 caracteres "unreserved".
+    code_verifier: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9._~-]{43,128}$")]
+    device_name: DeviceName | None = None

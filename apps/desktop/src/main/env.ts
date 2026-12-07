@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import { app } from "electron";
 
 import { parseTrustedKeys } from "./installer/manifest";
@@ -47,4 +49,13 @@ export function currentOs(): "windows" | "linux" | "macos" | null {
 
 export function currentArch(): "x86_64" | "aarch64" | null {
   return process.arch === "x64" ? "x86_64" : process.arch === "arm64" ? "aarch64" : null;
+}
+
+/**
+ * Ícone das janelas (barra de tarefas, Alt+Tab) no Windows e no Linux. No macOS o ícone vem do
+ * bundle (.icns) e não se passa à janela. Empacotado: copiado para resources/ (extraResources).
+ */
+export function windowIcon(): string | undefined {
+  if (process.platform === "darwin") return undefined;
+  return app.isPackaged ? path.join(process.resourcesPath, "icon.png") : path.join(app.getAppPath(), "build", "icon.png");
 }

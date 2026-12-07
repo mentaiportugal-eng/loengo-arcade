@@ -19,6 +19,8 @@ const api: LoengoDesktopApi = {
     savedLogin: () => invoke(C.authSavedLogin),
     loginSaved: () => invoke(C.authLoginSaved),
     forgetSaved: () => invoke(C.authForgetSaved),
+    loginWithBrowser: () => invoke(C.authLoginBrowser),
+    cancelBrowserLogin: () => invoke(C.authCancelBrowser),
     logout: () => invoke(C.authLogout),
     getAccessToken: () => invoke(C.authAccessToken),
   },

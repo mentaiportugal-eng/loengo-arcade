@@ -21,7 +21,7 @@ const ERRORS: Record<string, string> = {
   email_taken: "Já existe uma conta com este email.",
   invalid_input: "Dados inválidos (a palavra-passe precisa de pelo menos 10 caracteres).",
   network_error: "Sem ligação ao servidor.",
-  not_authenticated: "Sessão expirada. Entra novamente.",
+  not_authenticated: "Entra na tua conta para continuar.",
   not_available_for_platform: "Este jogo não está disponível para o teu sistema.",
   no_installable_build: "Ainda não há uma versão instalável.",
   signature_invalid: "A assinatura do jogo é inválida. Instalação bloqueada por segurança.",
@@ -41,6 +41,8 @@ const ERRORS: Record<string, string> = {
   os_auth_cancelled: "Confirmação cancelada.",
   os_auth_unavailable: "A confirmação do sistema não está disponível neste computador.",
   saved_password_invalid: "A palavra-passe guardada já não é válida. Entra de novo para a atualizar.",
+  browser_login_timeout: "O login no browser demorou demasiado. Tenta outra vez.",
+  invalid_code: "Não foi possível concluir o login no browser. Tenta outra vez.",
 };
 
 export function describeError(code: string): string {

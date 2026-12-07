@@ -40,6 +40,10 @@ if (!app.requestSingleInstanceLock()) {
     mainWindow.focus();
   });
 
+  // Linux (GNOME/Wayland): a dock liga a janela ao atalho pelo app_id. Em desenvolvimento usa-se
+  // outro nome, para não se confundir com o Loengo instalado (ver scripts/dev-desktop-entry.sh).
+  if (process.platform === "linux" && !app.isPackaged) app.setDesktopName("loengo-dev.desktop");
+
   void app.whenReady().then(async () => {
     const dataDir = app.getPath("userData");
     const emit = (event: LauncherEvent) => {
