@@ -14,7 +14,7 @@ O teu jogo **nunca** recebe o email, a senha nem a lista de jogos do jogador. Na
 
 ## Antes de começar
 
-No portal de criadores ([loengo.ao/dev](https://loengo.ao/dev)), abre o teu jogo e procura a secção **Entrar com Loengo**:
+No portal de criadores ([loengo.app/dev](https://loengo.app/dev)), abre o teu jogo e procura a secção **Entrar com Loengo**:
 
 - **client_id**: o identificador do teu jogo. Vais precisar dele.
 - **Redirect URIs**: só são precisos se o jogo corre no teu próprio site (caminho B). Têm de ser `https://`. Para testes, `http://localhost` também é aceite.
@@ -28,7 +28,7 @@ O jogo corre numa iframe dentro da página do Loengo. Pede o login à página do
 ```js
 // Origem da página do Loengo que aloja o jogo.
 // Em desenvolvimento: "http://localhost:5173".
-const LOENGO_ORIGIN = "https://loengo.ao";
+const LOENGO_ORIGIN = "https://loengo.app";
 
 /**
  * Pede o jogador ao Loengo.
@@ -80,9 +80,9 @@ Usa o fluxo **OAuth 2.0 Authorization Code com PKCE** (RFC 7636). É o padrão d
 
 | | URL |
 | --- | --- |
-| Autorização | `https://loengo.ao/oauth/authorize` |
-| Token | `https://api.loengo.ao/v1/oauth/token` |
-| Jogador | `https://api.loengo.ao/v1/oauth/me` |
+| Autorização | `https://loengo.app/oauth/authorize` |
+| Token | `https://api.loengo.app/v1/oauth/token` |
+| Jogador | `https://api.loengo.app/v1/oauth/me` |
 
 ### 1. Mandar o jogador para o Loengo
 
@@ -106,7 +106,7 @@ async function entrarComLoengo() {
   const state = base64url(crypto.getRandomValues(new Uint8Array(16)));
   sessionStorage.setItem("loengo_pkce", JSON.stringify({ verifier, state }));
 
-  const url = new URL("https://loengo.ao/oauth/authorize");
+  const url = new URL("https://loengo.app/oauth/authorize");
   url.search = new URLSearchParams({
     response_type: "code",
     client_id: CLIENT_ID,
@@ -133,7 +133,7 @@ async function terminarLogin() {
   if (!saved || params.get("state") !== saved.state) throw new Error("state inválido");
   if (params.get("error")) throw new Error(params.get("error"));
 
-  const response = await fetch("https://api.loengo.ao/v1/oauth/token", {
+  const response = await fetch("https://api.loengo.app/v1/oauth/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -163,7 +163,7 @@ A troca também pode ser feita pelo teu servidor, com o mesmo pedido. `/v1/oauth
 Não confies num `player_id` enviado pelo jogo: qualquer pessoa pode mudar o que o browser envia. O teu servidor deve receber o `access_token` e perguntar ao Loengo quem é:
 
 ```bash
-curl https://api.loengo.ao/v1/oauth/me \
+curl https://api.loengo.app/v1/oauth/me \
   -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
@@ -181,7 +181,7 @@ Node.js:
 
 ```js
 async function jogadorLoengo(accessToken) {
-  const r = await fetch("https://api.loengo.ao/v1/oauth/me", {
+  const r = await fetch("https://api.loengo.app/v1/oauth/me", {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (r.status === 401) return null; // token inválido, expirado ou revogado
@@ -200,7 +200,7 @@ import httpx
 
 def jogador_loengo(access_token: str) -> dict | None:
     r = httpx.get(
-        "https://api.loengo.ao/v1/oauth/me",
+        "https://api.loengo.app/v1/oauth/me",
         headers={"Authorization": f"Bearer {access_token}"},
         timeout=10,
     )
@@ -234,7 +234,7 @@ O Loengo mede o tempo do início ao último sinal. Uma sessão sem sinais há ma
 | `POST /v1/oauth/sessions/{session_id}/end` | nenhuma | `204` |
 
 ```js
-const API = "https://api.loengo.ao";
+const API = "https://api.loengo.app";
 
 /** Conta o tempo de jogo enquanto o separador do jogo está visível. */
 function contarTempoDeJogo(accessToken) {
