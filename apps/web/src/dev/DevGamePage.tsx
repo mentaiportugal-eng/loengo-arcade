@@ -191,7 +191,7 @@ function NewRelease({ gameId, onCreated }: { gameId: string; onCreated: () => vo
     const storeUrl = String(form.get("store_url") ?? "") || undefined;
     const { error: err } = await api.POST("/v1/dev/games/{game_id}/releases", {
       params: { path: { game_id: gameId } },
-      body: { platform, os: os as never, store_url: platform === "mobile" ? storeUrl : undefined },
+      body: { platform, os: os as never, store_url: platform === "web" ? undefined : storeUrl },
     });
     if (err) setError(errorText(apiDetail(err) ?? "invalid_input"));
     else {
@@ -208,11 +208,21 @@ function NewRelease({ gameId, onCreated }: { gameId: string; onCreated: () => vo
         <option value="mobile">Mobile</option>
       </select>
       {platform === "desktop" && (
-        <select name="os" aria-label="Sistema">
-          <option value="windows">Windows</option>
-          <option value="linux">Linux</option>
-          <option value="macos">macOS</option>
-        </select>
+        <>
+          <select name="os" aria-label="Sistema operativo">
+            <option value="windows">Windows</option>
+            <option value="macos">macOS</option>
+            <option value="linux">Linux</option>
+          </select>
+          <input
+            name="store_url"
+            type="url"
+            pattern="https://.*"
+            placeholder="https://… (link de download do instalador)"
+            aria-label="Link de download"
+            required
+          />
+        </>
       )}
       {platform === "mobile" && (
         <>
@@ -225,13 +235,21 @@ function NewRelease({ gameId, onCreated }: { gameId: string; onCreated: () => vo
       )}
       <button type="submit">Adicionar plataforma</button>
       {error && <span role="alert"> {error}</span>}
+      {platform === "desktop" && (
+        <p className="muted dev-hint">
+          Um link por sistema operativo: o instalador (.exe, .dmg, .AppImage, .deb…) no teu site, no GitHub Releases ou no
+          itch.io. Adiciona a plataforma outra vez para cada sistema. Os jogadores veem primeiro o botão do sistema deles.
+        </p>
+      )}
     </form>
   );
 }
 
 function ReleaseCard({ release, onChange }: { release: Release; onChange: () => void }) {
   const title =
-    release.platform === "web" ? "Web" : `${release.platform === "desktop" ? "Desktop" : "Mobile"} · ${release.os}`;
+    release.platform === "web"
+      ? "Web"
+      : `${release.platform === "desktop" ? "Desktop" : "Mobile"} · ${OS_NAME[release.os] ?? release.os}`;
   return (
     <section className="card" data-testid={`release-${release.platform}-${release.os}`}>
       <h3>
@@ -244,6 +262,8 @@ function ReleaseCard({ release, onChange }: { release: Release; onChange: () => 
             {release.store_url}
           </a>
         </p>
+      ) : release.platform === "desktop" && release.store_url ? (
+        <DownloadLink release={release} onChange={onChange} />
       ) : (
         <>
           <BuildsTable release={release} onChange={onChange} />
@@ -251,6 +271,50 @@ function ReleaseCard({ release, onChange }: { release: Release; onChange: () => 
         </>
       )}
     </section>
+  );
+}
+
+const OS_NAME: Record<string, string> = { windows: "Windows", macos: "macOS", linux: "Linux", android: "Android", ios: "iOS" };
+
+/** Desktop com link de download: mostra o link e deixa corrigi-lo (só em rascunho). */
+function DownloadLink({ release, onChange }: { release: Release; onChange: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const url = String(new FormData(event.currentTarget).get("store_url") ?? "");
+    const { error: err } = await api.PATCH("/v1/dev/releases/{release_id}", {
+      params: { path: { release_id: release.id } },
+      body: { store_url: url },
+    });
+    if (err) setError(errorText(apiDetail(err) ?? "invalid_input"));
+    else {
+      setError(null);
+      setEditing(false);
+      onChange();
+    }
+  }
+
+  return editing ? (
+    <form className="inline-form" onSubmit={save}>
+      <input name="store_url" type="url" pattern="https://.*" defaultValue={release.store_url ?? ""} required aria-label="Link de download" />
+      <button type="submit">Guardar</button>
+      <button type="button" className="btn-ghost" onClick={() => setEditing(false)}>
+        Cancelar
+      </button>
+      {error && <span role="alert"> {error}</span>}
+    </form>
+  ) : (
+    <p>
+      Download:{" "}
+      <a href={release.store_url ?? "#"} target="_blank" rel="noopener noreferrer">
+        {release.store_url}
+      </a>{" "}
+      <button type="button" className="link" onClick={() => setEditing(true)}>
+        Alterar
+      </button>
+    </p>
   );
 }
 

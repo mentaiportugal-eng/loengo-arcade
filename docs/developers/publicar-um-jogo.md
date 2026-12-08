@@ -8,12 +8,13 @@ Este guia mostra como pôr o teu jogo no Loengo, em todas as plataformas: no **b
 | --- | --- | --- | --- |
 | Um jogo HTML5/WebGL/WebAssembly que podes enviar num .zip | **Web (alojado no Loengo)** | Nos servidores do Loengo | Sim, sozinho |
 | Um jogo que já está no teu site | **Web externo** | No teu site | Sim, se jogar dentro do Loengo |
-| Um jogo para Windows, Linux ou macOS | **Desktop** | Nos servidores do Loengo, instalado pelo launcher | Sim, sozinho |
+| Um jogo para Windows, macOS ou Linux, com instalador teu | **Desktop com link de download** | No teu site, GitHub Releases, itch.io… | Não (o Loengo conta os cliques) |
+| Um jogo para Windows, macOS ou Linux, instalado pelo launcher | **Desktop no launcher** | Nos servidores do Loengo | Sim, sozinho |
 | Um jogo Android ou iOS | **Mobile** | Na Google Play ou na App Store | Não (o Loengo conta os cliques) |
 
 Um jogo pode ter várias plataformas ao mesmo tempo. Por exemplo, Web e Desktop com a mesma página no catálogo.
 
-> **Estado atual:** o envio de builds pelo portal (Web alojado e Desktop) ainda não está disponível na versão pública do Loengo. Para já, publica-se um jogo como **Web externo** ou **Mobile**. Se queres publicar uma build Web ou Desktop agora, fala com a equipa Loengo.
+> **Estado atual:** o envio de builds pelo portal (Web alojado e Desktop no launcher) ainda não está disponível na versão pública do Loengo. Para já, publica-se um jogo como **Web externo**, **Desktop com link de download** ou **Mobile**.
 
 ## Resumo
 
@@ -91,9 +92,22 @@ Dentro da iframe, o teu site pode usar formulários e abrir janelas novas. É o 
 
 Para o tempo de jogo contar quando o jogo abre no teu site, fora do Loengo, o teu jogo tem de o enviar. Vê [Entrar com Loengo](entrar-com-loengo.md), secção "Tempo de jogo".
 
-### Desktop (PC, através do Loengo Launcher)
+### Desktop com link de download
 
-Cria uma plataforma por sistema operativo (Windows, Linux ou macOS) e envia um **.zip** com o jogo já compilado. Indica também:
+Se o teu jogo já tem instalador (.exe, .msi, .dmg, .AppImage, .deb…) publicado no teu site, no GitHub Releases ou no itch.io:
+
+1. No portal, abre o jogo e em **Plataformas** escolhe **Desktop**.
+2. Escolhe o **sistema operativo** (Windows, macOS ou Linux).
+3. Cola o **link https** do instalador para esse sistema e carrega em **Adicionar plataforma**.
+4. Repete para cada sistema que suportas. Cada sistema tem o seu link.
+
+Na página do jogo, o jogador vê um botão **Baixar para Windows** (ou macOS, ou Linux) para cada sistema, com o do sistema dele em primeiro lugar e destacado. No Loengo Launcher, o botão abre o link no browser. O Loengo conta os cliques nas estatísticas, mas não verifica nem atualiza o instalador: as atualizações são contigo.
+
+Enquanto o jogo está em rascunho, podes mudar o link em **Alterar**.
+
+### Desktop no launcher (PC, através do Loengo Launcher)
+
+Cria uma plataforma por sistema operativo (Windows, Linux ou macOS), sem link, e envia um **.zip** com o jogo já compilado. Indica também:
 
 | Campo | Exemplo |
 | --- | --- |

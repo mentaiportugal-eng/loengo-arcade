@@ -428,7 +428,9 @@ def test_release_validation(portal: TestClient) -> None:
         {"platform": "web", "os": "windows"},
         {"platform": "mobile", "os": "android"},  # sem store_url
         {"platform": "mobile", "os": "android", "store_url": "http://insecure.example"},
-        {"platform": "desktop", "os": "linux", "store_url": "https://x.example"},
+        {"platform": "web", "os": "any", "store_url": "https://x.example"},
+        {"platform": "desktop", "os": "linux", "store_url": "http://insecure.example"},
+        {"platform": "desktop", "os": "linux", "package_id": "ao.x"},
     ]
     for release in bad:
         assert (

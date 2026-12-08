@@ -53,8 +53,8 @@ export interface paths {
         };
         /**
          * Redirect To Store
-         * @description Regista o clique e redireciona para a loja (Play Store / App Store / URL externo)
-         *     ou para o site do estúdio (jogos web alojados fora).
+         * @description Regista o clique e redireciona para a loja (Play Store / App Store / URL externo),
+         *     para o site do estúdio (jogos web alojados fora) ou para o instalador (Desktop).
          */
         get: operations["redirectToStore"];
         put?: never;
@@ -1656,8 +1656,12 @@ export interface components {
             arch: components["schemas"]["CpuArch"] | null;
             /** Beta Version */
             beta_version?: string | null;
+            /** Download Host */
+            download_host?: string | null;
             /** Download Size */
             download_size: number | null;
+            /** Download Url */
+            download_url?: string | null;
             /**
              * Id
              * Format: uuid
@@ -4462,7 +4466,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description no_builds_for_mobile | executable_required | beta_desktop_only */
+            /** @description no_builds_for_mobile | external_download | executable_required | beta_desktop_only */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -103,14 +103,14 @@ async def get_play_access(
 async def redirect_to_store(
     release_id: uuid.UUID, request: Request, session: DbSession, user: OptionalUser
 ) -> RedirectResponse:
-    """Regista o clique e redireciona para a loja (Play Store / App Store / URL externo)
-    ou para o site do estúdio (jogos web alojados fora)."""
+    """Regista o clique e redireciona para a loja (Play Store / App Store / URL externo),
+    para o site do estúdio (jogos web alojados fora) ou para o instalador (Desktop)."""
     release = await session.get(PlatformRelease, release_id)
     game = await session.get(Game, release.game_id) if release else None
     if (
         release is None
         or game is None
-        or release.platform not in (Platform.MOBILE, Platform.WEB)
+        or release.platform not in (Platform.MOBILE, Platform.WEB, Platform.DESKTOP)
         or release.status != ReleaseStatus.ACTIVE
         or game.status != GameStatus.PUBLISHED
         or release.store_url is None

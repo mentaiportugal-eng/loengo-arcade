@@ -35,6 +35,8 @@ export const ERROR_LABEL: Record<string, string> = {
   upload_too_large: "Ficheiro demasiado grande (máx. 2 GB).",
   executable_required: "Indica o caminho do executável dentro do zip.",
   no_builds_for_mobile: "Jogos mobile não têm builds: usam links de loja.",
+  external_download: "Esta plataforma usa um link de download: o instalador não é enviado para o Loengo.",
+  not_a_link_release: "Esta plataforma recebe builds para o launcher, não um link.",
   malware_detected: "O antivírus detetou malware. A build foi rejeitada.",
   invalid_build: "Build inválida.",
   size_mismatch: "O ficheiro recebido não corresponde ao declarado.",

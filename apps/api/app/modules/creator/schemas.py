@@ -147,9 +147,11 @@ class ReleaseIn(BaseModel):
             raise ValueError(f"os '{self.os}' is not valid for platform '{self.platform}'")
         if self.platform == Platform.MOBILE and not self.store_url:
             raise ValueError("mobile releases require store_url")
-        if self.platform != Platform.MOBILE and (
-            self.store_url or self.package_id or self.app_store_id
-        ):
+        # Desktop: store_url = link de download do instalador (site do estúdio, GitHub…);
+        # sem ele, a release recebe builds para o Loengo Launcher.
+        if self.platform == Platform.WEB and self.store_url:
+            raise ValueError("store_url is not valid for web releases")
+        if self.platform != Platform.MOBILE and (self.package_id or self.app_store_id):
             raise ValueError("store fields are only valid for mobile releases")
         return self
 

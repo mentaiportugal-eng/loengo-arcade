@@ -397,6 +397,17 @@
             ],
             "title": "Beta Version"
           },
+          "download_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Download Host"
+          },
           "download_size": {
             "anyOf": [
               {
@@ -407,6 +418,17 @@
               }
             ],
             "title": "Download Size"
+          },
+          "download_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Download Url"
           },
           "id": {
             "format": "uuid",
@@ -3999,7 +4021,7 @@
     },
     "/r/{release_id}": {
       "get": {
-        "description": "Regista o clique e redireciona para a loja (Play Store / App Store / URL externo)\nou para o site do estúdio (jogos web alojados fora).",
+        "description": "Regista o clique e redireciona para a loja (Play Store / App Store / URL externo),\npara o site do estúdio (jogos web alojados fora) ou para o instalador (Desktop).",
         "operationId": "redirectToStore",
         "parameters": [
           {
@@ -5868,7 +5890,7 @@
             "description": "upload_too_large"
           },
           "422": {
-            "description": "no_builds_for_mobile | executable_required | beta_desktop_only"
+            "description": "no_builds_for_mobile | external_download | executable_required | beta_desktop_only"
           },
           "429": {
             "description": "rate_limited"

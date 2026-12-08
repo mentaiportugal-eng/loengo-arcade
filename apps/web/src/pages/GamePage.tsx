@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from "react-router";
 
 import type { Schemas } from "@loengo/api-client";
 import { detectMobileOs, orderByPreferredOs } from "@loengo/core";
-import { coverColors, GameBadges, safeImage, StageArt, GamePlaytimeLine, GameRating, RatingScore, type RatingSummary, IconCheck, IconMonitor, IconPlay, IconStore, useRuntime, Loading } from "@loengo/ui";
+import { coverColors, GameBadges, safeImage, StageArt, GamePlaytimeLine, GameRating, RatingScore, type RatingSummary, IconCheck, IconDownload, IconMonitor, IconPlay, IconStore, useRuntime, Loading } from "@loengo/ui";
 
 import { api } from "../api";
 import { FollowButton } from "./FollowButton";
@@ -12,6 +12,7 @@ import { NotFoundError, useAsync } from "../hooks/useAsync";
 import { BuyPanel, useOwnership } from "./Purchase";
 import { SITE_URL, useSeo } from "../seo";
 import { authHref } from "./AuthPages";
+import { DESKTOP_OS, type DesktopOs } from "../launcherDownload";
 
 type Release = Schemas["GameDetail"]["releases"][number];
 type WebRelease = Extract<Release, { platform: "web" }>;
@@ -335,15 +336,53 @@ function WebSection({
   );
 }
 
+const DESKTOP_OS_KEY: Record<DesktopOs, DesktopRelease["os"]> = { Windows: "windows", macOS: "macos", Linux: "linux" };
+
 function DesktopSection({ releases }: { releases: DesktopRelease[] }) {
+  // Instaladores fora do Loengo (link do estúdio) e jogos instalados pelo launcher.
+  const mine = DESKTOP_OS ? DESKTOP_OS_KEY[DESKTOP_OS] : null;
+  const links = releases
+    .filter((r) => r.download_url)
+    .sort((a, b) => Number(b.os === mine) - Number(a.os === mine));
+  const launcher = releases.filter((r) => !r.download_url);
   return (
     <section>
       <h2>Desktop (PC)</h2>
-      <p className="muted">
-        <IconMonitor width={14} height={14} /> Instala-se pelo Loengo Launcher, com SHA-256 verificado, para{" "}
-        {releases.map((r) => OS_LABEL[r.os]).join(", ")}.
-      </p>
-      <LauncherLink />
+      {links.length > 0 && (
+        <>
+          <ul className="store-links">
+            {links.map((r) => (
+              <li key={r.id}>
+                <a
+                  className={r.os === mine ? "btn btn-primary" : "btn"}
+                  href={r.download_url ?? "#"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <IconDownload width={16} height={16} /> Baixar para {OS_LABEL[r.os]}
+                </a>
+                {r.os === mine && <span className="muted"> — o teu sistema</span>}
+              </li>
+            ))}
+          </ul>
+          <p className="muted">
+            O instalador é do estúdio e descarrega-se de {[...new Set(links.map((r) => r.download_host))].join(", ")}. O
+            Loengo não o verifica nem o atualiza.
+          </p>
+          {mine && !links.some((r) => r.os === mine) && launcher.every((r) => r.os !== mine) && (
+            <p className="muted">Ainda não há versão para {DESKTOP_OS}.</p>
+          )}
+        </>
+      )}
+      {launcher.length > 0 && (
+        <>
+          <p className="muted">
+            <IconMonitor width={14} height={14} /> Instala-se pelo Loengo Launcher, com SHA-256 verificado, para{" "}
+            {launcher.map((r) => OS_LABEL[r.os]).join(", ")}.
+          </p>
+          <LauncherLink />
+        </>
+      )}
       {releases.map((r) =>
         r.min_requirements ? (
           <details key={r.id}>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 
 import type { Schemas } from "@loengo/api-client";
 import type { AppInfo, VerifyReport } from "@loengo/core";
-import { AppLink, coverColors, GameBadges, safeImage, StageArt, GamePlaytimeLine, GameRating, RatingScore, IconCheck, IconPlay, IconStop, VerifiedBadge, Loading } from "@loengo/ui";
+import { AppLink, coverColors, GameBadges, safeImage, StageArt, GamePlaytimeLine, GameRating, RatingScore, IconCheck, IconDownload, IconPlay, IconStop, VerifiedBadge, Loading } from "@loengo/ui";
 
 import { api, describeError, formatBytes } from "./api";
 import { BuyPanel } from "./Purchase";
@@ -123,7 +123,21 @@ export function GameView({
       {desktop.length > 0 && (
         <section>
           <h2>Desktop (PC)</h2>
-          {ownDesktop && !signedIn && !launcher.installed.some((g) => g.gameId === game.id) ? (
+          {ownDesktop?.download_url ? (
+            <>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => void window.loengo.openExternal(ownDesktop.download_url ?? "")}
+              >
+                <IconDownload width={16} height={16} /> Baixar para {OS_LABEL[ownDesktop.os]}
+              </button>
+              <p className="muted">
+                O instalador é do estúdio e abre no browser ({ownDesktop.download_host}). O Loengo não o verifica nem o
+                atualiza.
+              </p>
+            </>
+          ) : ownDesktop && !signedIn && !launcher.installed.some((g) => g.gameId === game.id) ? (
             <p>
               <AppLink to="/login" className="btn btn-primary">
                 Entrar para instalar

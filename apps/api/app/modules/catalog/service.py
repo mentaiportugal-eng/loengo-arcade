@@ -165,6 +165,8 @@ def to_release_out(settings: Settings, game: Game, release: PlatformRelease) -> 
                     else None
                 ),
                 min_requirements=release.min_requirements,
+                download_url=outbound_url(settings, release) if release.store_url else None,
+                download_host=urlsplit(release.store_url).hostname if release.store_url else None,
             )
         case Platform.MOBILE:
             assert release.store_url is not None  # validado ao criar a release

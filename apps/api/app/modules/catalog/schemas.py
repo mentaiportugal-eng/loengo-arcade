@@ -72,6 +72,10 @@ class DesktopReleaseOut(BaseModel):
     # Versão do canal beta (para jogadores que a ativem na biblioteca), se houver.
     beta_version: str | None = None
     min_requirements: dict[str, Any] | None
+    # Instalador fora do Loengo (o launcher não o instala): link /r/{id} da API, que conta
+    # o clique e redireciona, e o domínio de destino.
+    download_url: str | None = None
+    download_host: str | None = None
 
 
 class MobileReleaseOut(BaseModel):

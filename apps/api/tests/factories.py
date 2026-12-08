@@ -69,6 +69,7 @@ def create_game(
     desktop_os: OperatingSystem | None = None,
     min_requirements: dict[str, Any] | None = None,
     desktop_build: bool = False,
+    desktop_download_url: str | None = None,
 ) -> dict[str, uuid.UUID]:
     """Cria estúdio (se preciso), jogo e releases. Devolve ids úteis."""
 
@@ -142,6 +143,7 @@ def create_game(
                 platform=Platform.DESKTOP,
                 os=desktop_os,
                 min_requirements=min_requirements,
+                store_url=desktop_download_url,
                 status=ReleaseStatus.ACTIVE,
             )
             s.add(release)

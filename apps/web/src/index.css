@@ -1321,3 +1321,11 @@ body.play-maximized {
 .dev-home .dev-studio-list {
   grid-template-columns: minmax(0, 1fr);
 }
+.dev-hint {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+}
+.inline-form input[type="url"] {
+  flex: 1 1 320px;
+}
