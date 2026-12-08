@@ -112,6 +112,7 @@ async def game_summary(session: Store, game: Game) -> DevGameSummary:
         status=game.status,
         studio=StudioOut.model_validate(studio),
         platforms=platforms_of(game),
+        cover_url=game.cover_url,
     )
 
 

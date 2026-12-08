@@ -213,6 +213,7 @@ class DevGameSummary(BaseModel):
     status: GameStatus
     studio: StudioOut
     platforms: list[Platform]
+    cover_url: str | None = None
 
 
 class DevGameOut(BaseModel):

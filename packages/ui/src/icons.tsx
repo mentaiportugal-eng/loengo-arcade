@@ -104,3 +104,13 @@ export const IconBell = base(
     <path d="M10 19.5a2.1 2.1 0 0 0 4 0" />
   </>,
 );
+
+export const IconPlus = base(<path d="M12 5v14M5 12h14" />);
+
+export const IconImage = base(
+  <>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <circle cx="9" cy="10" r="1.8" />
+    <path d="m21 16-5-5-9 9" />
+  </>,
+);

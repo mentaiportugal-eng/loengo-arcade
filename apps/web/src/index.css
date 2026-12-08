@@ -1105,3 +1105,219 @@ body.play-maximized {
   margin: 0;
   color: var(--baga-text-2);
 }
+
+/* Portal de criadores: página inicial */
+.dev-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.dev-head h1 {
+  margin: 0 0 0.25rem;
+}
+.dev-head p {
+  margin: 0;
+}
+.dev-head-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.dev-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 2rem 0 0.75rem;
+}
+.dev-section-head h2 {
+  margin: 0;
+}
+.dev-lead {
+  max-width: 70ch;
+  margin-top: 0;
+}
+.dev-panel {
+  padding: 1.25rem;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-lg);
+}
+.dev-panel > h2,
+.dev-panel > h3 {
+  margin: 0 0 1rem;
+}
+
+/* Lista de jogos */
+.dev-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dev-game {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.75rem;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-lg);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.dev-game:hover {
+  border-color: var(--baga-border-strong);
+  background: var(--baga-surface-2);
+  text-decoration: none;
+}
+.dev-game-cover {
+  flex: none;
+  width: 64px;
+  overflow: hidden;
+  border-radius: var(--baga-radius);
+}
+.dev-game-body {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.dev-game-body strong {
+  overflow: hidden;
+  font-size: 1.05rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dev-game-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+.dev-status,
+.dev-platform {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.dev-platform {
+  border: 1px solid var(--baga-border-strong);
+  color: var(--baga-text-2);
+}
+.dev-status {
+  background: var(--baga-surface-3);
+  color: var(--baga-text-2);
+}
+.dev-status--published {
+  background: color-mix(in srgb, #3fb27f 18%, transparent);
+  color: #7fd8ac;
+}
+.dev-status--in_review {
+  background: color-mix(in srgb, #e0a83a 18%, transparent);
+  color: #f0c46e;
+}
+.dev-status--rejected {
+  background: color-mix(in srgb, #e05a5a 18%, transparent);
+  color: #f29a9a;
+}
+
+/* Novo jogo */
+.dev-new-game {
+  margin-bottom: 1rem;
+}
+.dev-new-game-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.5rem;
+}
+.dev-new-game .stack-form {
+  max-width: none;
+}
+.dev-new-game label > .subtle {
+  font-size: 0.85rem;
+}
+.dev-new-game textarea {
+  resize: vertical;
+}
+.dev-images {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+  gap: 1rem;
+  align-items: start;
+}
+.dev-image {
+  display: grid;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+.dev-image-drop {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px dashed var(--baga-border-strong);
+  border-radius: var(--baga-radius);
+  background: var(--baga-bg);
+  text-align: center;
+  transition: border-color 150ms ease;
+}
+.dev-image:hover .dev-image-drop,
+.dev-image:focus-within .dev-image-drop {
+  border-color: var(--baga-accent);
+}
+.dev-image-drop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dev-image-hint {
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.dev-form-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Estúdios */
+.studio-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.studio-name .baga-avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 0.75rem;
+}
+.studio-forms .dev-panel .stack-form {
+  max-width: none;
+}
+
+@media (max-width: 900px) {
+  .dev-new-game-grid,
+  .dev-images {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dev-image--cover {
+    max-width: 200px;
+  }
+}
+.dev-home .dev-studio-list {
+  grid-template-columns: minmax(0, 1fr);
+}

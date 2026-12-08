@@ -1,12 +1,14 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
+
+import { CoverArt, IconImage, IconPlus } from "@loengo/ui";
 
 import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
 import { LoginRequired } from "../pages/AuthPages";
 import { useAsync } from "../hooks/useAsync";
 import { apiDetail, errorText, label } from "./labels";
-import { IMAGE_SPECS, uploadGameImage } from "./images";
+import { IMAGE_SPECS, uploadGameImage, type ImageKind } from "./images";
 import { JoinStudio, StudioMembers } from "./StudioTeam";
 import { usePrivatePage } from "../seo";
 
@@ -24,6 +26,7 @@ function DevHome() {
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [openMembers, setOpenMembers] = useState<string | null>(null);
+  const [creating, setCreating] = useState<boolean | null>(null);
   const state = useAsync(async () => {
     const [studios, games] = await Promise.all([api.GET("/v1/dev/studios"), api.GET("/v1/dev/games")]);
     if (!studios.data || !games.data) throw new Error("load_failed");
@@ -36,6 +39,8 @@ function DevHome() {
   const personal = studios.find((s) => s.personal);
   const teams = studios.filter((s) => !s.personal);
   const reload = () => setVersion((v) => v + 1);
+  // Sem jogos, o formulário já vem aberto.
+  const showForm = creating ?? games.length === 0;
 
   async function createStudio(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -80,11 +85,23 @@ function DevHome() {
   }
 
   return (
-    <section>
-      <div className="page-head">
-        <h1>Portal de criadores</h1>
-        <Link to="/dev/docs">Documentação</Link>
-      </div>
+    <section className="dev-home">
+      <header className="dev-head">
+        <div>
+          <h1>Portal de criadores</h1>
+          <p className="muted">Publica e gere os teus jogos no Loengo: na web, no PC e nas lojas.</p>
+        </div>
+        <div className="dev-head-actions">
+          <Link to="/dev/docs" className="btn">
+            Documentação
+          </Link>
+          {!showForm && (
+            <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
+              <IconPlus width={16} height={16} /> Novo jogo
+            </button>
+          )}
+        </div>
+      </header>
       {error && <p role="alert">{error}</p>}
 
       {games.length === 0 && (
@@ -102,71 +119,55 @@ function DevHome() {
         </ol>
       )}
 
-      <h2>Jogos</h2>
-      {games.length === 0 ? (
-        <p>Ainda não tens jogos.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Jogo</th>
-              <th>Publicado por</th>
-              <th>Plataformas</th>
-              <th>Estado</th>
-            </tr>
-          </thead>
-          <tbody>
-            {games.map((g) => (
-              <tr key={g.id}>
-                <td>
-                  <Link to={`/dev/games/${g.id}`}>{g.title}</Link>
-                </td>
-                <td>{g.studio.personal ? `${g.studio.name} (nome próprio)` : g.studio.name}</td>
-                <td>{g.platforms.join(", ") || "—"}</td>
-                <td>{label(g.status)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {showForm && (
+        <NewGameForm
+          personalName={`${personal?.name ?? user?.display_name ?? "Eu"} (nome próprio)`}
+          teams={teams}
+          onSubmit={createGame}
+          onCancel={games.length > 0 ? () => setCreating(false) : undefined}
+        />
       )}
-      <h3>Novo jogo</h3>
-      <form className="stack-form" onSubmit={createGame}>
-        <label>
-          Publicar em nome de
-          <select name="studio_id" defaultValue="">
-            <option value="">{personal?.name ?? user?.display_name ?? "Eu"} (nome próprio)</option>
-            {teams.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} {s.role === "member" ? "(membro)" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Título
-          <input name="title" required minLength={2} maxLength={120} />
-        </label>
-        <label>
-          Identificador (usado no URL e no subdomínio do jogo)
-          <input name="slug" required pattern="[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?" />
-        </label>
-        <label>
-          Descrição curta
-          <input name="short_description" maxLength={280} />
-        </label>
-        <label>
-          {IMAGE_SPECS.cover.label} <span className="subtle">({IMAGE_SPECS.cover.hint})</span>
-          <input name="cover" type="file" accept="image/jpeg,image/png,image/webp" />
-        </label>
-        <label>
-          {IMAGE_SPECS.banner.label} <span className="subtle">({IMAGE_SPECS.banner.hint})</span>
-          <input name="banner" type="file" accept="image/jpeg,image/png,image/webp" />
-        </label>
-        <button type="submit">Criar jogo (rascunho)</button>
-      </form>
 
-      <h2>Estúdios</h2>
-      <p className="muted">
+      <div className="dev-section-head">
+        <h2>Os teus jogos</h2>
+        {games.length > 0 && <span className="subtle">{games.length === 1 ? "1 jogo" : `${games.length} jogos`}</span>}
+      </div>
+      {games.length === 0 ? (
+        <p className="muted">Ainda não tens jogos. Cria o primeiro acima.</p>
+      ) : (
+        <ul className="dev-games">
+          {games.map((g) => (
+            <li key={g.id}>
+              <Link to={`/dev/games/${g.id}`} className="dev-game">
+                <span className="dev-game-cover">
+                  <CoverArt slug={g.slug} title={g.title} coverUrl={g.cover_url} showTitle={false} />
+                </span>
+                <span className="dev-game-body">
+                  <strong>{g.title}</strong>
+                  <span className="muted">{g.studio.personal ? "Em nome próprio" : g.studio.name}</span>
+                  <span className="dev-game-meta">
+                    <span className={`dev-status dev-status--${g.status}`}>{label(g.status)}</span>
+                    {g.platforms.length === 0 ? (
+                      <span className="subtle">Sem plataformas</span>
+                    ) : (
+                      g.platforms.map((p) => (
+                        <span key={p} className="dev-platform">
+                          {PLATFORM_LABEL[p] ?? p}
+                        </span>
+                      ))
+                    )}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="dev-section-head">
+        <h2>Estúdios</h2>
+      </div>
+      <p className="muted dev-lead">
         Um estúdio junta vários criadores: todos os membros publicam e gerem os jogos do estúdio; só o dono
         aceita ou recusa quem pede para entrar.
       </p>
@@ -175,14 +176,19 @@ function DevHome() {
           {teams.map((s) => (
             <li key={s.id}>
               <div className="studio-row">
-                <span>
-                  <strong>{s.name}</strong> <span className="muted">({s.slug})</span>{" "}
+                <span className="studio-name">
+                  <span className="baga-avatar" aria-hidden="true">
+                    {s.name.slice(0, 2).toUpperCase()}
+                  </span>
+                  <span>
+                    <strong>{s.name}</strong> <span className="muted">@{s.slug}</span>
+                  </span>
                   <span className="studio-status">{label(s.role)}</span>
                 </span>
                 {s.role === "owner" && (
                   <button
                     type="button"
-                    className="link"
+                    className="btn-sm"
                     aria-expanded={openMembers === s.id}
                     onClick={() => setOpenMembers(openMembers === s.id ? null : s.id)}
                   >
@@ -197,7 +203,7 @@ function DevHome() {
                 {s.role === "member" && (
                   <button
                     type="button"
-                    className="link"
+                    className="btn-sm btn-ghost"
                     onClick={async () => {
                       if (!confirm(`Sair de ${s.name}? Os jogos ficam no estúdio.`)) return;
                       await api.DELETE("/v1/dev/memberships/{studio_id}", { params: { path: { studio_id: s.id } } });
@@ -214,16 +220,149 @@ function DevHome() {
         </ul>
       )}
       <div className="studio-forms">
-        <div>
+        <div className="dev-panel">
           <h3>Criar um estúdio</h3>
           <StudioForm onSubmit={createStudio} first={teams.length === 0} />
         </div>
-        <div>
+        <div className="dev-panel">
           <h3>Entrar num estúdio</h3>
           <JoinStudio onChange={reload} />
         </div>
       </div>
     </section>
+  );
+}
+
+const PLATFORM_LABEL: Record<string, string> = { web: "Web", desktop: "Desktop", mobile: "Mobile" };
+
+/** Novo jogo: dados à esquerda, capa e banner (com pré-visualização) à direita. */
+function NewGameForm({
+  personalName,
+  teams,
+  onSubmit,
+  onCancel,
+}: {
+  personalName: string;
+  teams: { id: string; name: string; role?: string | null }[];
+  onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  onCancel?: () => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [slug, setSlug] = useState("");
+  const [slugEdited, setSlugEdited] = useState(false);
+  const [busy, setBusy] = useState(false);
+  return (
+    <form
+      className="dev-panel dev-new-game"
+      onSubmit={async (e) => {
+        setBusy(true);
+        try {
+          await onSubmit(e);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <h2>Novo jogo</h2>
+      <div className="dev-new-game-grid">
+        <div className="stack-form">
+          <label>
+            Publicar em nome de
+            <select name="studio_id" defaultValue="">
+              <option value="">{personalName}</option>
+              {teams.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} {s.role === "member" ? "(membro)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Título
+            <input
+              name="title"
+              required
+              minLength={2}
+              maxLength={120}
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (!slugEdited) setSlug(slugify(e.target.value));
+              }}
+            />
+          </label>
+          <label>
+            Identificador
+            <span className="subtle">Usado no URL (loengo.app/games/{slug || "o-teu-jogo"}). Não muda depois.</span>
+            <input
+              name="slug"
+              required
+              pattern="[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?"
+              value={slug}
+              onChange={(e) => {
+                setSlug(e.target.value);
+                setSlugEdited(true);
+              }}
+            />
+          </label>
+          <label>
+            Descrição curta
+            <span className="subtle">Uma frase: aparece nos cartões e nas partilhas.</span>
+            <textarea name="short_description" maxLength={280} rows={3} />
+          </label>
+        </div>
+        <div className="dev-images">
+          <ImagePick kind="cover" />
+          <ImagePick kind="banner" />
+        </div>
+      </div>
+      <div className="dev-form-actions">
+        <button type="submit" disabled={busy}>
+          {busy ? "A criar…" : "Criar jogo (rascunho)"}
+        </button>
+        {onCancel && (
+          <button type="button" className="btn-ghost" onClick={onCancel}>
+            Cancelar
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/** Escolher uma imagem, com pré-visualização no formato final. */
+function ImagePick({ kind }: { kind: ImageKind }) {
+  const spec = IMAGE_SPECS[kind];
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+  return (
+    <label className={`dev-image dev-image--${kind}`}>
+      <span>
+        {spec.label} <span className="subtle">(opcional)</span>
+      </span>
+      <span className="dev-image-drop" style={{ aspectRatio: `${spec.width} / ${spec.height}` }}>
+        {preview ? (
+          <img src={preview} alt="" />
+        ) : (
+          <span className="subtle">
+            <IconImage width={20} height={20} />
+            <br />
+            Escolher imagem
+          </span>
+        )}
+      </span>
+      <span className="subtle dev-image-hint">{spec.hint}</span>
+      <input
+        name={kind}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="visually-hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          setPreview(file ? URL.createObjectURL(file) : null);
+        }}
+      />
+    </label>
   );
 }
 

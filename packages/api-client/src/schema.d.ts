@@ -1723,6 +1723,8 @@ export interface components {
         };
         /** DevGameSummary */
         DevGameSummary: {
+            /** Cover Url */
+            cover_url?: string | null;
             /**
              * Id
              * Format: uuid

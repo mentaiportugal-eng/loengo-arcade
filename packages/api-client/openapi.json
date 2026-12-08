@@ -606,6 +606,17 @@
       },
       "DevGameSummary": {
         "properties": {
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
