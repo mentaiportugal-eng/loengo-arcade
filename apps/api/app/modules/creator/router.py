@@ -615,10 +615,8 @@ async def update_release(
     release, game = await service.owned_release(session, user, release_id)
     service.require_draft(game)
     if body.store_url is not None:
-        # Mobile: link da loja. Desktop: link de download (releases sem builds no Loengo).
-        if release.platform == Platform.WEB or (
-            release.platform == Platform.DESKTOP and release.store_url is None
-        ):
+        # Mobile: link da loja. Web/Desktop: só releases com link (sem builds no Loengo).
+        if release.platform != Platform.MOBILE and release.store_url is None:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="not_a_link_release")
         release.store_url = body.store_url
     if body.min_requirements is not None:
@@ -661,7 +659,7 @@ async def create_upload(
     if release.platform == Platform.MOBILE:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="no_builds_for_mobile")
     if release.store_url is not None:
-        # Desktop com link de download: o instalador está fora do Loengo.
+        # Web/Desktop com link: o jogo ou o instalador estão fora do Loengo.
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="external_download")
     if body.size > settings.max_upload_bytes:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, detail="upload_too_large")

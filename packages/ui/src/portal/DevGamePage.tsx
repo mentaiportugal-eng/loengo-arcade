@@ -189,7 +189,7 @@ function NewRelease({ gameId, onCreated }: { gameId: string; onCreated: () => vo
     const storeUrl = String(form.get("store_url") ?? "") || undefined;
     const { error: err } = await api.POST("/v1/dev/games/{game_id}/releases", {
       params: { path: { game_id: gameId } },
-      body: { platform, os: os as never, store_url: platform === "web" ? undefined : storeUrl },
+      body: { platform, os: os as never, store_url: storeUrl },
     });
     if (err) setError(errorText(apiDetail(err) ?? "invalid_input"));
     else {
@@ -205,6 +205,15 @@ function NewRelease({ gameId, onCreated }: { gameId: string; onCreated: () => vo
         <option value="desktop">Desktop</option>
         <option value="mobile">Mobile</option>
       </select>
+      {platform === "web" && (
+        <input
+          name="store_url"
+          type="url"
+          pattern="https://.*"
+          placeholder="https://… (endereço do jogo; vazio = enviar .zip)"
+          aria-label="Endereço do jogo"
+        />
+      )}
       {platform === "desktop" && (
         <>
           <select name="os" aria-label="Sistema operativo">
@@ -233,6 +242,12 @@ function NewRelease({ gameId, onCreated }: { gameId: string; onCreated: () => vo
       )}
       <button type="submit">Adicionar plataforma</button>
       {error && <span role="alert"> {error}</span>}
+      {platform === "web" && (
+        <p className="muted dev-hint">
+          Com endereço, o jogo abre dentro do Loengo a partir do teu site (que tem de permitir{" "}
+          <code>frame-ancestors https://loengo.app</code>). Sem endereço, envias o .zip depois de adicionar a plataforma.
+        </p>
+      )}
       {platform === "desktop" && (
         <p className="muted dev-hint">
           Um link por sistema operativo: o instalador (.exe, .dmg, .AppImage, .deb…) no teu site, no GitHub Releases ou no
@@ -260,7 +275,7 @@ function ReleaseCard({ release, onChange }: { release: Release; onChange: () => 
             {release.store_url}
           </a>
         </p>
-      ) : release.platform === "desktop" && release.store_url ? (
+      ) : release.store_url ? (
         <DownloadLink release={release} onChange={onChange} />
       ) : (
         <>
@@ -274,8 +289,9 @@ function ReleaseCard({ release, onChange }: { release: Release; onChange: () => 
 
 const OS_NAME: Record<string, string> = { windows: "Windows", macos: "macOS", linux: "Linux", android: "Android", ios: "iOS" };
 
-/** Desktop com link de download: mostra o link e deixa corrigi-lo (só em rascunho). */
+/** Web com endereço ou Desktop com link de download: mostra o link e deixa corrigi-lo. */
 function DownloadLink({ release, onChange }: { release: Release; onChange: () => void }) {
+  const web = release.platform === "web";
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -296,7 +312,14 @@ function DownloadLink({ release, onChange }: { release: Release; onChange: () =>
 
   return editing ? (
     <form className="inline-form" onSubmit={save}>
-      <input name="store_url" type="url" pattern="https://.*" defaultValue={release.store_url ?? ""} required aria-label="Link de download" />
+      <input
+        name="store_url"
+        type="url"
+        pattern="https://.*"
+        defaultValue={release.store_url ?? ""}
+        required
+        aria-label={web ? "Endereço do jogo" : "Link de download"}
+      />
       <button type="submit">Guardar</button>
       <button type="button" className="btn-ghost" onClick={() => setEditing(false)}>
         Cancelar
@@ -305,7 +328,7 @@ function DownloadLink({ release, onChange }: { release: Release; onChange: () =>
     </form>
   ) : (
     <p>
-      Download:{" "}
+      {web ? "Site do jogo" : "Download"}:{" "}
       <a href={release.store_url ?? "#"} target="_blank" rel="noopener noreferrer">
         {release.store_url}
       </a>{" "}

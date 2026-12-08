@@ -84,3 +84,24 @@ def test_hosted_desktop_release_has_no_download_link(api: TestClient) -> None:
     (desktop,) = api.get("/v1/games/jogo-launcher").json()["releases"]
     assert desktop["download_url"] is None
     assert api.get(f"/r/{ids['desktop_release']}", follow_redirects=False).status_code == 404
+
+
+def test_portal_creates_external_web_release(portal: TestClient, api: TestClient) -> None:
+    dev = auth_header(register(portal, "dev@example.ao")["access_token"])
+    game = setup_game(portal, dev)
+    site = "https://estudio.ao/jogo/"
+    body = add_release(portal, dev, game["id"], platform="web", os="any", store_url=site)
+    (release,) = body["releases"]
+    assert release["store_url"] == site
+    upload = portal.post(
+        f"/v1/dev/releases/{release['id']}/uploads",
+        json={"version": "1.0.0", "size": 10},
+        headers=dev,
+    )
+    assert upload.json()["detail"] == "external_download"
+    updated = portal.patch(
+        f"/v1/dev/releases/{release['id']}",
+        json={"store_url": "https://estudio.ao/novo/"},
+        headers=dev,
+    )
+    assert updated.status_code == 200, updated.text

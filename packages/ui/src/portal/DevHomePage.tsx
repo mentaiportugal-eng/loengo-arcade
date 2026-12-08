@@ -281,7 +281,11 @@ function releaseLabel(r: NewRelease): string {
 function releasesFromForm(form: FormData): NewRelease[] {
   const out: NewRelease[] = [];
   const link = (name: string) => String(form.get(name) ?? "").trim();
-  if (form.get("platform_web")) out.push({ platform: "web", os: "any" });
+  if (form.get("platform_web")) {
+    // Com endereço: o jogo está no site do estúdio. Sem ele: envia-se o .zip na página do jogo.
+    const url = link("web_url");
+    out.push(url ? { platform: "web", os: "any", store_url: url } : { platform: "web", os: "any" });
+  }
   if (form.get("platform_desktop")) {
     for (const { os } of DESKTOP_OSES) {
       const url = link(`desktop_${os}`);
@@ -312,7 +316,7 @@ function PlatformPicker() {
           <input type="checkbox" name="platform_web" checked={web} onChange={(e) => setWeb(e.target.checked)} />
           <span>
             <strong>Web (browser)</strong>
-            <span className="subtle">Joga-se no browser e no launcher. Envias o .zip na página do jogo.</span>
+            <span className="subtle">Joga-se no browser e no launcher: no teu site ou alojado no Loengo (.zip).</span>
           </span>
         </label>
         <label className={desktop ? "dev-platform-option is-on" : "dev-platform-option"}>
@@ -335,6 +339,18 @@ function PlatformPicker() {
           </span>
         </label>
       </div>
+      {web && (
+        <div className="dev-platform-links">
+          <label>
+            <span>Endereço</span>
+            <input name="web_url" type="url" pattern="https://.*" placeholder="https://o-teu-site.ao/jogo/" />
+          </label>
+          <p className="subtle">
+            O jogo abre dentro do Loengo. O teu site tem de permitir <code>frame-ancestors https://loengo.app</code>.
+            Deixa vazio se vais enviar o .zip na página do jogo.
+          </p>
+        </div>
+      )}
       {desktop && (
         <div className="dev-platform-links">
           <p className="subtle">Preenche o link de cada sistema que o jogo suporta (pelo menos um).</p>

@@ -73,7 +73,13 @@ No **Loengo Launcher**, o mesmo jogo abre numa janela própria e isolada, com o 
 
 ### Web externo (o jogo está no teu site)
 
-Se o jogo já está num site teu, não precisas de enviar ficheiros. Envia à equipa Loengo o endereço **https** do jogo, o título, a descrição curta e a capa, e o jogo é registado como **Web externo**.
+Se o jogo já está num site teu, não precisas de enviar ficheiros:
+
+1. No portal, em **Novo jogo**, marca **Web (browser)** e preenche o **Endereço** do jogo (https).
+2. Num jogo que já existe, em **Plataformas**, escolhe **Web** e cola o endereço antes de **Adicionar plataforma**.
+3. Submete o jogo para revisão.
+
+Podes corrigir o endereço depois, com **Alterar**. Se deixares o endereço vazio, a plataforma Web fica à espera do .zip (Web alojado).
 
 Os jogadores podem jogar de três formas:
 
