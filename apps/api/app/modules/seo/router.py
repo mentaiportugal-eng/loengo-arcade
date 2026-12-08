@@ -24,7 +24,7 @@ router = APIRouter(prefix="/v1/seo", include_in_schema=False)
 
 SITE_NAME = "Loengo"
 DEFAULT_TITLE = "Loengo - Plataforma de jogos"
-DEFAULT_DESCRIPTION = "Jogos feitos em Angola, num só lugar. No browser, no PC e no telemóvel."
+DEFAULT_DESCRIPTION = "Loengo Arcade, plataforma de jogos angolana."
 # Páginas públicas fixas (as privadas e as de conta não entram).
 STATIC_PAGES = (
     "/",

@@ -8,7 +8,7 @@
 import { useEffect } from "react";
 
 export const SITE_NAME = "Loengo";
-export const DEFAULT_DESCRIPTION = "Jogos feitos em Angola, num só lugar. No browser, no PC e no telemóvel.";
+export const DEFAULT_DESCRIPTION = "Loengo Arcade, plataforma de jogos angolana.";
 /** Origem pública (canónica). Sem VITE_SITE_URL, a origem atual. */
 export const SITE_URL = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/+$/, "");
 const DEFAULT_IMAGE = `${SITE_URL}/og-banner.jpg`;
