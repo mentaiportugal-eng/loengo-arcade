@@ -2,10 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { Schemas } from "@loengo/api-client";
 import { formatPrice, normalizeAngolanMobile, paymentErrorText } from "@loengo/core";
-import { IconCheck } from "@loengo/ui";
+import { IconCheck, apiDetail } from "@loengo/ui";
 
 import { api } from "../api";
-import { apiDetail } from "../dev/labels";
 
 type Order = Schemas["OrderOut"];
 

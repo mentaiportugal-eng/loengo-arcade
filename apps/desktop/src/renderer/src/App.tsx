@@ -3,14 +3,19 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatTotalPlaytime, type AppInfo, type AuthUser } from "@loengo/core";
 import {
   ActivityFeed,
+  AdminGameLoginPage,
+  AdminReviewPage,
   ApiStatus,
   AppLink,
   AppShell,
   CommunityPage,
+  DevGamePage,
+  DevHomePage,
   HubPage,
   HubProvider,
   IconBack,
   IconClock,
+  IconCode,
   IconCommunity,
   IconDownload,
   IconHub,
@@ -18,14 +23,17 @@ import {
   IconLogout,
   IconMonitor,
   IconSandbox,
+  IconShield,
   IconStudio,
   LinkProvider,
   NavSection,
   PlaytimePage,
   Panel,
   parseHubQuery,
+  PortalProvider,
   ProfileCard,
   RuntimeProvider,
+  setPortalClient,
   StudiosPage,
   TrendingList,
   usePlaytime,
@@ -34,6 +42,8 @@ import {
   type InstalledGame as RuntimeInstalled,
   type LinkRenderer,
   type LoengoRuntime,
+  type PortalEnv,
+  type PortalNavState,
 } from "@loengo/ui";
 
 import { api, describeError } from "./api";
@@ -44,6 +54,12 @@ import { LibraryView } from "./LibraryView";
 import { AuthModal, type AuthMode } from "./AuthModal";
 import { WindowFrame } from "./TitleBar";
 import { useLauncher } from "./useLauncher";
+
+// Portal de criadores e admin (páginas partilhadas com a web): pedidos com o Bearer do launcher.
+setPortalClient(api);
+
+/** Site do Loengo (documentação para estúdios, que abre no browser). */
+const WEB_URL = (import.meta.env.VITE_WEB_URL ?? "https://loengo.app").replace(/\/+$/, "");
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -76,13 +92,16 @@ export function App() {
  */
 function useNavigation() {
   const [stack, setStack] = useState<string[]>(["/"]);
+  // Estado da última navegação (ex.: aviso do portal ao criar um jogo); limpo na seguinte.
+  const [state, setState] = useState<PortalNavState | null>(null);
   const path = stack[stack.length - 1]!;
-  const navigate = useCallback((to: string, replace = false) => {
+  const navigate = useCallback((to: string, replace = false, next: PortalNavState | null = null) => {
+    setState(next);
     setStack((s) => (replace ? [...s.slice(0, -1), to] : s[s.length - 1] === to ? s : [...s.slice(-30), to]));
   }, []);
   const back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
   const url = new URL(path, "loengo://app");
-  return { path, pathname: url.pathname, params: url.searchParams, canGoBack: stack.length > 1, navigate, back };
+  return { path, pathname: url.pathname, params: url.searchParams, state, canGoBack: stack.length > 1, navigate, back };
 }
 
 function Shell({ user, appInfo, onUser }: { user: AuthUser | null; appInfo: AppInfo; onUser: (user: AuthUser | null) => void }) {
@@ -134,7 +153,8 @@ function Shell({ user, appInfo, onUser }: { user: AuthUser | null; appInfo: AppI
         className={className}
         onClick={(event) => {
           event.preventDefault();
-          if (to === "/login" || to === "/register") setAuthMode(to === "/login" ? "login" : "register");
+          if (/^https:\/\//.test(to)) void window.loengo.openExternal(to);
+          else if (to === "/login" || to === "/register") setAuthMode(to === "/login" ? "login" : "register");
           else nav.navigate(to);
         }}
       >
@@ -170,9 +190,32 @@ function Shell({ user, appInfo, onUser }: { user: AuthUser | null; appInfo: AppI
     content = <DownloadsView launcher={launcher} />;
   } else if (nav.pathname === "/launcher") {
     content = <LauncherView appInfo={appInfo} />;
+  } else if (nav.pathname === "/dev") {
+    content = <DevHomePage />;
+  } else if (nav.pathname.startsWith("/dev/games/")) {
+    const id = decodeURIComponent(nav.pathname.slice("/dev/games/".length));
+    content = <DevGamePage key={id} id={id} />;
+  } else if (nav.pathname === "/admin/review") {
+    content = <AdminReviewPage />;
+  } else if (nav.pathname === "/admin/login") {
+    content = <AdminGameLoginPage />;
   } else {
     content = <HubPage client={api} query={hubQuery} onQuery={onQuery} />;
   }
+
+  const portal = useMemo<PortalEnv>(
+    () => ({
+      user,
+      ready: true,
+      pathname: nav.pathname,
+      navigate: (to, state) => nav.navigate(to, false, state ?? null),
+      navState: nav.state,
+      LoginRequired: ({ message }) => <SignInPrompt text={message ?? "Entra na tua conta para continuar."} />,
+      usePageTitle: noTitle,
+      docsHref: `${WEB_URL}/dev/docs`,
+    }),
+    [user, nav],
+  );
 
   const is = (p: string) => nav.pathname === p;
   const sandbox = is("/") && hubQuery.platform === "web";
@@ -204,6 +247,12 @@ function Shell({ user, appInfo, onUser }: { user: AuthUser | null; appInfo: AppI
                       { to: "/playtime", label: "Tempo de jogo", icon: <IconClock />, active: is("/playtime") },
                       { to: "/studios", label: "Estúdios", icon: <IconStudio />, active: is("/studios") },
                       { to: "/community", label: "Comunidade", icon: <IconCommunity />, active: is("/community") },
+                      ...(user
+                        ? [{ to: "/dev", label: "Criadores", icon: <IconCode />, active: nav.pathname.startsWith("/dev") }]
+                        : []),
+                      ...(user?.role === "admin"
+                        ? [{ to: "/admin/review", label: "Admin", icon: <IconShield />, active: nav.pathname.startsWith("/admin") }]
+                        : []),
                     ]}
                   />
                   <NavSection
@@ -260,7 +309,7 @@ function Shell({ user, appInfo, onUser }: { user: AuthUser | null; appInfo: AppI
                   </button>
                 </p>
               )}
-              {content}
+              <PortalProvider env={portal}>{content}</PortalProvider>
             </AppShell>
             <AuthModal
               mode={user ? null : authMode}
@@ -277,6 +326,9 @@ function Shell({ user, appInfo, onUser }: { user: AuthUser | null; appInfo: AppI
   );
 }
 
+/** No launcher o título da janela vem da secção (sectionTitle), não da página. */
+function noTitle(): void {}
+
 const SECTION_TITLES: Record<string, string> = {
   "/": "Jogos",
   "/library": "Biblioteca",
@@ -290,6 +342,8 @@ const SECTION_TITLES: Record<string, string> = {
 function sectionTitle(pathname: string, sandbox: boolean): string {
   if (sandbox) return "Só browser";
   if (pathname.startsWith("/games/")) return "Detalhes do jogo";
+  if (pathname.startsWith("/dev")) return "Criadores";
+  if (pathname.startsWith("/admin")) return "Administração";
   return SECTION_TITLES[pathname] ?? "";
 }
 

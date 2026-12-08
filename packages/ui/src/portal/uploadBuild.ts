@@ -4,7 +4,7 @@
  */
 import type { Schemas } from "@loengo/api-client";
 
-import { api } from "../api";
+import { api } from "./env";
 
 type UploadCreateIn = Omit<Schemas["UploadCreateIn"], "size" | "version">;
 type UploadOut = Schemas["UploadOut"];

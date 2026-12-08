@@ -3,12 +3,11 @@ import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
 
 import { AuthProvider } from "./auth/AuthProvider";
-import { AdminGameLoginPage } from "./dev/AdminGameLoginPage";
-import { AdminReviewPage } from "./dev/AdminReviewPage";
-import { DevGamePage } from "./dev/DevGamePage";
-import { DevHomePage } from "./dev/DevHomePage";
+import { AdminGameLoginPage, AdminReviewPage, DevHomePage } from "@loengo/ui";
 import { DocsPage } from "./dev/DocsPage";
+import { DevGameRoute } from "./dev/portal";
 import "@loengo/ui/baga.css";
+import "@loengo/ui/portal.css";
 import "./index.css";
 import { AccountPage } from "./pages/AccountPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
@@ -51,7 +50,7 @@ const router = createBrowserRouter([
       { path: "/oauth/authorize", element: <AuthorizePage /> },
       { path: "/launcher-login", element: <LauncherLoginPage /> },
       { path: "/dev", element: <DevHomePage /> },
-      { path: "/dev/games/:id", element: <DevGamePage /> },
+      { path: "/dev/games/:id", element: <DevGameRoute /> },
       { path: "/dev/docs", element: <DocsPage /> },
       { path: "/dev/docs/:page", element: <DocsPage /> },
       { path: "/admin/review", element: <AdminReviewPage /> },

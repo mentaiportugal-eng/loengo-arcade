@@ -108,7 +108,7 @@ export function buildContentSecurityPolicy(apiUrl: string): string {
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self'",
-    `img-src 'self' data: https: ${apiOrigin}`, // capas e banners servidos pela API
+    `img-src 'self' data: blob: https: ${apiOrigin}`, // capas e banners (API); blob: pré-visualização no portal
     "font-src 'self'",
     `connect-src 'self' ${apiOrigin}`,
     "object-src 'none'",

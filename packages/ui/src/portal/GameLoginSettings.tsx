@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router";
 
 import type { Schemas } from "@loengo/api-client";
 
-import { api } from "../api";
+import { AppLink } from "../runtime";
+import { api, usePortal } from "./env";
 import { apiDetail } from "./labels";
 
 /** Entrar com Loengo: o client_id do jogo e os redirect URIs autorizados. */
 export function GameLoginSettings({ game, onSaved }: { game: Schemas["DevGameOut"]; onSaved: () => void }) {
+  const { docsHref } = usePortal();
   const [text, setText] = useState(game.login_redirect_uris.join("\n"));
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | string>("idle");
 
@@ -32,7 +33,7 @@ export function GameLoginSettings({ game, onSaved }: { game: Schemas["DevGameOut
       <h2>Entrar com Loengo</h2>
       <p className="muted">
         Deixa os jogadores entrarem no teu jogo com a conta Loengo. Jogos alojados no Loengo não precisam de redirect URIs.
-        Vê a <Link to="/dev/docs/login">documentação</Link>.
+        Vê a <AppLink to={`${docsHref}/login`}>documentação</AppLink>.
       </p>
       {game.login_suspended && (
         <p className="dev-login-suspended" role="alert">

@@ -57,5 +57,10 @@ export function currentArch(): "x86_64" | "aarch64" | null {
  */
 export function windowIcon(): string | undefined {
   if (process.platform === "darwin") return undefined;
+  return appIconPath();
+}
+
+/** O PNG do ícone (também usado na bandeja do sistema, em todos os SO). */
+export function appIconPath(): string {
   return app.isPackaged ? path.join(process.resourcesPath, "icon.png") : path.join(app.getAppPath(), "build", "icon.png");
 }

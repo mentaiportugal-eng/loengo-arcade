@@ -3,24 +3,24 @@
  * (PKCE), por isso não há credenciais a gerir: o admin vê quem usa o login e pode cortá-lo.
  */
 import { useState } from "react";
-import { Loading } from "@loengo/ui";
-import { Link } from "react-router";
+import { Loading } from "../Shell";
 
 import type { Schemas } from "@loengo/api-client";
 import { formatPlaytime } from "@loengo/core";
 
-import { api } from "../api";
-import { useAsync } from "../hooks/useAsync";
+import { api, usePortal } from "./env";
+import { AppLink } from "../runtime";
+import { ReasonForm } from "./ReasonForm";
+import { useAsync } from "./useAsync";
 import { AdminGate } from "./AdminGate";
 import { apiDetail, errorText, label } from "./labels";
-import { usePrivatePage } from "../seo";
 
 type Row = Schemas["GameLoginAdminOut"];
 
 const dateFormat = new Intl.DateTimeFormat("pt-PT", { dateStyle: "medium", timeStyle: "short" });
 
 export function AdminGameLoginPage() {
-  usePrivatePage("Entrar com Loengo");
+  usePortal().usePageTitle("Entrar com Loengo");
   return (
     <AdminGate>
       <GameLoginList />
@@ -31,21 +31,18 @@ export function AdminGameLoginPage() {
 function GameLoginList() {
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
+  const [suspending, setSuspending] = useState<string | null>(null);
   const state = useAsync(async () => {
     const { data } = await api.GET("/v1/admin/game-login");
     if (!data) throw new Error("load_failed");
     return data;
   }, [version], { keepPrevious: true });
 
-  async function suspend(row: Row) {
-    const reason = window.prompt(
-      `Suspender o login de ${row.game_title}?\n\nOs jogadores deixam de conseguir entrar e as sessões abertas fecham.\nMotivo (o estúdio vê-o no portal):`,
-    );
-    if (reason === null) return;
-    if (reason.trim().length < 3) return setMessage("Indica um motivo (pelo menos 3 letras).");
+  async function suspend(row: Row, reason: string) {
+    setSuspending(null);
     const { error } = await api.POST("/v1/admin/games/{game_id}/login/suspend", {
       params: { path: { game_id: row.game_id } },
-      body: { reason: reason.trim() },
+      body: { reason },
     });
     setMessage(error ? errorText(apiDetail(error)) : `Login de ${row.game_title} suspenso.`);
     setVersion((v) => v + 1);
@@ -93,7 +90,7 @@ function GameLoginList() {
             {rows.map((row) => (
               <tr key={row.game_id} className={row.suspended_at ? "is-suspended" : undefined}>
                 <td>
-                  <Link to={`/games/${row.game_slug}`}>{row.game_title}</Link>
+                  <AppLink to={`/games/${row.game_slug}`}>{row.game_title}</AppLink>
                   <div className="muted">
                     {row.studio_name} · {label(row.game_status)}
                   </div>
@@ -141,8 +138,15 @@ function GameLoginList() {
                     <button type="button" onClick={() => void restore(row)}>
                       Repor
                     </button>
+                  ) : suspending === row.game_id ? (
+                    <ReasonForm
+                      label="Motivo (o estúdio vê-o no portal). Os jogadores deixam de conseguir entrar e as sessões abertas fecham."
+                      confirmLabel="Suspender"
+                      onSubmit={(reason) => suspend(row, reason)}
+                      onCancel={() => setSuspending(null)}
+                    />
                   ) : (
-                    <button type="button" className="btn-danger" onClick={() => void suspend(row)}>
+                    <button type="button" className="btn-danger" onClick={() => setSuspending(row.game_id)}>
                       Suspender
                     </button>
                   )}

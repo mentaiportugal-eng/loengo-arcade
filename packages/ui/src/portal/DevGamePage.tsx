@@ -1,20 +1,19 @@
 import { useState, type FormEvent } from "react";
-import { Link, useParams, useLocation } from "react-router";
 
 import type { Schemas } from "@loengo/api-client";
 import { formatPrice, parseKwanza } from "@loengo/core";
-import { IconBack, IconCheck, Loading } from "@loengo/ui";
+import { IconBack, IconCheck } from "../icons";
+import { Loading } from "../Shell";
 
-import { api } from "../api";
+import { api } from "./env";
 import { GameImages } from "./GameImages";
-import { useAuth } from "../auth/AuthProvider";
-import { LoginRequired } from "../pages/AuthPages";
-import { useAsync } from "../hooks/useAsync";
+import { useAsync } from "./useAsync";
 import { GameLoginSettings } from "./GameLoginSettings";
 import { GameStats } from "./GameStats";
 import { apiDetail, errorText, label } from "./labels";
 import { uploadBuild, waitForProcessing } from "./uploadBuild";
-import { usePrivatePage } from "../seo";
+import { AppLink } from "../runtime";
+import { usePortal } from "./env";
 
 type Game = Schemas["DevGameOut"];
 type Release = Game["releases"][number];
@@ -23,16 +22,15 @@ type Release = Game["releases"][number];
 const MIN_PRICE_MINOR = 5_000;
 const MAX_PRICE_MINOR = 100_000_000;
 
-export function DevGamePage() {
-  usePrivatePage("Portal de criadores");
-  const { user, ready } = useAuth();
+export function DevGamePage({ id }: { id: string }) {
+  const { user, ready, LoginRequired, usePageTitle } = usePortal();
+  usePageTitle("Portal de criadores");
   if (!ready) return <Loading />;
   if (!user) return <LoginRequired />;
-  return <DevGame />;
+  return <DevGame id={id} />;
 }
 
-function DevGame() {
-  const { id = "" } = useParams();
+function DevGame({ id }: { id: string }) {
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
   const state = useAsync(async () => {
@@ -48,8 +46,8 @@ function DevGame() {
 
 function GameEditor({ game, reload }: { game: Game; reload: () => void }) {
   // Aviso vindo do formulário "Novo jogo" (ex.: uma imagem que não foi aceite).
-  const notice = (useLocation().state as { notice?: string } | null)?.notice ?? null;
-  const { user } = useAuth();
+  const { user, navState } = usePortal();
+  const notice = navState?.notice ?? null;
   const [message, setMessage] = useState<string | null>(notice);
   const draft = game.status === "draft";
 
@@ -90,9 +88,9 @@ function GameEditor({ game, reload }: { game: Game; reload: () => void }) {
   return (
     <article>
       <p>
-        <Link to="/dev" className="back-link">
+        <AppLink to="/dev" className="back-link">
           <IconBack width={16} height={16} /> Portal
-        </Link>
+        </AppLink>
       </p>
       <h1>{game.title}</h1>
       <p>
@@ -101,7 +99,7 @@ function GameEditor({ game, reload }: { game: Game; reload: () => void }) {
         {game.status === "published" && (
           <>
             {" "}
-            · <Link to={`/games/${game.slug}`}>ver página pública</Link>
+            · <AppLink to={`/games/${game.slug}`}>ver página pública</AppLink>
           </>
         )}
       </p>

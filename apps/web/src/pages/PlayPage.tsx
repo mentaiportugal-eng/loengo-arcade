@@ -3,11 +3,10 @@ import { Link, useLocation, useParams } from "react-router";
 
 import type { Schemas } from "@loengo/api-client";
 import { paymentErrorText } from "@loengo/core";
-import { IconBack, Loading } from "@loengo/ui";
+import { IconBack, Loading, apiDetail } from "@loengo/ui";
 
 import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
-import { apiDetail } from "../dev/labels";
 import { useAsync } from "../hooks/useAsync";
 import { useLoginBridge } from "../play/loginBridge";
 import { startPlaySession } from "../play/playSession";

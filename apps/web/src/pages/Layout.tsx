@@ -40,6 +40,7 @@ import { reopenConsent } from "../consent";
 import { useSocialSync, useUnread } from "../social";
 import { AuthModal, authHref } from "./AuthPages";
 import { CookieBanner } from "./CookieBanner";
+import { WebPortalProvider } from "../dev/portal";
 
 const renderLink: LinkRenderer = ({ to, className, children }) => (
   <Link to={to} className={className}>
@@ -69,7 +70,9 @@ export function Layout() {
         <HubProvider client={api}>
           {/* Atividade e "Mais jogados" só no início: nas outras páginas o conteúdo fica com o espaço todo. */}
           <AppShell sidebar={<Sidebar />} aside={pathname === "/" ? <Aside /> : undefined}>
-            <Outlet />
+            <WebPortalProvider>
+              <Outlet />
+            </WebPortalProvider>
           </AppShell>
           <AuthModal />
           <CookieBanner />

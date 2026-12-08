@@ -4,8 +4,8 @@
  */
 import { useState, type FormEvent } from "react";
 
-import { api } from "../api";
-import { useAsync } from "../hooks/useAsync";
+import { api } from "./env";
+import { useAsync } from "./useAsync";
 import { apiDetail, errorText, label } from "./labels";
 
 /** Membros e pedidos de um estúdio (só o dono vê). */

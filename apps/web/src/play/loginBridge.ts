@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 import { api } from "../api";
-import { apiDetail } from "../dev/labels";
+import { apiDetail } from "@loengo/ui";
 import { useAuth } from "../auth/AuthProvider";
 
 type Reply = { ok: true; access_token: string; expires_in: number; player_id: string; display_name: string } | { ok: false; error: "not_signed_in" | "denied" | "unavailable" };

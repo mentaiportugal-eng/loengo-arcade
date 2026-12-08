@@ -1,30 +1,30 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
 
-import { CoverArt, IconImage, IconPlus, Loading } from "@loengo/ui";
+import { CoverArt } from "../Cover";
+import { IconImage, IconPlus } from "../icons";
+import { Loading } from "../Shell";
 
-import { api } from "../api";
-import { useAuth } from "../auth/AuthProvider";
-import { LoginRequired } from "../pages/AuthPages";
-import { useAsync } from "../hooks/useAsync";
+import { api } from "./env";
+import { useAsync } from "./useAsync";
 import { apiDetail, errorText, label } from "./labels";
 import { IMAGE_SPECS, uploadGameImage, type ImageKind } from "./images";
 import { JoinStudio, StudioMembers } from "./StudioTeam";
-import { usePrivatePage } from "../seo";
+import { AppLink } from "../runtime";
+import { usePortal } from "./env";
 
 export function DevHomePage() {
-  usePrivatePage("Portal de criadores");
-  const { user, ready } = useAuth();
+  const { user, ready, LoginRequired, usePageTitle } = usePortal();
+  usePageTitle("Portal de criadores");
   if (!ready) return <Loading />;
   if (!user) return <LoginRequired message="Entra para publicares os teus jogos." />;
   return <DevHome />;
 }
 
 function DevHome() {
-  const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, navigate, docsHref } = usePortal();
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [openMembers, setOpenMembers] = useState<string | null>(null);
   const [creating, setCreating] = useState<boolean | null>(null);
   const state = useAsync(async () => {
@@ -58,6 +58,17 @@ function DevHome() {
   async function createGame(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const releases = releasesFromForm(form);
+    for (const platform of ["desktop", "mobile"] as const) {
+      if (form.get(`platform_${platform}`) && !releases.some((r) => r.platform === platform)) {
+        setFormError(
+          platform === "desktop"
+            ? "Desktop: indica o link de download de pelo menos um sistema."
+            : "Mobile: indica o link de pelo menos uma loja.",
+        );
+        return;
+      }
+    }
     // Vazio = em nome próprio (a API cria o estúdio pessoal no primeiro jogo).
     const studioId = String(form.get("studio_id") ?? "");
     const { data, error: err } = await api.POST("/v1/dev/games", {
@@ -69,11 +80,20 @@ function DevHome() {
       },
     });
     if (!data) {
-      setError(errorText(apiDetail(err) ?? "invalid_input"));
+      setFormError(errorText(apiDetail(err) ?? "invalid_input"));
       return;
     }
+    setFormError(null);
     // Imagens escolhidas já no formulário (também se podem juntar depois, na página do jogo).
     const problems: string[] = [];
+    // Plataformas escolhidas no formulário (também se podem juntar depois).
+    for (const release of releases) {
+      const { error: releaseError } = await api.POST("/v1/dev/games/{game_id}/releases", {
+        params: { path: { game_id: data.id } },
+        body: release,
+      });
+      if (releaseError) problems.push(`${releaseLabel(release)}: ${errorText(apiDetail(releaseError) ?? "invalid_input")}`);
+    }
     for (const kind of ["cover", "banner"] as const) {
       const file = form.get(kind);
       if (file instanceof File && file.size > 0) {
@@ -81,7 +101,7 @@ function DevHome() {
         if (imageError) problems.push(`${IMAGE_SPECS[kind].label}: ${errorText(imageError)}`);
       }
     }
-    navigate(`/dev/games/${data.id}`, problems.length ? { state: { notice: problems.join(" ") } } : undefined);
+    navigate(`/dev/games/${data.id}`, problems.length ? { notice: problems.join(" ") } : undefined);
   }
 
   return (
@@ -92,9 +112,9 @@ function DevHome() {
           <p className="muted">Publica e gere os teus jogos no Loengo: na web, no PC e nas lojas.</p>
         </div>
         <div className="dev-head-actions">
-          <Link to="/dev/docs" className="btn">
+          <AppLink to={docsHref} className="btn">
             Documentação
-          </Link>
+          </AppLink>
           {!showForm && (
             <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
               <IconPlus width={16} height={16} /> Novo jogo
@@ -124,6 +144,7 @@ function DevHome() {
           personalName={`${personal?.name ?? user?.display_name ?? "Eu"} (nome próprio)`}
           teams={teams}
           onSubmit={createGame}
+          error={formError}
           onCancel={games.length > 0 ? () => setCreating(false) : undefined}
         />
       )}
@@ -138,7 +159,7 @@ function DevHome() {
         <ul className="dev-games">
           {games.map((g) => (
             <li key={g.id}>
-              <Link to={`/dev/games/${g.id}`} className="dev-game">
+              <AppLink to={`/dev/games/${g.id}`} className="dev-game">
                 <span className="dev-game-cover">
                   <CoverArt slug={g.slug} title={g.title} coverUrl={g.cover_url} showTitle={false} />
                 </span>
@@ -158,7 +179,7 @@ function DevHome() {
                     )}
                   </span>
                 </span>
-              </Link>
+              </AppLink>
             </li>
           ))}
         </ul>
@@ -235,17 +256,124 @@ function DevHome() {
 
 const PLATFORM_LABEL: Record<string, string> = { web: "Web", desktop: "Desktop", mobile: "Mobile" };
 
+type NewRelease = { platform: "web" | "desktop" | "mobile"; os: "any" | "windows" | "macos" | "linux" | "android" | "ios"; store_url?: string };
+
+const DESKTOP_OSES = [
+  { os: "windows", label: "Windows", placeholder: "https://…/Jogo-Setup.exe" },
+  { os: "macos", label: "macOS", placeholder: "https://…/Jogo.dmg" },
+  { os: "linux", label: "Linux", placeholder: "https://…/Jogo.AppImage" },
+] as const;
+
+const MOBILE_OSES = [
+  { os: "android", label: "Android", placeholder: "https://play.google.com/store/apps/details?id=…" },
+  { os: "ios", label: "iOS", placeholder: "https://apps.apple.com/app/id…" },
+] as const;
+
+const OS_LABEL: Record<string, string> = Object.fromEntries(
+  [...DESKTOP_OSES, ...MOBILE_OSES].map((o) => [o.os, o.label]),
+);
+
+function releaseLabel(r: NewRelease): string {
+  return r.platform === "web" ? "Web" : `${PLATFORM_LABEL[r.platform]} · ${OS_LABEL[r.os] ?? r.os}`;
+}
+
+/** As plataformas marcadas no formulário "Novo jogo" (Desktop e Mobile: uma por link preenchido). */
+function releasesFromForm(form: FormData): NewRelease[] {
+  const out: NewRelease[] = [];
+  const link = (name: string) => String(form.get(name) ?? "").trim();
+  if (form.get("platform_web")) out.push({ platform: "web", os: "any" });
+  if (form.get("platform_desktop")) {
+    for (const { os } of DESKTOP_OSES) {
+      const url = link(`desktop_${os}`);
+      if (url) out.push({ platform: "desktop", os, store_url: url });
+    }
+  }
+  if (form.get("platform_mobile")) {
+    for (const { os } of MOBILE_OSES) {
+      const url = link(`mobile_${os}`);
+      if (url) out.push({ platform: "mobile", os, store_url: url });
+    }
+  }
+  return out;
+}
+
+/** Onde se joga: Web (browser), Desktop (PC, link por sistema) e/ou Mobile (lojas). */
+function PlatformPicker() {
+  const [web, setWeb] = useState(false);
+  const [desktop, setDesktop] = useState(false);
+  const [mobile, setMobile] = useState(false);
+  return (
+    <fieldset className="dev-platforms">
+      <legend>
+        Plataformas <span className="subtle">(podes juntar mais depois)</span>
+      </legend>
+      <div className="dev-platform-options">
+        <label className={web ? "dev-platform-option is-on" : "dev-platform-option"}>
+          <input type="checkbox" name="platform_web" checked={web} onChange={(e) => setWeb(e.target.checked)} />
+          <span>
+            <strong>Web (browser)</strong>
+            <span className="subtle">Joga-se no browser e no launcher. Envias o .zip na página do jogo.</span>
+          </span>
+        </label>
+        <label className={desktop ? "dev-platform-option is-on" : "dev-platform-option"}>
+          <input
+            type="checkbox"
+            name="platform_desktop"
+            checked={desktop}
+            onChange={(e) => setDesktop(e.target.checked)}
+          />
+          <span>
+            <strong>Desktop (PC)</strong>
+            <span className="subtle">Windows, macOS ou Linux, com o link de download do instalador.</span>
+          </span>
+        </label>
+        <label className={mobile ? "dev-platform-option is-on" : "dev-platform-option"}>
+          <input type="checkbox" name="platform_mobile" checked={mobile} onChange={(e) => setMobile(e.target.checked)} />
+          <span>
+            <strong>Mobile (lojas)</strong>
+            <span className="subtle">Android ou iOS, com o link da Google Play ou da App Store.</span>
+          </span>
+        </label>
+      </div>
+      {desktop && (
+        <div className="dev-platform-links">
+          <p className="subtle">Preenche o link de cada sistema que o jogo suporta (pelo menos um).</p>
+          {DESKTOP_OSES.map(({ os, label: name, placeholder }) => (
+            <label key={os}>
+              <span>{name}</span>
+              <input name={`desktop_${os}`} type="url" pattern="https://.*" placeholder={placeholder} />
+            </label>
+          ))}
+        </div>
+      )}
+      {mobile && (
+        <div className="dev-platform-links">
+          <p className="subtle">Preenche o link de cada loja onde o jogo está (pelo menos um).</p>
+          {MOBILE_OSES.map(({ os, label: name, placeholder }) => (
+            <label key={os}>
+              <span>{name}</span>
+              <input name={`mobile_${os}`} type="url" pattern="https://.*" placeholder={placeholder} />
+            </label>
+          ))}
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
 /** Novo jogo: dados à esquerda, capa e banner (com pré-visualização) à direita. */
 function NewGameForm({
   personalName,
   teams,
   onSubmit,
   onCancel,
+  error,
 }: {
   personalName: string;
   teams: { id: string; name: string; role?: string | null }[];
   onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   onCancel?: () => void;
+  error?: string | null;
 }) {
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
@@ -316,6 +444,12 @@ function NewGameForm({
           <ImagePick kind="banner" />
         </div>
       </div>
+      <PlatformPicker />
+      {error && (
+        <p role="alert" className="dev-form-error">
+          {error}
+        </p>
+      )}
       <div className="dev-form-actions">
         <button type="submit" disabled={busy}>
           {busy ? "A criar…" : "Criar jogo (rascunho)"}

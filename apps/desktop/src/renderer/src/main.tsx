@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
 import "@loengo/ui/baga.css";
+import "@loengo/ui/portal.css";
 import "./index.css";
 
 const root = document.getElementById("root");

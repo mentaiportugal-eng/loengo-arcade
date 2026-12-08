@@ -1,0 +1,569 @@
+/* Portal de criadores e admin: partilhado pela web e pelo launcher. */
+/* Formulários do portal */
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.5rem 0;
+}
+.stack-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 560px;
+}
+.stack-form label {
+  display: grid;
+  gap: 0.3rem;
+}
+.stack-form fieldset {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.card {
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius);
+  padding: 0.75rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 0.6rem;
+}
+.stats div {
+  display: block;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius);
+  padding: 0.75rem;
+}
+.stats dd {
+  font-size: 1.4em;
+  font-weight: 600;
+}
+.login-required {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 4rem 1rem;
+}
+
+/* Portal de criadores */
+.dev-steps {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 62ch;
+  margin: 0 0 1.5rem;
+  padding: 1rem 1rem 1rem 2.25rem;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-lg);
+  color: var(--baga-text-2);
+}
+.dev-steps strong {
+  color: var(--baga-text);
+}
+.dev-studio-form {
+  max-width: 420px;
+}
+.dev-studio-form button {
+  justify-self: start;
+}
+.login-required h1 {
+  margin: 0;
+  font-size: var(--t-h2);
+  color: var(--baga-text);
+}
+.login-required p {
+  margin: 0;
+}
+
+/* Portal de criadores: Entrar com Loengo */
+.dev-login textarea {
+  width: 100%;
+  font-family: var(--baga-font-mono, ui-monospace, monospace);
+}
+
+/* Admin */
+.admin-tabs a.baga-tab {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.admin-tabs a.baga-tab[aria-current="page"],
+.admin-tabs a.baga-tab.is-current {
+  background: var(--baga-text);
+  border-color: var(--baga-text);
+  color: var(--baga-bg);
+}
+.admin-login > p.muted {
+  max-width: 72ch;
+}
+.admin-login table {
+  width: 100%;
+}
+.admin-login td {
+  vertical-align: top;
+}
+.admin-login .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.admin-login-id {
+  display: inline-block;
+  margin-top: 0.25rem;
+  color: var(--baga-text-3);
+  font-size: 12px;
+}
+.admin-login-uris {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-login-uris code {
+  font-size: 12px;
+  word-break: break-all;
+}
+.admin-login-badge {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--baga-red-soft);
+  color: var(--baga-red);
+  font-size: 12px;
+  font-weight: 600;
+}
+.admin-login tr.is-suspended td:first-child a {
+  color: var(--baga-text-2);
+}
+.dev-login-suspended {
+  padding: 0.75rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--baga-red) 40%, transparent);
+  border-radius: var(--baga-radius);
+  background: var(--baga-red-soft);
+}
+
+/* Estúdios: membros e pedidos */
+.dev-studio-list,
+.studio-requests,
+.studio-members ul {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.dev-studio-list > li,
+.studio-members li {
+  padding: 0.75rem 1rem;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-lg);
+}
+.studio-row,
+.studio-members li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.dev-studio-list {
+  grid-template-columns: minmax(0, 760px);
+}
+.studio-members {
+  margin-top: 0.75rem;
+}
+.studio-members li {
+  background: var(--baga-bg);
+}
+.studio-members li p {
+  margin: 0.25rem 0 0;
+}
+.studio-member-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.studio-status {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--baga-border);
+  font-size: 0.8em;
+  color: var(--baga-text-2);
+}
+.studio-status-pending {
+  border-color: var(--loengo-500);
+  color: var(--loengo-500);
+}
+.studio-pending {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--loengo-500);
+  color: #fff;
+  font-size: 0.8em;
+}
+.studio-forms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem 2rem;
+}
+
+/* Imagens do jogo (portal) */
+.game-images-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+  gap: 1rem 1.5rem;
+  align-items: start;
+  margin-bottom: 2rem;
+}
+.image-slot {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+.image-slot-frame {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  overflow: hidden;
+  border: 1px dashed var(--baga-border);
+  border-radius: var(--baga-radius);
+  background: var(--baga-surface);
+}
+.image-slot-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.image-slot-pick {
+  position: relative;
+  cursor: pointer;
+}
+.image-slot-pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  .game-images-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+/* Portal de criadores: página inicial */
+.dev-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.dev-head h1 {
+  margin: 0 0 0.25rem;
+}
+.dev-head p {
+  margin: 0;
+}
+.dev-head-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.dev-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 2rem 0 0.75rem;
+}
+.dev-section-head h2 {
+  margin: 0;
+}
+.dev-lead {
+  max-width: 70ch;
+  margin-top: 0;
+}
+.dev-panel {
+  padding: 1.25rem;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-lg);
+}
+.dev-panel > h2,
+.dev-panel > h3 {
+  margin: 0 0 1rem;
+}
+
+/* Lista de jogos */
+.dev-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dev-game {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.75rem;
+  background: var(--baga-surface);
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius-lg);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.dev-game:hover {
+  border-color: var(--baga-border-strong);
+  background: var(--baga-surface-2);
+  text-decoration: none;
+}
+.dev-game-cover {
+  flex: none;
+  width: 64px;
+  overflow: hidden;
+  border-radius: var(--baga-radius);
+}
+.dev-game-body {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.dev-game-body strong {
+  overflow: hidden;
+  font-size: 1.05rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dev-game-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+.dev-status,
+.dev-platform {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.dev-platform {
+  border: 1px solid var(--baga-border-strong);
+  color: var(--baga-text-2);
+}
+.dev-status {
+  background: var(--baga-surface-3);
+  color: var(--baga-text-2);
+}
+.dev-status--published {
+  background: color-mix(in srgb, #3fb27f 18%, transparent);
+  color: #7fd8ac;
+}
+.dev-status--in_review {
+  background: color-mix(in srgb, #e0a83a 18%, transparent);
+  color: #f0c46e;
+}
+.dev-status--rejected {
+  background: color-mix(in srgb, #e05a5a 18%, transparent);
+  color: #f29a9a;
+}
+
+/* Novo jogo */
+.dev-new-game {
+  margin-bottom: 1rem;
+}
+.dev-new-game-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.5rem;
+}
+.dev-new-game .stack-form {
+  max-width: none;
+}
+.dev-new-game label > .subtle {
+  font-size: 0.85rem;
+}
+.dev-new-game textarea {
+  resize: vertical;
+}
+.dev-images {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+  gap: 1rem;
+  align-items: start;
+}
+.dev-image {
+  display: grid;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+.dev-image-drop {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px dashed var(--baga-border-strong);
+  border-radius: var(--baga-radius);
+  background: var(--baga-bg);
+  text-align: center;
+  transition: border-color 150ms ease;
+}
+.dev-image:hover .dev-image-drop,
+.dev-image:focus-within .dev-image-drop {
+  border-color: var(--baga-accent);
+}
+.dev-image-drop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dev-image-hint {
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.dev-form-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Estúdios */
+.studio-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.studio-name .baga-avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 0.75rem;
+}
+.studio-forms .dev-panel .stack-form {
+  max-width: none;
+}
+@media (max-width: 900px) {
+  .dev-new-game-grid,
+  .dev-images {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dev-image--cover {
+    max-width: 200px;
+  }
+}
+
+.dev-home .dev-studio-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dev-hint {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+}
+.inline-form input[type="url"] {
+  flex: 1 1 320px;
+}
+
+/* Motivo de rejeição / suspensão, pedido na própria linha */
+.reason-form {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 260px;
+}
+.reason-form label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  color: var(--baga-text-2);
+}
+.reason-form-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* Novo jogo: plataformas */
+.dev-platforms {
+  margin: 1.25rem 0 0;
+  padding: 0;
+  border: 0;
+}
+.dev-platforms legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-weight: 500;
+}
+.dev-platform-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.75rem;
+}
+.dev-platform-option {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--baga-border-strong);
+  border-radius: var(--baga-radius);
+  background: var(--baga-bg);
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.dev-platform-option:hover {
+  border-color: var(--baga-text-3);
+}
+.dev-platform-option.is-on {
+  border-color: var(--baga-accent);
+  background: color-mix(in srgb, var(--baga-accent) 10%, var(--baga-bg));
+}
+.dev-platform-option input {
+  margin-top: 0.2rem;
+  accent-color: var(--baga-accent);
+}
+.dev-platform-option > span {
+  display: grid;
+  gap: 0.2rem;
+}
+.dev-platform-option .subtle {
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+.dev-platform-links {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--baga-border);
+  border-radius: var(--baga-radius);
+}
+.dev-platform-links p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.dev-platform-links label {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+}
+.dev-form-error {
+  margin: 1rem 0 0;
+  color: var(--baga-danger, #f29a9a);
+}

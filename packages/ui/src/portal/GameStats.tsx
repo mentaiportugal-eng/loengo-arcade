@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import { api } from "../api";
-import { useAsync } from "../hooks/useAsync";
+import { api } from "./env";
+import { useAsync } from "./useAsync";
 
 function duration(seconds: number): string {
   if (seconds < 60) return `${seconds} s`;

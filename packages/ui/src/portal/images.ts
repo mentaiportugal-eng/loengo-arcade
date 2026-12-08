@@ -2,7 +2,7 @@
  * Capa e banner dos jogos: o browser recorta ao formato certo, reduz e converte para JPEG
  * antes de enviar (a API guarda no máximo ~900 KB por imagem).
  */
-import { api } from "../api";
+import { api } from "./env";
 
 export type ImageKind = "cover" | "banner";
 

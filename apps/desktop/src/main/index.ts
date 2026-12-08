@@ -20,6 +20,7 @@ import { registerAppProtocol, registerAppSchemePrivileges } from "./protocol";
 import { GameRunner } from "./runner/game-runner";
 import { LaunchService } from "./runner/launch-service";
 import { SettingsStore } from "./settings";
+import { createTray, destroyTray, hideOnClose, showWindow } from "./tray";
 import { LauncherUpdater } from "./updater/launcher-updater";
 
 // --- Antes de "ready" -------------------------------------------------------
@@ -34,11 +35,8 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   let mainWindow: BrowserWindow | null = null;
 
-  app.on("second-instance", () => {
-    if (!mainWindow) return;
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
-  });
+  // Abrir o Loengo outra vez (atalho, dock) mostra a janela, mesmo se estiver na bandeja.
+  app.on("second-instance", () => showWindow(mainWindow));
 
   // Linux (GNOME/Wayland): a dock liga a janela ao atalho pelo app_id. Em desenvolvimento usa-se
   // outro nome, para não se confundir com o Loengo instalado (ver scripts/dev-desktop-entry.sh).
@@ -100,16 +98,25 @@ if (!app.requestSingleInstanceLock()) {
       win.on("closed", () => {
         if (mainWindow === win) mainWindow = null;
       });
+      if (!isE2E()) hideOnClose(win);
       return win;
     };
     mainWindow = openMainWindow();
+    if (!isE2E()) {
+      createTray(
+        () => mainWindow,
+        () => (mainWindow = openMainWindow()),
+      );
+    }
 
     app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) mainWindow = openMainWindow();
+      if (mainWindow && !mainWindow.isDestroyed()) showWindow(mainWindow);
+      else mainWindow = openMainWindow();
     });
     // Os jogos continuam a correr se o launcher fechar (como noutros launchers);
     // as sessões sem heartbeat são fechadas pela API por timeout.
     app.on("before-quit", () => {
+      destroyTray();
       installs.dispose();
       updater.dispose();
     });

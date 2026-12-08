@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { Loading } from "@loengo/ui";
+import { Loading } from "../Shell";
 
-import { api } from "../api";
-import { useAsync } from "../hooks/useAsync";
+import { api, usePortal } from "./env";
+import { useAsync } from "./useAsync";
 import { AdminGate } from "./AdminGate";
 import { apiDetail, errorText, label } from "./labels";
-import { usePrivatePage } from "../seo";
+import { ReasonForm } from "./ReasonForm";
 
 export function AdminReviewPage() {
-  usePrivatePage("Revisão");
+  usePortal().usePageTitle("Revisão");
   return (
     <AdminGate>
       <ReviewQueue />
@@ -19,16 +19,17 @@ export function AdminReviewPage() {
 function ReviewQueue() {
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
+  // Rejeição em curso: pede o motivo na própria linha.
+  const [rejecting, setRejecting] = useState<{ kind: "game" | "build"; id: string } | null>(null);
   const state = useAsync(async () => {
     const { data } = await api.GET("/v1/admin/review");
     if (!data) throw new Error("load_failed");
     return data;
   }, [version], { keepPrevious: true });
 
-  async function decide(kind: "game" | "build", id: string, decision: "approve" | "reject") {
-    const note = decision === "reject" ? window.prompt("Motivo da rejeição (visível para o criador):") : null;
-    if (decision === "reject" && !note) return;
-    const body = { decision, note: note ?? undefined, activate: true };
+  async function decide(kind: "game" | "build", id: string, decision: "approve" | "reject", note?: string) {
+    setRejecting(null);
+    const body = { decision, note, activate: true };
     const { error } =
       kind === "game"
         ? await api.POST("/v1/admin/games/{game_id}/review", { params: { path: { game_id: id } }, body })
@@ -68,12 +69,23 @@ function ReviewQueue() {
                 </td>
                 <td>{g.platforms.join(", ")}</td>
                 <td>
-                  <button type="button" onClick={() => void decide("game", g.id, "approve")}>
-                    Aprovar
-                  </button>{" "}
-                  <button type="button" onClick={() => void decide("game", g.id, "reject")}>
-                    Rejeitar
-                  </button>
+                  {rejecting?.id === g.id ? (
+                    <ReasonForm
+                      label="Motivo da rejeição (o criador vê-o)"
+                      confirmLabel="Rejeitar"
+                      onSubmit={(note) => decide("game", g.id, "reject", note)}
+                      onCancel={() => setRejecting(null)}
+                    />
+                  ) : (
+                    <>
+                      <button type="button" onClick={() => void decide("game", g.id, "approve")}>
+                        Aprovar
+                      </button>{" "}
+                      <button type="button" onClick={() => setRejecting({ kind: "game", id: g.id })}>
+                        Rejeitar
+                      </button>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}
@@ -116,12 +128,23 @@ function ReviewQueue() {
                       testar
                     </a>
                   )}{" "}
-                  <button type="button" onClick={() => void decide("build", item.build.id, "approve")}>
-                    Aprovar e ativar
-                  </button>{" "}
-                  <button type="button" onClick={() => void decide("build", item.build.id, "reject")}>
-                    Rejeitar
-                  </button>
+                  {rejecting?.id === item.build.id ? (
+                    <ReasonForm
+                      label="Motivo da rejeição (o criador vê-o)"
+                      confirmLabel="Rejeitar"
+                      onSubmit={(note) => decide("build", item.build.id, "reject", note)}
+                      onCancel={() => setRejecting(null)}
+                    />
+                  ) : (
+                    <>
+                      <button type="button" onClick={() => void decide("build", item.build.id, "approve")}>
+                        Aprovar e ativar
+                      </button>{" "}
+                      <button type="button" onClick={() => setRejecting({ kind: "build", id: item.build.id })}>
+                        Rejeitar
+                      </button>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}
