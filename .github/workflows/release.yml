@@ -7,7 +7,7 @@ name: Release
 #    update-signature.json. Os launchers só veem o release depois de publicado.
 #
 # Variáveis do repositório (Settings → Variables), obrigatórias para o launcher:
-#   LOENGO_API_URL          ex.: https://api.loengo.ao
+#   LOENGO_API_URL          ex.: https://api.loengo.app
 #   TRUSTED_MANIFEST_KEYS   JSON impresso por infra/prod/scripts/init.sh, ex.: {"prod-1":"…"}
 # Auto-update (sem estes dois, o launcher sai com as atualizações automáticas desligadas):
 #   UPDATE_KEYS             variável: JSON {"rel-1":"<chave pública>"} (ver docs/deployment.md)

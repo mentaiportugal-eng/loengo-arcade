@@ -2,7 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_URL?: string;
-  /** Opcional: origem canónica do site (ex.: https://loengo.ao). Sem valor: a origem atual. */
+  /** Opcional: origem canónica do site (ex.: https://loengo.app). Sem valor: a origem atual. */
   readonly VITE_SITE_URL?: string;
   /** Opcional: ID do cliente OAuth da Google (botão "Continuar com Google"). */
   readonly VITE_GOOGLE_CLIENT_ID?: string;

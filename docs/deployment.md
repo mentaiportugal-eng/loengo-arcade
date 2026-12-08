@@ -160,8 +160,11 @@ segredos guardados. Na consola Google Cloud do projeto:
    `projects/<número-do-projeto>/locations/global/workloadIdentityPools/vercel/providers/vercel`
    e `GCP_SERVICE_ACCOUNT` = o email da conta de serviço.
 
-Sem domínio próprio, a app web (`loengo-web.vercel.app`) reencaminha `/v1/*` para a API
-(`apps/web/vercel.json`), por isso o cookie de sessão fica na mesma origem.
+Domínios (DNS na Cloudflare, só DNS — sem o proxy laranja — para a Vercel emitir os certificados):
+`loengo.app` → `loengo-web` (`www.loengo.app` redireciona para lá) e `api.loengo.app` → `loengo-api`.
+Os endereços `*.vercel.app` continuam ativos (os launchers já instalados usam-nos).
+A app web reencaminha `/v1/*` para a API (`apps/web/vercel.json`), por isso o cookie de sessão
+fica na mesma origem.
 
 ## Login com Google
 
@@ -178,8 +181,8 @@ Configuração (uma vez, na Google Cloud do projeto `loengo-prod`):
 1. **Google Auth Platform → Branding**: nome da app "Loengo", email de suporte; público
    **Externo**. Em **Público**, publicar a app (com os escopos básicos não precisa de revisão).
 2. **Google Auth Platform → Clientes → Criar cliente**, tipo **Aplicação Web**. Em
-   **Origens JavaScript autorizadas**: `https://loengo-web.vercel.app` (e depois
-   `https://loengo.ao`), e para desenvolvimento `http://localhost` e `http://localhost:5173`.
+   **Origens JavaScript autorizadas**: `https://loengo.app`, `https://www.loengo.app` e
+   `https://loengo-web.vercel.app`, e para desenvolvimento `http://localhost` e `http://localhost:5173`.
    Não precisa de URIs de redirecionamento nem do segredo do cliente.
 3. O **ID do cliente** (`…apps.googleusercontent.com`, público) vai para:
    - API (`loengo-api`): `GOOGLE_CLIENT_ID`;
@@ -206,8 +209,8 @@ insere os seus próprios estilos. Os scripts continuam restritos a `'self'` e ao
 Configuração:
 
 - API: `LOENGO_PUBLIC_WEB_URL` = o endereço público da web (na Vercel,
-  `https://loengo-web.vercel.app`; no servidor próprio vem de `WEB_DOMAIN`).
-- Web (opcional): `VITE_SITE_URL` fixa a origem canónica (ex.: `https://loengo.ao`). Sem ela,
+  `https://loengo.app`; no servidor próprio vem de `WEB_DOMAIN`).
+- Web (opcional): `VITE_SITE_URL` fixa a origem canónica (ex.: `https://loengo.app`). Sem ela,
   usa a origem onde a página abriu.
 - Com domínio próprio: atualizar o `Sitemap:` do `robots.txt`, o `og:image` do `index.html` e
   as rewrites da API no `vercel.json`.
