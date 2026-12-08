@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { Link } from "react-router";
 
-import { CoverArt } from "@loengo/ui";
+import { CoverArt, Loading } from "@loengo/ui";
 
 import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
@@ -16,7 +16,7 @@ const WHEN = new Intl.DateTimeFormat("pt-PT", { dateStyle: "medium", timeStyle: 
 export function NotificationsPage() {
   usePrivatePage("Notificações");
   const { user, ready } = useAuth();
-  if (!ready) return <p>A carregar…</p>;
+  if (!ready) return <Loading />;
   if (!user) return <LoginRequired message="Entra para veres as tuas notificações." />;
   return <Notifications />;
 }
@@ -41,7 +41,7 @@ function Notifications() {
         <h1>Notificações</h1>
         <Link to="/account#generos">Géneros favoritos</Link>
       </div>
-      {state.status === "loading" && <p className="muted">A carregar…</p>}
+      {state.status === "loading" && <Loading />}
       {state.status === "error" && <p role="alert">Não foi possível carregar as notificações.</p>}
       {state.status === "ok" &&
         (state.data.items.length === 0 ? (

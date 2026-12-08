@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Loading } from "@loengo/ui";
 
 import { api } from "../api";
 import { useAsync } from "../hooks/useAsync";
@@ -36,7 +37,7 @@ function ReviewQueue() {
     setVersion((v) => v + 1);
   }
 
-  if (state.status === "loading") return <p>A carregar…</p>;
+  if (state.status === "loading") return <Loading />;
   if (state.status === "error") return <p role="alert">Não foi possível carregar a fila.</p>;
   const { games, builds } = state.data;
 

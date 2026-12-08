@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Loading } from "@loengo/ui";
 import { Link, NavLink } from "react-router";
 
 import { useAuth } from "../auth/AuthProvider";
@@ -7,7 +8,7 @@ import { LoginRequired } from "../pages/AuthPages";
 /** Só administradores; com os separadores da área de admin por cima. */
 export function AdminGate({ children }: { children: ReactNode }) {
   const { user, ready } = useAuth();
-  if (!ready) return <p>A carregar…</p>;
+  if (!ready) return <Loading />;
   if (!user) return <LoginRequired />;
   if (user.role !== "admin") {
     return (

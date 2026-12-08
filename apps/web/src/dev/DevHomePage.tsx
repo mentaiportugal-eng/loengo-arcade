@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 
-import { CoverArt, IconImage, IconPlus } from "@loengo/ui";
+import { CoverArt, IconImage, IconPlus, Loading } from "@loengo/ui";
 
 import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
@@ -15,7 +15,7 @@ import { usePrivatePage } from "../seo";
 export function DevHomePage() {
   usePrivatePage("Portal de criadores");
   const { user, ready } = useAuth();
-  if (!ready) return <p>A carregar…</p>;
+  if (!ready) return <Loading />;
   if (!user) return <LoginRequired message="Entra para publicares os teus jogos." />;
   return <DevHome />;
 }
@@ -33,7 +33,7 @@ function DevHome() {
     return { studios: studios.data, games: games.data };
   }, [version], { keepPrevious: true });
 
-  if (state.status === "loading") return <p>A carregar…</p>;
+  if (state.status === "loading") return <Loading />;
   if (state.status === "error") return <p role="alert">Não foi possível carregar o portal.</p>;
   const { studios, games } = state.data;
   const personal = studios.find((s) => s.personal);

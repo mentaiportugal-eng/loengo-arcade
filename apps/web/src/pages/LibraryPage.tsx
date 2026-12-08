@@ -6,14 +6,14 @@ import { LoginRequired } from "./AuthPages";
 import { GameAccessList } from "./GameAccess";
 import { useAsync } from "../hooks/useAsync";
 import { formatPlaytime } from "@loengo/core";
-import { EmptyState, GameGrid, GameGridSkeleton } from "@loengo/ui";
+import { EmptyState, GameGrid, GameGridSkeleton, Loading } from "@loengo/ui";
 import { usePrivatePage } from "../seo";
 
 
 export function LibraryPage() {
   usePrivatePage("Biblioteca");
   const { user, ready } = useAuth();
-  if (!ready) return <p>A carregar…</p>;
+  if (!ready) return <Loading />;
   if (!user) return <LoginRequired message="Entra para veres a tua biblioteca." />;
   return <LibraryList />;
 }

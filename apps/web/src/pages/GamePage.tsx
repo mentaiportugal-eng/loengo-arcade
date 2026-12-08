@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from "react-router";
 
 import type { Schemas } from "@loengo/api-client";
 import { detectMobileOs, orderByPreferredOs } from "@loengo/core";
-import { coverColors, GameBadges, safeImage, StageArt, GamePlaytimeLine, GameRating, RatingScore, type RatingSummary, IconCheck, IconMonitor, IconPlay, IconStore, useRuntime } from "@loengo/ui";
+import { coverColors, GameBadges, safeImage, StageArt, GamePlaytimeLine, GameRating, RatingScore, type RatingSummary, IconCheck, IconMonitor, IconPlay, IconStore, useRuntime, Loading } from "@loengo/ui";
 
 import { api } from "../api";
 import { FollowButton } from "./FollowButton";
@@ -105,7 +105,7 @@ export function GamePage() {
       : { noindex: state.status === "error" },
   );
 
-  if (state.status === "loading") return <p className="muted">A carregar…</p>;
+  if (state.status === "loading") return <Loading />;
   if (state.status === "error") {
     return (
       <p role="alert" className="baga-empty">

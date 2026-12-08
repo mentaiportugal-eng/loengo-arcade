@@ -144,3 +144,12 @@ export function EmptyState({ title, children, action }: { title: string; childre
     </div>
   );
 }
+
+/** Estado de carregamento de uma página: centrado na área de conteúdo. */
+export function Loading({ label = "A carregar…" }: { label?: string }) {
+  return (
+    <p className="baga-loading" role="status">
+      {label}
+    </p>
+  );
+}

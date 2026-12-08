@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 
 import type { Schemas } from "@loengo/api-client";
 import type { AppInfo, VerifyReport } from "@loengo/core";
-import { AppLink, coverColors, GameBadges, safeImage, StageArt, GamePlaytimeLine, GameRating, RatingScore, IconCheck, IconPlay, IconStop, VerifiedBadge } from "@loengo/ui";
+import { AppLink, coverColors, GameBadges, safeImage, StageArt, GamePlaytimeLine, GameRating, RatingScore, IconCheck, IconPlay, IconStop, VerifiedBadge, Loading } from "@loengo/ui";
 
 import { api, describeError, formatBytes } from "./api";
 import { BuyPanel } from "./Purchase";
@@ -42,7 +42,7 @@ export function GameView({
     void api.GET("/v1/library").then(({ data }) => setOwned(data?.some((e) => e.game.id === gameId) ?? false));
   }, [gameId, paid, signedIn]);
 
-  if (!game) return <p>A carregar…</p>;
+  if (!game) return <Loading />;
   // Jogos pagos: até a compra estar confirmada, não se instala nem se joga.
   const locked = paid && owned !== true;
 

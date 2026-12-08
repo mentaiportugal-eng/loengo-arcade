@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 
 import type { Schemas } from "@loengo/api-client";
-import { LoengoLogo } from "@loengo/ui";
+import { LoengoLogo, Loading } from "@loengo/ui";
 
 import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
@@ -103,7 +103,7 @@ export function AuthorizePage() {
           <Link to="/">Ir para o Loengo</Link>
         </>
       ) : !client || !ready ? (
-        <p className="muted">A carregar…</p>
+        <Loading />
       ) : !user ? (
         <>
           <h1>Entrar em {client.game_title}</h1>

@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from "react-router";
 
 import type { Schemas } from "@loengo/api-client";
 import { paymentErrorText } from "@loengo/core";
-import { IconBack } from "@loengo/ui";
+import { IconBack, Loading } from "@loengo/ui";
 
 import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
@@ -40,7 +40,7 @@ export function PlayPage() {
   const { ready } = useAuth();
   const state = useAsync((signal) => loadGame(slug, signal), [slug]);
 
-  if (state.status === "loading" || !ready) return <p>A carregar…</p>;
+  if (state.status === "loading" || !ready) return <Loading />;
   if (state.status === "error") return <p role="alert">Jogo não encontrado.</p>;
 
   const game = state.data;
@@ -76,7 +76,7 @@ function PaidGame({ title, slug, gameId, release }: { title: string; slug: strin
     [slug, user?.id],
   );
 
-  if (!ready || access.status === "loading") return <p>A carregar…</p>;
+  if (!ready || access.status === "loading") return <Loading />;
   if (!user) {
     return (
       <p>

@@ -1,5 +1,6 @@
 /** Conta: dados básicos e palavra-passe (mudar, ou definir numa conta criada com Google). */
 import { useState, type FormEvent } from "react";
+import { Loading } from "@loengo/ui";
 
 import { api } from "../api";
 import { useAuth } from "../auth/AuthProvider";
@@ -12,7 +13,7 @@ const MIN_PASSWORD = 10;
 export function AccountPage() {
   usePrivatePage("Conta");
   const { user, ready } = useAuth();
-  if (!ready) return <p>A carregar…</p>;
+  if (!ready) return <Loading />;
   if (!user) return <LoginRequired message="Entra para gerires a tua conta." />;
   return (
     <section className="account-page">

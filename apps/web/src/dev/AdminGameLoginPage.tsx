@@ -3,6 +3,7 @@
  * (PKCE), por isso não há credenciais a gerir: o admin vê quem usa o login e pode cortá-lo.
  */
 import { useState } from "react";
+import { Loading } from "@loengo/ui";
 import { Link } from "react-router";
 
 import type { Schemas } from "@loengo/api-client";
@@ -59,7 +60,7 @@ function GameLoginList() {
     setVersion((v) => v + 1);
   }
 
-  if (state.status === "loading") return <p>A carregar…</p>;
+  if (state.status === "loading") return <Loading />;
   if (state.status === "error") return <p role="alert">Não foi possível carregar a lista.</p>;
   const rows = state.data;
 

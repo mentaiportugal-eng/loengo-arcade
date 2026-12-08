@@ -3,7 +3,7 @@ import { Link, useParams, useLocation } from "react-router";
 
 import type { Schemas } from "@loengo/api-client";
 import { formatPrice, parseKwanza } from "@loengo/core";
-import { IconBack, IconCheck } from "@loengo/ui";
+import { IconBack, IconCheck, Loading } from "@loengo/ui";
 
 import { api } from "../api";
 import { GameImages } from "./GameImages";
@@ -26,7 +26,7 @@ const MAX_PRICE_MINOR = 100_000_000;
 export function DevGamePage() {
   usePrivatePage("Portal de criadores");
   const { user, ready } = useAuth();
-  if (!ready) return <p>A carregar…</p>;
+  if (!ready) return <Loading />;
   if (!user) return <LoginRequired />;
   return <DevGame />;
 }
@@ -41,7 +41,7 @@ function DevGame() {
     return data;
   }, [id, version], { keepPrevious: true });
 
-  if (state.status === "loading") return <p>A carregar…</p>;
+  if (state.status === "loading") return <Loading />;
   if (state.status === "error") return <p role="alert">Jogo não encontrado.</p>;
   return <GameEditor game={state.data} reload={reload} />;
 }

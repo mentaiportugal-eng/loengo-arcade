@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { useLocation } from "react-router";
 
 import type { Schemas } from "@loengo/api-client";
-import { IconDownload, IconMonitor, IconShield } from "@loengo/ui";
+import { IconDownload, IconMonitor, IconShield, Loading } from "@loengo/ui";
 
 import { api } from "../api";
 import { useAsync } from "../hooks/useAsync";
@@ -126,7 +126,7 @@ export function DownloadPage() {
       </div>
 
       {state.status === "loading" ? (
-        <p className="muted">A carregar…</p>
+        <Loading />
       ) : state.status === "error" ? (
         <p role="alert">
           Não foi possível carregar as versões. Tenta outra vez daqui a pouco.

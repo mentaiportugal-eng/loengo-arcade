@@ -1905,3 +1905,13 @@ dd {
     height: 44px;
   }
 }
+
+/* Carregamento de página: centrado na área de conteúdo. */
+.baga-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50vh;
+  margin: 0;
+  color: var(--baga-text-3);
+}

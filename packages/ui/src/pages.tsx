@@ -13,7 +13,7 @@ import { GameSearch } from "./GameSearch";
 import { ActivityFeed, FeaturedCarousel, FeaturedHero, plural } from "./Hub";
 import { IconCheck, IconMonitor } from "./icons";
 import { AppLink, useRuntime } from "./runtime";
-import { ModeSwitch, Panel, PlatformTabs, type HubMode, type PlatformFilter } from "./Shell";
+import { Loading, ModeSwitch, Panel, PlatformTabs, type HubMode, type PlatformFilter } from "./Shell";
 
 type Hub = Schemas["HubOut"];
 
@@ -228,7 +228,7 @@ export function StudiosPage({
         <h1>Estúdios de Angola</h1>
         <span className="subtle">Criadores com jogos publicados no Loengo</span>
       </div>
-      {studios.status === "loading" && <p className="muted">A carregar…</p>}
+      {studios.status === "loading" && <Loading />}
       {studios.status === "error" && <p role="alert">Não foi possível carregar os estúdios.</p>}
       {studios.status === "ok" &&
         (studios.data.length === 0 ? (
